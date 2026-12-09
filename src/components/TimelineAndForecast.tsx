@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { CalendarClock, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
+import { CalendarClock, ChevronDown, ChevronUp, ExternalLink, Sparkles } from 'lucide-react';
 import { getScoreGradeInfo } from '@/lib/scoring';
 import {
   buildFiveYearTimelineAndForecast,
@@ -174,10 +174,30 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
             </div>
           </div>
 
-          <p className="text-[11px] text-slate-300 leading-relaxed">
-            <span className="font-semibold text-violet-300">예측 근거: </span>
-            {prediction.catalyst}
-          </p>
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-violet-300">예측 근거:</span>
+              {prediction.milestoneTag && (
+                <span className="rounded-md border border-violet-400/40 bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-bold text-violet-200">
+                  {prediction.milestoneTag}
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-300 leading-relaxed">
+              {prediction.catalyst}
+            </p>
+            {prediction.sourceUrl && (
+              <a
+                href={prediction.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/20 transition"
+              >
+                <ExternalLink className="h-3 w-3 shrink-0" />
+                <span>실제 검색 출처 확인 ({prediction.sourceTitle || '원문 보기'})</span>
+              </a>
+            )}
+          </div>
         </div>
       </div>
 
@@ -251,8 +271,8 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
                   : 'border-[#334155] bg-[#0F172A]/70'
               }`}
             >
-              <div className="space-y-0.5 min-w-0">
-                <div className="flex items-center gap-2">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-bold text-white tabular-nums">
                     {pt.yearMonth} ({pt.label})
                   </span>
@@ -263,8 +283,24 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
                       ? '현재'
                       : '미래 예측'}
                   </span>
+                  {pt.milestoneTag && (
+                    <span className="rounded bg-slate-800 border border-slate-600/80 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
+                      {pt.milestoneTag}
+                    </span>
+                  )}
                 </div>
                 <p className="text-[11px] text-slate-300 leading-snug">{pt.catalyst}</p>
+                {pt.sourceUrl && (
+                  <a
+                    href={pt.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-400 hover:text-sky-300 underline underline-offset-2"
+                  >
+                    <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                    <span>출처: {pt.sourceTitle || '보도·공고 원문'}</span>
+                  </a>
+                )}
               </div>
               <span className="shrink-0 font-extrabold text-emerald-400 tabular-nums">
                 {pt.totalScore}점

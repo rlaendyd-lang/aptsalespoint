@@ -7,6 +7,35 @@ function formatYearMonth(baseDate: Date, monthOffset: number): string {
   return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+/** 문자열에서 2020~2035 범위의 연도 추출 */
+function extractTargetYears(text: string): number[] {
+  const matches = text.match(/20[23][0-9]/g);
+  if (!matches) return [];
+  return Array.from(new Set(matches.map((y) => Number(y)))).filter(
+    (y) => y >= 2020 && y <= 2035
+  );
+}
+
+/** 시점 키워드와 가장 잘 맞는 검색 출처 선택 */
+function pickMatchingSource(
+  sources: Array<{ title: string; url: string }> | undefined,
+  keywords: string[],
+  fallbackIdx: number
+): { title: string; url: string } | undefined {
+  if (!sources || sources.length === 0) return undefined;
+  const lowerKeys = keywords
+    .map((k) => k.trim().toLowerCase())
+    .filter((k) => k.length >= 2);
+
+  for (const src of sources) {
+    const hay = `${src.title} ${src.url}`.toLowerCase();
+    if (lowerKeys.some((k) => hay.includes(k))) {
+      return src;
+    }
+  }
+  return sources[Math.abs(fallbackIdx) % sources.length];
+}
+
 function formatOffsetLabel(monthOffset: number): string {
   if (monthOffset === 0) return '현재';
   const years = monthOffset / 12;
@@ -68,6 +97,130 @@ export function buildFiveYearTimelineAndForecast(
 
   const points: HalfYearTrajectoryPoint[] = [];
 
+  // 미래 10개 시점(6개월~60개월)의 연도별 실제 인프라·공고·입주물량 이벤트 사전 매핑
+  const infraItems = data.tab1Infra.infraItems || [];
+  const sources = data.sources || [];
+  const supplyByYear = new Map<number, { households: number; appropriateDemand: number }>();
+  for (const s of supply) {
+    const yrs = extractTargetYears(s.year);
+    for (const y of yrs) {
+      supplyByYear.set(y, {
+        households: s.households,
+        appropriateDemand: s.appropriateDemand,
+      });
+    }
+  }
+
+  interface FutureStepMeta {
+    offset: number;
+    pointYear: number;
+    weight: number;
+    milestoneTag: string;
+    catalyst: string;
+    source?: { title: string; url: string };
+  }
+
+  const futureMetas: FutureStepMeta[] = [];
+  for (let offset = 6; offset <= 60; offset += 6) {
+    const ym = formatYearMonth(baseDate, offset);
+    const pointYear = Number(ym.slice(0, 4));
+    const stepIdx = offset / 6; // 1 ~ 10
+
+    // 해당 연도에 걸리는 인프라 착공/준공 일정 찾기
+    const matchedInfra = infraItems.filter((item) =>
+      extractTargetYears(`${item.timeline} ${item.description}`).includes(pointYear)
+    );
+    // 해당 연도에 걸리는 공고 찾기
+    const matchedAnn = pastAnnouncements.filter((ann) =>
+      extractTargetYears(`${ann.date} ${ann.title} ${ann.summary}`).includes(pointYear)
+    );
+    const matchedSupply = supplyByYear.get(pointYear);
+
+    let weight = 0.75; // 기본 시간 경과분
+    let milestoneTag = '중장기 추세';
+    let catalyst = '';
+    const kwPool: string[] = [data.region];
+
+    if (matchedInfra.length > 0) {
+      weight += 1.65 * Math.min(2, matchedInfra.length);
+      milestoneTag = '인프라 개통·준공';
+      const primaryInfra = matchedInfra[0];
+      kwPool.push(primaryInfra.name, primaryInfra.category);
+      catalyst = `[${pointYear}년 일정] ${primaryInfra.name} (${primaryInfra.timeline}) 반영`;
+      if (matchedInfra.length > 1) {
+        catalyst += ` 외 ${matchedInfra.length - 1}건`;
+      }
+    }
+
+    if (matchedSupply) {
+      const ratio =
+        matchedSupply.appropriateDemand > 0
+          ? matchedSupply.households / matchedSupply.appropriateDemand
+          : 1;
+      if (ratio >= 1.25) {
+        weight = Math.max(0.2, weight - 0.55);
+        if (!catalyst) {
+          milestoneTag = '입주 물량 부담';
+          catalyst = `[${pointYear}년 수급] 입주 ${matchedSupply.households.toLocaleString('ko-KR')}세대 (적정 수요 대비 공급 과잉 구간)`;
+        } else {
+          catalyst += ` · 입주 ${matchedSupply.households.toLocaleString('ko-KR')}세대 소화 구간`;
+        }
+      } else if (ratio <= 0.9) {
+        weight += 0.9;
+        if (!catalyst) {
+          milestoneTag = '입주 물량 해소';
+          catalyst = `[${pointYear}년 수급] 입주 ${matchedSupply.households.toLocaleString('ko-KR')}세대 (공급 감소로 수급 개선)`;
+        } else {
+          catalyst += ` · 공급 감소 수급 개선`;
+        }
+      }
+    }
+
+    if (!catalyst && matchedAnn.length > 0) {
+      const ann = matchedAnn[0];
+      weight += ann.impact === '긍정' ? 1.1 : ann.impact === '부정' ? -0.3 : 0.4;
+      milestoneTag = '공고·고시';
+      kwPool.push(ann.source, ann.title);
+      catalyst = `[${ann.source}] ${ann.title}`;
+    }
+
+    if (!catalyst) {
+      if (offset === 60 && data.forecast5Y?.catalyst) {
+        milestoneTag = '5년 목표 도달';
+        catalyst = data.forecast5Y.catalyst;
+      } else if (offset <= 12) {
+        milestoneTag = supplyImproving ? '수급 정상화' : '단기 물량 소화';
+        catalyst = supplyImproving
+          ? '인근 잔여 물량 순차 소진 및 인프라 공정률 상승 구간'
+          : '단기 입주 물량 소화 및 분양가 민감도 지속 구간';
+      } else if (offset <= 36) {
+        milestoneTag = '인프라 가시화';
+        catalyst = infraNames[0]
+          ? `${infraNames[0]} 추진 가시화 및 ${supplyImproving ? '신규 공급 감소' : '공급 균형 탐색'}`
+          : '핵심 인프라 단계별 공정 진척 반영';
+      } else {
+        milestoneTag = '배후 수요 성숙';
+        catalyst =
+          data.forecast5Y?.catalyst ||
+          '중장기 산업·교통 인프라 정착 및 배후 주거 수요 성숙기 전망';
+      }
+    } else if (offset === 60 && data.forecast5Y?.catalyst) {
+      catalyst = `${catalyst} · ${data.forecast5Y.catalyst}`;
+    }
+
+    futureMetas.push({
+      offset,
+      pointYear,
+      weight: Math.max(0.2, weight),
+      milestoneTag,
+      catalyst,
+      source: pickMatchingSource(sources, kwPool, stepIdx),
+    });
+  }
+
+  const totalFutureWeight = futureMetas.reduce((acc, m) => acc + m.weight, 0) || 1;
+  let runningWeight = 0;
+
   for (let offset = -60; offset <= 60; offset += 6) {
     const yearMonth = formatYearMonth(baseDate, offset);
     const pointYear = Number(yearMonth.slice(0, 4));
@@ -122,6 +275,9 @@ export function buildFiveYearTimelineAndForecast(
         }
       }
 
+      const pastSource =
+        offset >= -12 ? pickMatchingSource(sources, [catalyst, data.region], stepsBack) : undefined;
+
       points.push({
         label,
         monthOffset: offset,
@@ -133,6 +289,9 @@ export function buildFiveYearTimelineAndForecast(
         policyDev: policy,
         sentimentMomentum: sent,
         catalyst,
+        milestoneTag: realYearStat ? '청약홈 실데이터' : '과거 이력',
+        sourceTitle: pastSource?.title,
+        sourceUrl: pastSource?.url,
       });
     } else if (offset === 0) {
       points.push({
@@ -146,10 +305,15 @@ export function buildFiveYearTimelineAndForecast(
         policyDev: curPolicy,
         sentimentMomentum: curSent,
         catalyst: '현재 실시간 수집 데이터 기준 종합 스코어',
+        milestoneTag: '실시간 기준',
+        sourceTitle: sources[0]?.title,
+        sourceUrl: sources[0]?.url,
       });
     } else {
-      // 미래 6개월 ~ +5년(+60개월) 예측
+      // 미래 6개월 ~ +5년(+60개월) 예측 (연도별 실제 인프라·수급 이벤트 가중치 연동)
       const stepsForward = offset / 6; // 1 ~ 10
+      const meta = futureMetas[stepsForward - 1];
+      runningWeight += meta.weight;
       const forecast5Y = data.forecast5Y;
 
       let loc = curLoc;
@@ -159,15 +323,11 @@ export function buildFiveYearTimelineAndForecast(
       let total = curTotal;
 
       if (forecast5Y && Number.isFinite(forecast5Y.targetScore)) {
-        // AI 5년 예측 목표 점수(예: 국가산단·교통망·수급 해소 반영)로 부드럽게 수렴
         const clampedTarget = Math.min(96, Math.max(20, Math.round(forecast5Y.targetScore)));
-        const progress = stepsForward / 10;
-        // 중반(2~4년차)에 인프라·정책 반영이 가속되는 부드러운 곡선 적용
-        const eased = stepsForward === 10 ? 1 : Math.pow(progress, 0.92);
-        const targetTotal = Math.round(curTotal + (clampedTarget - curTotal) * eased);
+        const progress = stepsForward === 10 ? 1 : runningWeight / totalFutureWeight;
+        const targetTotal = Math.round(curTotal + (clampedTarget - curTotal) * progress);
         const delta = targetTotal - curTotal;
 
-        // 4대 항목 상한(30/30/20/20) 및 하한(5/5/4/4) 내에서 변화량 비례 배분
         const caps = [
           { key: 'loc', cur: curLoc, min: 5, max: 30, weight: 0.34 },
           { key: 'price', cur: curPrice, min: 5, max: 30, weight: 0.24 },
@@ -186,7 +346,6 @@ export function buildFiveYearTimelineAndForecast(
           return Math.min(c.max, Math.max(c.min, c.cur + shift));
         });
 
-        // 반올림 오차를 상한/하한 여유가 남은 항목에 보정하여 합계 일치
         let diff = targetTotal - nextVals.reduce((a, b) => a + b, 0);
         while (diff !== 0) {
           let adjusted = false;
@@ -207,7 +366,6 @@ export function buildFiveYearTimelineAndForecast(
         [loc, price, policy, sent] = nextVals;
         total = loc + price + policy + sent;
       } else {
-        // fallback: 기존 점진적 변화 로직
         const infraBoost =
           avgInfraProgress < 85
             ? Math.min(5, Math.round(stepsForward * 0.45))
@@ -230,23 +388,6 @@ export function buildFiveYearTimelineAndForecast(
         total = Math.min(100, Math.max(20, loc + price + policy + sent));
       }
 
-      let catalyst = '';
-      if (offset === 60 && forecast5Y?.catalyst) {
-        catalyst = forecast5Y.catalyst;
-      } else if (offset <= 12) {
-        catalyst = supplyImproving
-          ? '인근 잔여 물량 순차 소진 및 인프라 공정률 상승 구간'
-          : '단기 입주 물량 소화 및 분양가 민감도 지속 구간';
-      } else if (offset <= 36) {
-        catalyst = infraNames[0]
-          ? `${infraNames[0]} 가시화 및 ${supplyImproving ? '신규 공급 감소에 따른 수급 정상화' : '공급 균형 탐색'}`
-          : '핵심 인프라 단계별 개통·준공 효과 반영';
-      } else {
-        catalyst =
-          forecast5Y?.catalyst ||
-          '중장기 산업·교통 인프라 정착 및 배후 주거 수요 성숙기 전망';
-      }
-
       points.push({
         label,
         monthOffset: offset,
@@ -257,7 +398,10 @@ export function buildFiveYearTimelineAndForecast(
         priceSupply: price,
         policyDev: policy,
         sentimentMomentum: sent,
-        catalyst,
+        catalyst: meta.catalyst,
+        milestoneTag: meta.milestoneTag,
+        sourceTitle: meta.source?.title,
+        sourceUrl: meta.source?.url,
       });
     }
   }
@@ -284,6 +428,9 @@ export function predictScoreForTargetDate(
   policyDev: number;
   sentimentMomentum: number;
   catalyst: string;
+  milestoneTag?: string;
+  sourceTitle?: string;
+  sourceUrl?: string;
 } {
   const rawOffset =
     (targetYear - baseDate.getFullYear()) * 12 + (targetMonth - (baseDate.getMonth() + 1));
@@ -316,6 +463,8 @@ export function predictScoreForTargetDate(
   const totalScore = Math.min(100, Math.max(0, locationInfra + priceSupply + policyDev + sentimentMomentum));
   const gradeInfo = getScoreGradeInfo(totalScore);
 
+  const chosen = ratio >= 0.5 ? upper : lower;
+
   return {
     yearMonth: `${targetYear}.${String(targetMonth).padStart(2, '0')}`,
     monthOffset: clampedOffset,
@@ -326,6 +475,9 @@ export function predictScoreForTargetDate(
     priceSupply,
     policyDev,
     sentimentMomentum,
-    catalyst: ratio >= 0.5 ? upper.catalyst : lower.catalyst,
+    catalyst: chosen.catalyst,
+    milestoneTag: chosen.milestoneTag,
+    sourceTitle: chosen.sourceTitle,
+    sourceUrl: chosen.sourceUrl,
   };
 }

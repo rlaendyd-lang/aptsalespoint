@@ -305,6 +305,12 @@ export interface HalfYearTrajectoryPoint {
   sentimentMomentum: number;
   /** 주요 변동 이벤트 (공시/보도/인프라/수급) */
   catalyst: string;
+  /** 변동 요인 구분 태그 (예: 인프라 준공, 입주물량 해소, 청약홈 실데이터) */
+  milestoneTag?: string;
+  /** 근거 출처 도메인/제목 */
+  sourceTitle?: string;
+  /** 근거 출처 URL */
+  sourceUrl?: string;
 }
 
 /** 1,000+ 단지 백테스팅 단건 레코드 */
