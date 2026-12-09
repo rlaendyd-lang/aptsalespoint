@@ -1,3 +1,4 @@
+import { findHistoricalRegionStats } from '@/lib/historicalLookup';
 import { getScoreGradeInfo } from '@/lib/scoring';
 import { HalfYearTrajectoryPoint, RegionAnalysisResult, ScoreGrade } from '@/types/analysis';
 
@@ -56,21 +57,45 @@ export function buildFiveYearTimelineAndForecast(
   const pastAnnouncements = data.tab1Infra.announcements || [];
   const infraNames = data.tab1Infra.infraItems.map((i) => i.name);
 
+  // 해당 시/군/구 실제 과거 청약홈 연도별 이력 조회 (2020~2026)
+  const histRecord = findHistoricalRegionStats(data.region);
+  const histByYear = new Map<number, { closeRate: number; avgComp: number; complexes: number }>();
+  if (histRecord) {
+    for (const y of histRecord.yearlyStats) {
+      histByYear.set(y.year, y);
+    }
+  }
+
   const points: HalfYearTrajectoryPoint[] = [];
 
   for (let offset = -60; offset <= 60; offset += 6) {
     const yearMonth = formatYearMonth(baseDate, offset);
+    const pointYear = Number(yearMonth.slice(0, 4));
     const label = formatOffsetLabel(offset);
 
     if (offset < 0) {
-      // 과거 5년 역산 (현재 점수에서 과거로 갈수록 인프라·정책 성숙도가 낮았던 흐름 반영)
+      // 과거 5년: 실제 청약홈 연도별 데이터가 있으면 해당 연도 마감률·경쟁률을 합산 반영
       const stepsBack = Math.abs(offset) / 6; // 1 ~ 10
       const locDelta = Math.round(stepsBack * (avgInfraProgress > 60 ? 0.55 : 0.35));
       const policyDelta = Math.round(stepsBack * (curPolicy >= 14 ? 0.45 : 0.25));
       const priceDelta = unsoldDecreasing
         ? Math.round(stepsBack * 0.25)
         : -Math.round(stepsBack * 0.2);
-      const sentDelta = Math.round(stepsBack * 0.3);
+      let sentDelta = Math.round(stepsBack * 0.3);
+
+      const realYearStat = histByYear.get(pointYear);
+      if (realYearStat && realYearStat.complexes > 0) {
+        // 해당 연도 실제 1순위 마감률에 따른 과거 점수 실데이터 보정
+        const realBoost =
+          realYearStat.closeRate >= 85
+            ? 3
+            : realYearStat.closeRate >= 65
+            ? 1
+            : realYearStat.closeRate < 45
+            ? -3
+            : -1;
+        sentDelta -= realBoost;
+      }
 
       const loc = Math.max(5, Math.min(30, curLoc - locDelta));
       const policy = Math.max(4, Math.min(20, curPolicy - policyDelta));
@@ -78,19 +103,23 @@ export function buildFiveYearTimelineAndForecast(
       const sent = Math.max(4, Math.min(20, curSent - sentDelta));
       const total = Math.min(100, Math.max(20, loc + price + policy + sent));
 
-      let catalyst = '기초 생활권 및 시장 시세 형성기';
-      if (offset === -48) {
-        catalyst = infraNames[0]
-          ? `${infraNames[0]} 초기 계획 검토 및 타당성 조사`
-          : '광역 교통·산업 인프라 초기 검토';
-      } else if (offset === -36) {
-        catalyst = pastAnnouncements[3]?.title || '지자체 도시기본계획 및 개발 검토 반영';
-      } else if (offset === -24) {
-        catalyst = pastAnnouncements[2]?.title || '도시개발·기반시설 정비 고시 반영';
-      } else if (offset === -12) {
-        catalyst = pastAnnouncements[1]?.title || '핵심 산업·교통 인프라 착공 및 보도자료 확산';
-      } else if (offset === -6) {
-        catalyst = pastAnnouncements[0]?.title || '최근 공고 및 주변 분양가 비교 심리 반영';
+      let catalyst = realYearStat
+        ? `[청약홈 실데이터 ${pointYear}년] ${realYearStat.complexes}개 단지 분양 · 1순위 마감률 ${realYearStat.closeRate}% · 평균 ${realYearStat.avgComp}:1`
+        : '기초 생활권 및 시장 시세 형성기';
+      if (!realYearStat) {
+        if (offset === -48) {
+          catalyst = infraNames[0]
+            ? `${infraNames[0]} 초기 계획 검토 및 타당성 조사`
+            : '광역 교통·산업 인프라 초기 검토';
+        } else if (offset === -36) {
+          catalyst = pastAnnouncements[3]?.title || '지자체 도시기본계획 및 개발 검토 반영';
+        } else if (offset === -24) {
+          catalyst = pastAnnouncements[2]?.title || '도시개발·기반시설 정비 고시 반영';
+        } else if (offset === -12) {
+          catalyst = pastAnnouncements[1]?.title || '핵심 산업·교통 인프라 착공 및 보도자료 확산';
+        } else if (offset === -6) {
+          catalyst = pastAnnouncements[0]?.title || '최근 공고 및 주변 분양가 비교 심리 반영';
+        }
       }
 
       points.push({

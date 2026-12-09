@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
+import { getHistoricalBenchmarksPrompt } from '@/lib/historicalLookup';
 import { getRegionalPulseForRegion } from '@/lib/liveMarketCalibration';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
 import { RecommendedSite } from '@/types/analysis';
@@ -121,6 +122,7 @@ export async function POST(request: NextRequest) {
     const pulseNote = regionalPulse
       ? `[참고: ${regionalPulse.sido} 최신 청약홈 1순위 마감률 ${regionalPulse.rank1CloseRate}%, 평균 경쟁률 ${regionalPulse.avgCompetitionRate}:1]`
       : '';
+    const histBenchmarks = getHistoricalBenchmarksPrompt(areaScope);
 
     const ai = new GoogleGenAI({ apiKey });
     const prompt = `당신은 대한민국 부동산 개발·토지 투자·분양성 전문 애널리스트입니다.
@@ -128,14 +130,16 @@ export async function POST(request: NextRequest) {
 탐색 전략: "${focus}"
 ${pulseNote}
 
+${histBenchmarks}
+
 ${getCurrentPolicyPromptBlock()}
 
-Google Search를 사용하여 2026년 12월 현재 기준, 지금은 남들 눈에 별 볼 일 없어 보이지만(현재 점수 45~68점 수준), 정부 공시·부동산 정책·보도자료·인프라 확충 계획을 분석해 보면 5년 뒤에는 반드시 80점 이상으로 도약할 개발 유망 후보지 5곳을 추천하세요.
+Google Search와 위 [실제 청약홈 2020~2026 과거 이력 데이터]를 바탕으로, 지금은 남들 눈에 별 볼 일 없어 보이지만(현재 점수 45~68점 수준), 과거 유사 반등 지역 패턴과 정부 공시·부동산 정책·보도자료를 분석해 보면 5년 뒤에는 반드시 80점 이상으로 도약할 개발 유망 후보지 5곳을 추천하세요.
 
 [핵심 기준]
-1. currentScore: 현재 엄격 루브릭(입지30+가격30+정책20+심리20) 기준 현실 점수 (45~68점대).
+1. currentScore: 현재 엄격 루브릭(입지30+가격30+정책20+심리20) + 과거 실데이터 추이 합산 기준 현실 점수 (45~68점대).
 2. futureScore5Y: 5년 뒤 공시·인프라·수급 개선 완료 시 예상 점수 (80~90점대).
-3. scoreJumpReason: 현재는 낮지만 5년 뒤 80점 이상으로 오르는 구체적 공시·인프라 근거 (2문장 이내 간결히).
+3. scoreJumpReason: 현재는 낮지만 5년 뒤 80점 이상으로 오르는 구체적 공시·인프라 근거 및 과거 유사 반등 지역 비교 (2문장 이내 간결히).
 4. 반드시 1,000세대 이상 대단지(1.5만~2만평+) 가용지 일대 선정 + 토지이음 조회용 중심 대표 지번(representativeLot) 제시.`;
 
     let sites: RecommendedSite[] = [];

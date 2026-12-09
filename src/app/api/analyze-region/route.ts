@@ -8,6 +8,10 @@ import {
 } from '@/lib/cache';
 import { REGION_ANALYSIS_JSON_SCHEMA } from '@/lib/geminiSchema';
 import {
+  findHistoricalRegionStats,
+  getHistoricalScoreAdjustment,
+} from '@/lib/historicalLookup';
+import {
   getRegionalPulseForRegion,
 } from '@/lib/liveMarketCalibration';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
@@ -177,10 +181,16 @@ export async function POST(request: NextRequest) {
 이 정확한 지번을 기준으로 반경 500m~2km 내 환경기초·기피시설(하수종말처리시설, 쓰레기소각장, 변전소, 대형 물류창고, 축사, 묘지 등)과의 이격 거리, 그리고 초등학교·역세권·고속도로 IC 접근성을 정밀 검색하여 입지 점수(30점)에 직접 가감 반영하세요.`
       : `상세 지번이 입력되지 않았습니다. "${region}" 읍·면·동 전체 평균 기준으로 평가하되, 하수종말처리시설·변전소 등 기피시설이나 역세권 이격 거리에 따라 실제 단지별 입지 점수 편차가 발생할 수 있음을 근거 텍스트(rationale)에 1줄 안내하세요.`;
 
-    // 권역별 최신 청약홈 실데이터 온도 조회 (동기 대기 없이 즉시 메모리/캐시 참조)
+    // 권역별 최신 청약홈 실데이터 온도 + 시/군/구 과거 2020~2026 실제 청약 이력 조회
     const regionalPulse = getRegionalPulseForRegion(region);
+    const histRecord = findHistoricalRegionStats(region);
+    const histAdj = histRecord ? getHistoricalScoreAdjustment(histRecord) : null;
+
     const pulsePromptBlock = regionalPulse
-      ? `[최신 청약홈 실데이터 권역 온도 (${regionalPulse.sido})]\n최근 ${regionalPulse.sampleCount}개 주택형 기준 1순위 마감률 ${regionalPulse.rank1CloseRate}%, 평균 경쟁률 ${regionalPulse.avgCompetitionRate}:1입니다. 이 권역의 실시간 청약 열기(${regionalPulse.scoreAdjustment >= 0 ? `+${regionalPulse.scoreAdjustment}` : regionalPulse.scoreAdjustment}점 수준)를 시장 심리·모멘텀 점수에 반영하세요.`
+      ? `[최신 청약홈 실데이터 권역 온도 (${regionalPulse.sido})]\n최근 ${regionalPulse.sampleCount}개 주택형 기준 1순위 마감률 ${regionalPulse.rank1CloseRate}%, 평균 경쟁률 ${regionalPulse.avgCompetitionRate}:1입니다.`
+      : '';
+    const histPromptBlock = histAdj
+      ? `[시/군/구 과거 5년+ 실제 청약홈 이력]\n${histAdj.summaryText}. 이 과거 실제 데이터 추이를 가격·수급 및 시장 심리 점수에 반영하세요.`
       : '';
 
     const researchPrompt = `당신은 대한민국 부동산 개발·청약·분양성 전문 애널리스트입니다.
@@ -190,6 +200,7 @@ ${targetPriceNote}
 
 ${getCurrentPolicyPromptBlock()}
 ${pulsePromptBlock}
+${histPromptBlock}
 
 반드시 Google Search 도구를 사용하여 최신 공공·시장·뉴스 데이터를 실시간으로 검색한 뒤, 아래 4단계 파이프라인을 수행하세요:
 
@@ -261,7 +272,26 @@ ${pulsePromptBlock}
     }
 
     const sanitized = sanitizeAnalysisResult(parsedResult, region);
-    // 매일 새벽 갱신되는 권역별 청약홈 실데이터 동적 보정치 반영 (-2 ~ +2점)
+
+    // 1) 과거 2020~2026 시군구 실제 청약홈 이력 점수 합산
+    if (histAdj) {
+      const nextPrice = Math.min(
+        30,
+        Math.max(0, sanitized.scores.priceSupply.score + histAdj.priceSupplyDelta)
+      );
+      const nextSent = Math.min(
+        20,
+        Math.max(0, sanitized.scores.sentimentMomentum.score + histAdj.sentimentDelta)
+      );
+      sanitized.scores.priceSupply.score = nextPrice;
+      sanitized.scores.sentimentMomentum.score = nextSent;
+      sanitized.scores.priceSupply.highlights = [
+        histAdj.summaryText,
+        ...(sanitized.scores.priceSupply.highlights || []),
+      ];
+    }
+
+    // 2) 매일 새벽 갱신되는 권역별 청약홈 실데이터 동적 보정치 반영 (-2 ~ +2점)
     if (regionalPulse && regionalPulse.scoreAdjustment !== 0) {
       const adj = regionalPulse.scoreAdjustment;
       const adjustedSent = Math.min(20, Math.max(0, sanitized.scores.sentimentMomentum.score + adj));
@@ -271,15 +301,17 @@ ${pulsePromptBlock}
         `청약홈 최신 데이터(${regionalPulse.sido}): 1순위 마감률 ${regionalPulse.rank1CloseRate}% (보정 ${actualDelta >= 0 ? `+${actualDelta}` : actualDelta}점)`,
         ...(sanitized.scores.sentimentMomentum.highlights || []),
       ];
-      sanitized.scores.totalScore =
-        sanitized.scores.locationInfra.score +
-        sanitized.scores.priceSupply.score +
-        sanitized.scores.policyDev.score +
-        adjustedSent;
-      const gradeInfo = getScoreGradeInfo(sanitized.scores.totalScore);
-      sanitized.scores.grade = gradeInfo.grade;
-      sanitized.scores.gradeDescription = gradeInfo.description;
     }
+
+    sanitized.scores.totalScore =
+      sanitized.scores.locationInfra.score +
+      sanitized.scores.priceSupply.score +
+      sanitized.scores.policyDev.score +
+      sanitized.scores.sentimentMomentum.score;
+    const finalGradeInfo = getScoreGradeInfo(sanitized.scores.totalScore);
+    sanitized.scores.grade = finalGradeInfo.grade;
+    sanitized.scores.gradeDescription = finalGradeInfo.description;
+
     sanitized.lotAddress = lotAddress || undefined;
     sanitized.precisionLevel = lotAddress ? 'lot' : 'dong';
     sanitized.sources = sources.length > 0 ? sources : sanitized.sources;
