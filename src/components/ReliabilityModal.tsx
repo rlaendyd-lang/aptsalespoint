@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -43,8 +43,27 @@ interface ReliabilityModalProps {
 export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalProps) {
   const [activeTab, setActiveTab] = useState<'cohort' | 'backtest' | 'rubric'>('cohort');
   const [selectedCaseId, setSelectedCaseId] = useState<string>(BACKTEST_CASES[1].id);
+  const [liveMeta, setLiveMeta] = useState<{
+    totalCount?: number;
+    incrementalCount?: number;
+    lastSyncedAt?: string;
+  } | null>(null);
 
   const stats = useMemo(() => getBacktestAggregateStats(), []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    fetch('/api/backtest-stats')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.totalCount) {
+          setLiveMeta(data);
+        }
+      })
+      .catch(() => {});
+  }, [isOpen]);
+
+  const displayTotalCount = liveMeta?.totalCount || stats.totalCount;
 
   if (!isOpen) return null;
 
@@ -158,9 +177,12 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
                 {stats.dataSourceMode === 'public_api' ? (
                   <>
                     공공데이터포털(청약홈)에서 수집한 실제 과거 분양 단지{' '}
-                    <strong>{stats.totalCount.toLocaleString('ko-KR')}건</strong>을 동일
-                    루브릭(30/30/20/20)으로 채점하여 실제 청약 경쟁률·완판 여부와 대조한
-                    결과입니다.
+                    <strong>{displayTotalCount.toLocaleString('ko-KR')}건</strong>
+                    {liveMeta?.incrementalCount
+                      ? ` (최신 +${liveMeta.incrementalCount.toLocaleString('ko-KR')}건 자동 누적)`
+                      : ''}
+                    을 동일 루브릭(30/30/20/20)으로 채점하여 실제 청약 경쟁률·완판 여부와
+                    대조한 결과이며, 매일 새벽 3시 최신 청약 결과가 자동 반영됩니다.
                   </>
                 ) : (
                   <>
@@ -177,7 +199,7 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
                 <div className="rounded-xl border border-[#334155] bg-[#1E293B] p-3">
                   <span className="block text-[10px] text-slate-400">검증 표본 수</span>
                   <span className="text-xl font-extrabold text-white">
-                    {stats.totalCount.toLocaleString('ko-KR')}건
+                    {displayTotalCount.toLocaleString('ko-KR')}건
                   </span>
                 </div>
                 <div className="rounded-xl border border-[#334155] bg-[#1E293B] p-3">
