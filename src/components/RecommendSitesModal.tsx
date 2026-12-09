@@ -1,15 +1,32 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  Calculator,
+  CheckCircle2,
+  ClipboardList,
   Compass,
+  Copy,
+  Download,
   ExternalLink,
+  Handshake,
   MapPin,
+  Plus,
   Search,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
-import { getScoreGradeInfo } from '@/lib/scoring';
+import {
+  calculateMaxLandPrice,
+  LandParcelItem,
+  NEGOTIATION_ALTERNATIVES,
+  ParcelImportance,
+  ParcelStatus,
+  summarizeMultiParcels,
+} from '@/lib/landValuation';
+import { formatKoreanPrice, getScoreGradeInfo } from '@/lib/scoring';
 import { RecommendedSite } from '@/types/analysis';
 
 interface RecommendSitesModalProps {
@@ -51,8 +68,524 @@ const PUBLIC_REGISTERS = [
   },
 ];
 
+const PARCEL_STORAGE_KEY = 'ai_realestate_land_parcels_v1';
+const STATUS_ORDER: ParcelStatus[] = [
+  '미접촉',
+  '협의중',
+  '약정',
+  '계약완료',
+  '매각거부',
+];
+
+function parsePriceFromText(text: string): number {
+  const eokMatch = text.match(/(\d+)\s*억/);
+  const manMatch = text.match(/(\d{1,4})\s*만/);
+  const eok = eokMatch ? Number(eokMatch[1]) * 10000 : 0;
+  const man = manMatch ? Number(manMatch[1].replace(/,/g, '')) : 0;
+  return eok + man > 0 ? eok + man : 45000;
+}
+
+interface SiteLandHelperProps {
+  site: RecommendedSite;
+  parcels: LandParcelItem[];
+  onSaveParcels: (next: LandParcelItem[]) => void;
+  onToast: (msg: string) => void;
+}
+
 /**
- * 1,000세대+ 유망 개발 후보지 추천 & 토지이음 바로가기 모달 (어르신 맞춤 단순 UI)
+ * 추천된 각 후보지 카드 바로 아래에 붙는 적정 땅값 계산기 & 다필지·다지주 매입 도우미
+ */
+function SiteLandHelper({
+  site,
+  parcels,
+  onSaveParcels,
+  onToast,
+}: SiteLandHelperProps) {
+  const [targetPrice84, setTargetPrice84] = useState(() =>
+    parsePriceFromText(site.recommendedPrice84)
+  );
+  const [farPercent, setFarPercent] = useState(200);
+  const [askingPerPyeong, setAskingPerPyeong] = useState(350);
+
+  const [lotInput, setLotInput] = useState('');
+  const [areaInput, setAreaInput] = useState('');
+  const [priceInput, setPriceInput] = useState('');
+  const [statusInput, setStatusInput] = useState<ParcelStatus>('협의중');
+  const [importanceInput, setImportanceInput] =
+    useState<ParcelImportance>('핵심(필수)');
+  const [memoInput, setMemoInput] = useState('');
+  const [showCards, setShowCards] = useState(false);
+
+  const valuation = useMemo(
+    () =>
+      calculateMaxLandPrice(site.region, {
+        targetPrice84Manwon: targetPrice84,
+        farPercent,
+        askingLandPricePerPyeong: askingPerPyeong,
+      }),
+    [site.region, targetPrice84, farPercent, askingPerPyeong]
+  );
+
+  const regionParcels = useMemo(
+    () => parcels.filter((p) => p.region === site.region),
+    [parcels, site.region]
+  );
+
+  const multiSummary = useMemo(
+    () => summarizeMultiParcels(regionParcels, valuation.maxLandPricePerPyeong),
+    [regionParcels, valuation.maxLandPricePerPyeong]
+  );
+
+  const handleCopyText = (text: string, notice: string) => {
+    try {
+      navigator.clipboard?.writeText(text);
+      onToast(notice);
+    } catch {
+      // 무시
+    }
+  };
+
+  const handleAddParcel = (e: React.FormEvent) => {
+    e.preventDefault();
+    const lot = lotInput.trim();
+    const area = Number(areaInput);
+    const price = Number(priceInput) || askingPerPyeong;
+    if (!lot || area <= 0) return;
+
+    const newItem: LandParcelItem = {
+      id: `${Date.now()}`,
+      region: site.region,
+      lotNumber: lot,
+      areaPyeong: area,
+      pricePerPyeong: price,
+      status: statusInput,
+      importance: importanceInput,
+      ownerMemo: memoInput.trim() || undefined,
+    };
+    onSaveParcels([newItem, ...parcels]);
+    setLotInput('');
+    setAreaInput('');
+    setPriceInput('');
+    setMemoInput('');
+  };
+
+  const handleCycleStatus = (id: string) => {
+    const next = parcels.map((p) => {
+      if (p.id !== id) return p;
+      const curIdx = STATUS_ORDER.indexOf(p.status);
+      return { ...p, status: STATUS_ORDER[(curIdx + 1) % STATUS_ORDER.length] };
+    });
+    onSaveParcels(next);
+  };
+
+  const handleDeleteParcel = (id: string) => {
+    onSaveParcels(parcels.filter((p) => p.id !== id));
+  };
+
+  const handleExportCsv = () => {
+    if (regionParcels.length === 0) return;
+    const header = [
+      '지역',
+      '지번',
+      '구분',
+      '면적(평)',
+      '평당가(만원)',
+      '총액(만원)',
+      '상태',
+      '지주메모',
+    ];
+    const rows = regionParcels.map((p) => [
+      p.region,
+      p.lotNumber,
+      p.importance || '핵심(필수)',
+      String(p.areaPyeong),
+      String(p.pricePerPyeong),
+      String(p.areaPyeong * p.pricePerPyeong),
+      p.status,
+      (p.ownerMemo || '').replace(/,/g, ' '),
+    ]);
+    const csv = '\uFEFF' + [header, ...rows].map((r) => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${site.region.replace(/\s+/g, '_')}_필지현황.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onToast('필지 현황 엑셀(CSV) 파일이 저장되었습니다!');
+  };
+
+  return (
+    <div className="mt-2 space-y-4 rounded-2xl border border-amber-400/40 bg-[#0F172A]/90 p-4">
+      {/* 1. 적정 땅값 계산기 */}
+      <div className="space-y-3">
+        <h4 className="text-base font-extrabold text-amber-300 flex items-center gap-1.5">
+          <Calculator className="h-4 w-4" />
+          <span>이 후보지 적정 땅값 계산기 (실거래 매입 기준)</span>
+        </h4>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-slate-300">
+              예상 분양가 (84㎡, 만원)
+            </label>
+            <input
+              type="number"
+              step={500}
+              value={targetPrice84}
+              onChange={(e) => setTargetPrice84(Number(e.target.value) || 0)}
+              className="w-full min-h-[44px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-2 text-base font-bold text-white tabular-nums"
+            />
+            <span className="block text-xs text-amber-300 font-semibold">
+              = {formatKoreanPrice(targetPrice84)}원
+            </span>
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-slate-300">
+              용적률 (%)
+            </label>
+            <div className="flex gap-1">
+              {[150, 200, 250].map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setFarPercent(v)}
+                  className={`flex-1 min-h-[44px] rounded-xl border text-sm font-bold tabular-nums ${
+                    farPercent === v
+                      ? 'border-amber-400 bg-amber-500 text-slate-950 font-extrabold'
+                      : 'border-[#475569] bg-[#1E293B] text-slate-200'
+                  }`}
+                >
+                  {v}%
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-slate-300">
+              지주 요구 땅값 (평당 만원)
+            </label>
+            <input
+              type="number"
+              step={10}
+              value={askingPerPyeong}
+              onChange={(e) => setAskingPerPyeong(Number(e.target.value) || 0)}
+              className="w-full min-h-[44px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-2 text-base font-bold text-white tabular-nums"
+            />
+          </div>
+        </div>
+
+        <div
+          className={`rounded-xl border-2 p-3.5 space-y-2 ${
+            valuation.verdict === '추천'
+              ? 'border-emerald-400 bg-emerald-500/15'
+              : valuation.verdict === '협상필요'
+              ? 'border-amber-400 bg-amber-500/15'
+              : 'border-rose-400 bg-rose-500/15'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="block text-xs font-bold text-slate-200">
+                사업성 확보 최대 땅값 (평당 상한선)
+              </span>
+              <span className="text-2xl font-black text-white tabular-nums">
+                평당 {valuation.maxLandPricePerPyeong.toLocaleString('ko-KR')}만 원
+              </span>
+            </div>
+            <span
+              className={`rounded-xl px-3 py-1.5 text-sm font-black ${
+                valuation.verdict === '추천'
+                  ? 'bg-emerald-500 text-slate-950'
+                  : valuation.verdict === '협상필요'
+                  ? 'bg-amber-500 text-slate-950'
+                  : 'bg-rose-500 text-white'
+              }`}
+            >
+              {valuation.verdict === '추천'
+                ? '🟢 매입 추천'
+                : valuation.verdict === '협상필요'
+                ? '🟡 협상 필요'
+                : '🔴 매입 위험'}
+            </span>
+          </div>
+          <p className="text-sm font-semibold text-slate-100">
+            {valuation.verdictMessage}
+          </p>
+          <button
+            type="button"
+            onClick={() =>
+              handleCopyText(
+                valuation.persuasionScript,
+                '지주 설득용 문구가 복사되었습니다!'
+              )
+            }
+            className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-[#1E293B] px-3 py-2 text-xs sm:text-sm font-bold text-white hover:bg-slate-800"
+          >
+            <Copy className="h-4 w-4" />
+            <span>지주 설득용 문구 복사 (카톡 전송용)</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 2. 다필지·다지주 매입 도우미 */}
+      <div className="space-y-3 pt-2 border-t border-slate-700/80">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-base font-extrabold text-emerald-300 flex items-center gap-1.5">
+            <ClipboardList className="h-4 w-4" />
+            <span>쪼개진 필지·지주 매입 도우미</span>
+          </h4>
+          {regionParcels.length > 0 && (
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-300"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>엑셀(CSV) 저장</span>
+            </button>
+          )}
+        </div>
+
+        {/* 요약 (확보율 + 탄력 상한가 + 제척) */}
+        <div className="rounded-xl border border-[#475569] bg-[#1E293B]/80 p-3 space-y-2 text-sm">
+          <div className="flex justify-between tabular-nums">
+            <span className="font-bold text-white">
+              확보 {multiSummary.securedArea.toLocaleString('ko-KR')} /{' '}
+              {multiSummary.totalArea.toLocaleString('ko-KR')}평 (
+              <span className="text-emerald-400">{multiSummary.securedRate}%</span>)
+            </span>
+            <span className="font-bold text-amber-300">
+              평균 {multiSummary.avgPrice.toLocaleString('ko-KR')}만/평
+            </span>
+          </div>
+
+          {multiSummary.remainingArea > 0 && (
+            <div className="rounded-lg bg-sky-500/15 border border-sky-400/30 p-2.5 text-xs sm:text-sm text-sky-100">
+              💡 남은 땅({multiSummary.remainingArea.toLocaleString('ko-KR')}평)에는 평당
+              최대{' '}
+              <strong className="text-white underline">
+                {multiSummary.remainingFlexibleMaxPrice.toLocaleString('ko-KR')}만 원
+              </strong>
+              까지 줘도 사업성이 유지됩니다.
+            </div>
+          )}
+
+          {multiSummary.excludedRefusalArea > 0 && (
+            <div className="rounded-lg bg-emerald-500/15 border border-emerald-400/30 p-2.5 text-xs sm:text-sm text-emerald-100">
+              ✂️ 외곽 매각거부 땅(
+              {multiSummary.excludedRefusalArea.toLocaleString('ko-KR')}평) 빼고 설계 시
+              확보율{' '}
+              <strong className="text-emerald-300">
+                {multiSummary.effectiveRateAfterExclusion}%
+              </strong>
+            </div>
+          )}
+
+          {multiSummary.coreRefusalCount > 0 && (
+            <div className="rounded-lg bg-rose-500/15 border border-rose-400/40 p-2.5 text-xs sm:text-sm font-bold text-rose-200 flex items-center gap-1.5">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-rose-400" />
+              <span>
+                핵심 필지 {multiSummary.coreRefusalCount}곳 매각거부! 아래 우회 협상 카드
+                참고
+              </span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2 text-xs font-bold pt-1">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 ${
+                multiSummary.effectiveRateAfterExclusion >= 80
+                  ? 'bg-emerald-500/20 text-emerald-300'
+                  : 'bg-slate-800 text-slate-400'
+              }`}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              사업승인(80%){' '}
+              {multiSummary.effectiveRateAfterExclusion >= 80 ? '달성' : '미달'}
+            </span>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 ${
+                multiSummary.effectiveRateAfterExclusion >= 95
+                  ? 'bg-emerald-500/20 text-emerald-300'
+                  : 'bg-slate-800 text-slate-400'
+              }`}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              매도청구(95%){' '}
+              {multiSummary.effectiveRateAfterExclusion >= 95 ? '달성' : '미달'}
+            </span>
+          </div>
+        </div>
+
+        {/* 필지 입력 폼 */}
+        <form onSubmit={handleAddParcel} className="grid grid-cols-2 sm:grid-cols-6 gap-2">
+          <input
+            type="text"
+            value={lotInput}
+            onChange={(e) => setLotInput(e.target.value)}
+            placeholder="지번 (예: 123-4)"
+            className="col-span-2 sm:col-span-2 min-h-[44px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-2 text-base text-white placeholder:text-slate-400"
+          />
+          <input
+            type="number"
+            value={areaInput}
+            onChange={(e) => setAreaInput(e.target.value)}
+            placeholder="평수"
+            className="min-h-[44px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-2 text-base text-white placeholder:text-slate-400"
+          />
+          <input
+            type="number"
+            value={priceInput}
+            onChange={(e) => setPriceInput(e.target.value)}
+            placeholder={`평당(${askingPerPyeong})`}
+            className="min-h-[44px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-2 text-base text-white placeholder:text-slate-400"
+          />
+          <select
+            value={importanceInput}
+            onChange={(e) => setImportanceInput(e.target.value as ParcelImportance)}
+            className="min-h-[44px] rounded-xl border border-[#475569] bg-[#1E293B] px-2 py-2 text-sm font-bold text-white"
+          >
+            <option value="핵심(필수)">핵심(필수)</option>
+            <option value="외곽(제척가능)">외곽(제척가능)</option>
+          </select>
+          <select
+            value={statusInput}
+            onChange={(e) => setStatusInput(e.target.value as ParcelStatus)}
+            className="min-h-[44px] rounded-xl border border-[#475569] bg-[#1E293B] px-2 py-2 text-sm font-bold text-white"
+          >
+            {STATUS_ORDER.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            value={memoInput}
+            onChange={(e) => setMemoInput(e.target.value)}
+            placeholder="지주 메모 (예: 박씨 종중 / 양도세 걱정)"
+            className="col-span-2 sm:col-span-6 min-h-[42px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-2 text-sm text-white placeholder:text-slate-400"
+          />
+          <button
+            type="submit"
+            className="col-span-2 sm:col-span-6 min-h-[46px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-sm font-extrabold text-slate-950 hover:bg-emerald-400"
+          >
+            <Plus className="h-4 w-4" />
+            <span>이 후보지에 필지 추가</span>
+          </button>
+        </form>
+
+        {/* 필지 목록 */}
+        {regionParcels.length > 0 && (
+          <div className="space-y-2">
+            {regionParcels.map((p) => (
+              <div
+                key={p.id}
+                className="rounded-xl border border-[#475569] bg-[#1E293B] p-3 flex flex-wrap items-center justify-between gap-2"
+              >
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-sm font-extrabold text-white">
+                      {p.lotNumber} ({p.areaPyeong.toLocaleString('ko-KR')}평)
+                    </span>
+                    <span className="rounded bg-slate-700 px-1.5 py-0.5 text-[11px] font-bold text-slate-200">
+                      {p.importance || '핵심(필수)'}
+                    </span>
+                  </div>
+                  <span className="text-xs text-slate-300 tabular-nums block">
+                    평당 {p.pricePerPyeong.toLocaleString('ko-KR')}만 ·{' '}
+                    {formatKoreanPrice(p.areaPyeong * p.pricePerPyeong)}원
+                  </span>
+                  {p.ownerMemo && (
+                    <span className="text-xs text-amber-200 block">
+                      메모: {p.ownerMemo}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleCycleStatus(p.id)}
+                    className={`min-h-[38px] rounded-lg px-2.5 py-1 text-xs font-extrabold ${
+                      p.status === '계약완료'
+                        ? 'bg-emerald-500 text-slate-950'
+                        : p.status === '약정'
+                        ? 'bg-sky-500 text-slate-950'
+                        : p.status === '협의중'
+                        ? 'bg-amber-500 text-slate-950'
+                        : p.status === '매각거부'
+                        ? 'bg-rose-500 text-white'
+                        : 'bg-slate-700 text-slate-200'
+                    }`}
+                  >
+                    {p.status} (변경)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteParcel(p.id)}
+                    aria-label="삭제"
+                    className="p-1.5 text-slate-400 hover:text-rose-400"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* 안 판다는 지주 우회 협상 카드 */}
+        <button
+          type="button"
+          onClick={() => setShowCards((v) => !v)}
+          className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/15 px-3 py-2 text-xs sm:text-sm font-extrabold text-amber-200"
+        >
+          <Handshake className="h-4 w-4" />
+          <span>
+            {showCards
+              ? '▲ 안 판다는 지주 우회 협상 카드 닫기'
+              : '▼ 안 판다는 지주 설득용 우회 협상 카드 4가지 보기'}
+          </span>
+        </button>
+
+        {showCards && (
+          <div className="space-y-2">
+            {NEGOTIATION_ALTERNATIVES.map((card) => (
+              <div
+                key={card.title}
+                className="rounded-xl border border-[#475569] bg-[#1E293B] p-3 space-y-1.5"
+              >
+                <h5 className="text-sm font-extrabold text-amber-300">{card.title}</h5>
+                <p className="text-xs sm:text-sm text-slate-200">{card.desc}</p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopyText(
+                      card.copyText,
+                      `"${card.title}" 설득 문구가 복사되었습니다!`
+                    )
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#475569] bg-[#0F172A] px-2.5 py-1 text-xs font-bold text-white"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>설득 문구 복사</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 1,000세대+ 유망 개발 후보지 추천 모달
+ * (추천된 각 후보지 카드 안에 적정 땅값 계산기 & 다필지 매입 도우미 내장)
  */
 export default function RecommendSitesModal({
   isOpen,
@@ -65,7 +598,30 @@ export default function RecommendSitesModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [sites, setSites] = useState<RecommendedSite[]>([]);
   const [expandedPublicIdx, setExpandedPublicIdx] = useState<number | null>(null);
+  const [expandedHelperIdx, setExpandedHelperIdx] = useState<number | null>(null);
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
+  const [parcels, setParcels] = useState<LandParcelItem[]>([]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(PARCEL_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as LandParcelItem[];
+        if (Array.isArray(parsed)) setParcels(parsed);
+      }
+    } catch {
+      // 무시
+    }
+  }, []);
+
+  const saveParcels = (next: LandParcelItem[]) => {
+    setParcels(next);
+    try {
+      localStorage.setItem(PARCEL_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // 무시
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -77,6 +633,8 @@ export default function RecommendSitesModal({
   const handleRecommend = async () => {
     setIsLoading(true);
     setErrorMsg(null);
+    setExpandedHelperIdx(null);
+    setExpandedPublicIdx(null);
     try {
       const res = await fetch('/api/recommend-sites', {
         method: 'POST',
@@ -128,7 +686,7 @@ export default function RecommendSitesModal({
                 유망 개발 후보지 추천
               </h2>
               <p className="text-xs sm:text-sm text-slate-300">
-                1,000세대+ 대단지 개발 유망 입지 5곳 찾기
+                1,000세대+ 대단지 후보지 탐색 · 땅값 계산 · 토지 매입 도우미
               </p>
             </div>
           </div>
@@ -224,6 +782,7 @@ export default function RecommendSitesModal({
               {sites.map((site, idx) => {
                 const grade = getScoreGradeInfo(site.expectedScore);
                 const isRegOpen = expandedPublicIdx === idx;
+                const isHelperOpen = expandedHelperIdx === idx;
                 const fullQuery = site.representativeLot
                   ? `${site.region} ${site.representativeLot}`
                   : `${site.region} ${site.sampleAreaHint}`;
@@ -280,27 +839,49 @@ export default function RecommendSitesModal({
                       </p>
                     </div>
 
-                    {/* 핵심 액션 2개: 분양점수 보기 + 공적장부 확인 */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSelectRegion(site.region);
-                        onClose();
-                      }}
-                      className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 py-2.5 text-base font-extrabold text-slate-950 hover:bg-emerald-400"
-                    >
-                      <Search className="h-4 w-4" />
-                      <span>이 동네 정밀 분양점수 보기</span>
-                    </button>
+                    {/* 후보지별 액션 버튼 */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectRegion(site.region);
+                          onClose();
+                        }}
+                        className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400"
+                      >
+                        <Search className="h-4 w-4" />
+                        <span>이 동네 정밀 분양점수 보기</span>
+                      </button>
 
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedHelperIdx(isHelperOpen ? null : idx)
+                        }
+                        className={`min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-extrabold transition ${
+                          isHelperOpen
+                            ? 'border-amber-400 bg-amber-500 text-slate-950'
+                            : 'border-amber-400/60 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
+                        }`}
+                      >
+                        <Calculator className="h-4 w-4" />
+                        <span>
+                          {isHelperOpen
+                            ? '땅값 계산 · 매입 도우미 닫기'
+                            : '땅값 계산 · 토지 매입 도우미'}
+                        </span>
+                      </button>
+                    </div>
+
+                    {/* 공적장부 확인 */}
                     <button
                       type="button"
                       onClick={() => setExpandedPublicIdx(isRegOpen ? null : idx)}
-                      className="w-full min-h-[46px] rounded-xl border border-amber-400/50 bg-amber-500/10 px-3 py-2 text-sm font-bold text-amber-200 hover:bg-amber-500/20"
+                      className="w-full min-h-[44px] rounded-xl border border-[#475569] bg-[#0F172A] px-3 py-2 text-sm font-bold text-slate-200 hover:border-slate-400"
                     >
                       {isRegOpen
-                        ? '▲ 토지이음 · 실거래 · 지적도 · 등기 닫기'
-                        : '▼ 중심 지번 공적장부 확인하기 (토지이음·실거래·지적도·등기)'}
+                        ? '▲ 중심 지번 공적장부 닫기'
+                        : '▼ 중심 지번 공적장부 확인 (토지이음·실거래·지적도·등기)'}
                     </button>
 
                     {isRegOpen && (
@@ -310,13 +891,23 @@ export default function RecommendSitesModal({
                             key={reg.name}
                             type="button"
                             onClick={() => handleOpenRegister(reg.url, fullQuery)}
-                            className="min-h-[46px] flex items-center justify-between gap-2 rounded-xl border border-sky-400/40 bg-sky-500/10 px-3 py-2 text-left text-sm font-bold text-sky-200 hover:bg-sky-500/20"
+                            className="min-h-[44px] flex items-center justify-between gap-2 rounded-xl border border-sky-400/40 bg-sky-500/10 px-3 py-2 text-left text-sm font-bold text-sky-200 hover:bg-sky-500/20"
                           >
                             <span>{reg.name}</span>
                             <ExternalLink className="h-4 w-4 shrink-0" />
                           </button>
                         ))}
                       </div>
+                    )}
+
+                    {/* 후보지 전용 땅값 계산기 & 매입 도우미 아코디언 */}
+                    {isHelperOpen && (
+                      <SiteLandHelper
+                        site={site}
+                        parcels={parcels}
+                        onSaveParcels={saveParcels}
+                        onToast={showToast}
+                      />
                     )}
                   </div>
                 );
