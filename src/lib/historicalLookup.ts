@@ -18,6 +18,10 @@ export interface HistoricalRegionRecord {
   overallCloseRate: number;
   overallAvgComp: number;
   overallAvgPrice84: number;
+  /** 평균 완판 소요 개월 수 (무순위 공고일 간격 + 1순위 경쟁률 기반) */
+  avgSelloutMonths?: number;
+  /** 잔여세대(무순위/줍줍) 발생 단지 비율 (%) */
+  remndrRatio?: number;
   momentumDelta: number;
   yearlyStats: YearlyStat[];
 }
@@ -138,7 +142,23 @@ export function getHistoricalScoreAdjustment(rec: HistoricalRegionRecord): {
   if (rec.momentumDelta >= 15) sentimentDelta += 1;
   else if (rec.momentumDelta <= -15) sentimentDelta -= 1;
 
-  const summaryText = `${rec.regionKey} 과거 청약홈 이력(${rec.totalComplexes}개 단지, ${rec.totalModels}개 주택형): 1순위 마감률 ${rec.overallCloseRate}%, 평균 경쟁률 ${rec.overallAvgComp}:1, 평균 84㎡ 환산 분양가 ${rec.overallAvgPrice84.toLocaleString('ko-KR')}만 원`;
+  // 완판 소요 개월 수 기반 점수 가감 (단기 완판 가점 / 장기 미분양 감점)
+  const selloutMonths = rec.avgSelloutMonths ?? 4.5;
+  if (selloutMonths <= 2.5) {
+    priceSupplyDelta += 2;
+  } else if (selloutMonths <= 4.5) {
+    priceSupplyDelta += 1;
+  } else if (selloutMonths >= 10) {
+    priceSupplyDelta -= 3;
+  } else if (selloutMonths >= 7) {
+    priceSupplyDelta -= 1;
+  }
+
+  const selloutText = `평균 완판 소요 약 ${selloutMonths}개월${
+    rec.remndrRatio !== undefined ? ` (무순위·줍줍 발생 ${rec.remndrRatio}%)` : ''
+  }`;
+
+  const summaryText = `${rec.regionKey} 과거 청약홈 이력(${rec.totalComplexes}개 단지, ${rec.totalModels}개 주택형): 1순위 마감률 ${rec.overallCloseRate}%, 평균 경쟁률 ${rec.overallAvgComp}:1, ${selloutText}, 평균 84㎡ 환산 분양가 ${rec.overallAvgPrice84.toLocaleString('ko-KR')}만 원`;
 
   return {
     priceSupplyDelta,
@@ -173,7 +193,7 @@ export function getHistoricalBenchmarksPrompt(areaScope: string): string {
   const scopedLines = scoped
     .map(
       (r) =>
-        `- ${r.regionKey}: ${r.totalComplexes}개 단지, 1순위 마감률 ${r.overallCloseRate}%, 최근 모멘텀 ${r.momentumDelta >= 0 ? `+${r.momentumDelta}` : r.momentumDelta}%p, 평균 84㎡ ${r.overallAvgPrice84.toLocaleString('ko-KR')}만 원`
+        `- ${r.regionKey}: ${r.totalComplexes}개 단지, 1순위 마감률 ${r.overallCloseRate}%, 평균 완판 ${r.avgSelloutMonths ?? '-'}개월, 최근 모멘텀 ${r.momentumDelta >= 0 ? `+${r.momentumDelta}` : r.momentumDelta}%p, 평균 84㎡ ${r.overallAvgPrice84.toLocaleString('ko-KR')}만 원`
     )
     .join('\n');
 

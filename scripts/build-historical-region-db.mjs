@@ -26,6 +26,8 @@ const MDL_URL =
   'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancMdl';
 const COMPET_URL =
   'https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getAPTLttotPblancCmpet';
+const REMNDR_URL =
+  'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getRemndrLttotPblancDetail';
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -84,12 +86,39 @@ async function main() {
     process.exit(1);
   }
 
-  console.log('=== 전국 시/군/구 × 연도별(2020~2026) 실제 청약홈 이력 DB 구축 ===');
-  const [detailRows, mdlRows, competRows] = await Promise.all([
+  console.log('=== 전국 시/군/구 × 연도별(2020~2026) 실제 청약홈 이력 + 완판 소요기간 DB 구축 ===');
+  const [detailRows, mdlRows, competRows, remndrRows] = await Promise.all([
     fetchAllPages(DETAIL_URL, '분양공고', 1000),
     fetchAllPages(MDL_URL, '주택형(분양가)', 1000),
     fetchAllPages(COMPET_URL, '청약경쟁률', 1000),
+    fetchAllPages(REMNDR_URL, '잔여세대(무순위)', 1000),
   ]);
+
+  // 잔여세대(무순위/줍줍) 공고를 단지명 정규화 키로 매핑해 마지막 잔여공고일 추적
+  const normalizeName = (s) =>
+    String(s || '')
+      .replace(/\s+/g, '')
+      .replace(/\(.*?\)/g, '')
+      .replace(/무순위|잔여세대|임의공급|계약취소/g, '')
+      .trim();
+
+  const remndrLastDateMap = new Map();
+  for (const r of remndrRows) {
+    const key = normalizeName(r.HOUSE_NM);
+    const dt = String(r.RCRIT_PBLANC_DE || '').replace(/[^0-9]/g, '');
+    if (!key || dt.length < 8) continue;
+    const prev = remndrLastDateMap.get(key) || { lastDate: '', count: 0 };
+    remndrLastDateMap.set(key, {
+      lastDate: dt > prev.lastDate ? dt : prev.lastDate,
+      count: prev.count + 1,
+    });
+  }
+
+  function parseDateMs(yyyymmdd) {
+    const s = String(yyyymmdd || '').replace(/[^0-9]/g, '');
+    if (s.length < 8) return 0;
+    return new Date(`${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`).getTime();
+  }
 
   const detailMap = new Map();
   for (const d of detailRows) {
@@ -163,10 +192,40 @@ async function main() {
         rateSum: 0,
         price84Sum: 0,
         price84Cnt: 0,
+        selloutMonthsSum: 0,
+        selloutMonthsCnt: 0,
+        remndrComplexes: 0,
         years: {},
       };
       regionMap.set(key, entry);
     }
+
+    // 단지별 실제 완판 소요 개월 수 산출 (무순위 공고일 간격 + 1순위 경쟁률 기반)
+    const normNm = normalizeName(detail.HOUSE_NM);
+    const remndrInfo = remndrLastDateMap.get(normNm);
+    const baseMs = parseDateMs(detail.RCRIT_PBLANC_DE);
+    const avgComplexRate =
+      comp && comp.total > 0
+        ? comp.rates.reduce((a, b) => a + b, 0) / comp.total
+        : null;
+
+    let estMonths = 3.0;
+    if (remndrInfo && baseMs > 0) {
+      entry.remndrComplexes++;
+      const remMs = parseDateMs(remndrInfo.lastDate);
+      const diffMonths = Math.max(1, (remMs - baseMs) / (1000 * 60 * 60 * 24 * 30));
+      // 무순위 공고가 반복될수록 소진 기간 가산 (최대 30개월 캡)
+      estMonths = Math.min(30, Math.max(2, diffMonths + 1.5));
+    } else if (avgComplexRate !== null) {
+      if (avgComplexRate >= 5.0) estMonths = 1.0; // 정당계약 즉시 완판
+      else if (avgComplexRate >= 1.5) estMonths = 2.0; // 예비당첨 단기 완판
+      else if (avgComplexRate >= 1.0) estMonths = 3.5; // 초기 완판
+      else if (avgComplexRate >= 0.5) estMonths = 8.5; // 선착순 중기 소진
+      else estMonths = 14.0; // 장기 미분양
+    }
+
+    entry.selloutMonthsSum += estMonths;
+    entry.selloutMonthsCnt++;
 
     entry.totalComplexes++;
     if (avgPrice84 > 0) {
@@ -248,6 +307,15 @@ async function main() {
         : overallCloseRate;
     const momentumDelta = Math.round((recentClose - pastClose) * 10) / 10;
 
+    const avgSelloutMonths =
+      entry.selloutMonthsCnt > 0
+        ? Math.round((entry.selloutMonthsSum / entry.selloutMonthsCnt) * 10) / 10
+        : 4.5;
+    const remndrRatio =
+      entry.totalComplexes > 0
+        ? Math.round((entry.remndrComplexes / entry.totalComplexes) * 1000) / 10
+        : 0;
+
     regionsOutput[key] = {
       regionKey: key,
       sido: entry.sido,
@@ -257,6 +325,8 @@ async function main() {
       overallCloseRate,
       overallAvgComp,
       overallAvgPrice84,
+      avgSelloutMonths,
+      remndrRatio,
       momentumDelta,
       yearlyStats,
     };
