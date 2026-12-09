@@ -29,6 +29,11 @@ import {
   GRADE_CORRELATION_SUMMARY,
   SCORING_METHODOLOGY,
 } from '@/data/backtestCases';
+import {
+  CURRENT_RELIABILITY_OVERVIEW,
+  DATA_SOURCES_PIPELINE,
+  RELIABILITY_UPDATE_LOG,
+} from '@/data/reliabilityChangelog';
 import { getBacktestAggregateStats } from '@/lib/backtestEngine';
 import { getScoreGradeInfo } from '@/lib/scoring';
 
@@ -41,7 +46,9 @@ interface ReliabilityModalProps {
  * 스코어링 신뢰도 검증(1,200건 5년 백테스팅 통계 + 대표 사례 + 루브릭) 모달
  */
 export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalProps) {
-  const [activeTab, setActiveTab] = useState<'cohort' | 'backtest' | 'rubric'>('cohort');
+  const [activeTab, setActiveTab] = useState<'pipeline' | 'cohort' | 'backtest' | 'rubric'>(
+    'pipeline'
+  );
   const [selectedCaseId, setSelectedCaseId] = useState<string>(BACKTEST_CASES[1].id);
   const [liveMeta, setLiveMeta] = useState<{
     totalCount?: number;
@@ -123,7 +130,19 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
 
         {/* 상단 전환 탭 */}
         <div className="border-b border-[#334155] bg-[#1E293B]/60 px-4 py-2.5">
-          <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#0F172A] p-1 border border-[#334155]">
+          <div className="grid grid-cols-4 gap-1 rounded-xl bg-[#0F172A] p-1 border border-[#334155]">
+            <button
+              type="button"
+              onClick={() => setActiveTab('pipeline')}
+              className={`flex items-center justify-center gap-1 rounded-lg py-2 px-1 text-[11px] sm:text-xs font-semibold transition ${
+                activeTab === 'pipeline'
+                  ? 'bg-emerald-500 text-slate-950'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">분석원리·신뢰</span>
+            </button>
             <button
               type="button"
               onClick={() => setActiveTab('cohort')}
@@ -134,7 +153,7 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
               }`}
             >
               <Database className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">1,200건 통계</span>
+              <span className="truncate">검증 통계</span>
             </button>
             <button
               type="button"
@@ -165,6 +184,106 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
 
         {/* 스크롤 본문 */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+          {activeTab === 'pipeline' && (
+            <div className="space-y-4">
+              {/* 종합 신뢰성 안내 */}
+              <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-extrabold text-emerald-300">
+                    {CURRENT_RELIABILITY_OVERVIEW.headline}
+                  </span>
+                  <span className="rounded-full bg-emerald-500 px-2.5 py-0.5 text-[11px] font-extrabold text-slate-950">
+                    최신 {RELIABILITY_UPDATE_LOG[0]?.version} 적용중
+                  </span>
+                </div>
+                <p className="text-xs text-slate-200 leading-relaxed">
+                  {CURRENT_RELIABILITY_OVERVIEW.accuracySummary}
+                </p>
+                <p className="text-[11px] text-sky-200/90 bg-[#0F172A]/70 rounded-xl p-2.5 border border-sky-500/20 leading-relaxed">
+                  <strong>투명성 안내:</strong> {CURRENT_RELIABILITY_OVERVIEW.transparentNote}
+                </p>
+              </div>
+
+              {/* 6대 데이터 수집 및 점수 산출 파이프라인 */}
+              <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 space-y-3">
+                <h3 className="text-sm font-bold text-white">
+                  점수 산출에 사용하는 실제 데이터 및 분석 과정 ({DATA_SOURCES_PIPELINE.length}단계)
+                </h3>
+                <div className="space-y-2.5">
+                  {DATA_SOURCES_PIPELINE.map((item) => (
+                    <div
+                      key={item.id}
+                      className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3 space-y-1.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-white">{item.title}</span>
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-bold border ${
+                            item.reliabilityLevel === '공식 확정치'
+                              ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                              : item.reliabilityLevel === '실시간 검색'
+                              ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+                              : 'border-violet-500/40 bg-violet-500/15 text-violet-300'
+                          }`}
+                        >
+                          {item.reliabilityLevel}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-400">
+                        <span>출처: {item.sourceOrg}</span>
+                        <span>· 주기: {item.syncCycle}</span>
+                        <span>· 반영: {item.weightRole}</span>
+                      </div>
+                      <p className="text-xs text-slate-300 leading-relaxed">{item.description}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 신뢰도 보강 업데이트 이력 (자동 누적 표시) */}
+              <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-white">
+                    신뢰도 · 정확도 보강 업데이트 이력
+                  </h3>
+                  <span className="text-[11px] text-slate-400">
+                    총 {RELIABILITY_UPDATE_LOG.length}건 누적 반영
+                  </span>
+                </div>
+                <div className="space-y-2.5">
+                  {RELIABILITY_UPDATE_LOG.map((log) => (
+                    <div
+                      key={`${log.version}-${log.date}`}
+                      className="rounded-xl border border-[#334155] bg-[#0F172A]/75 p-3 space-y-1.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-sky-300 tabular-nums">
+                            {log.version}
+                          </span>
+                          <span className="text-xs font-bold text-white">{log.title}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                            {log.impactBadge}
+                          </span>
+                          <span className="text-[10px] text-slate-400 tabular-nums">{log.date}</span>
+                        </div>
+                      </div>
+                      <ul className="space-y-1 text-[11px] text-slate-300 pl-1">
+                        {log.items.map((bullet, idx) => (
+                          <li key={idx} className="leading-snug">
+                            • {bullet}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'cohort' && (
             <div className="space-y-4">
               {/* 코호트 안내 배너 */}

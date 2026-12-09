@@ -1,0 +1,135 @@
+/**
+ * 신뢰도·데이터 출처·점수 산출 파이프라인 중앙 레지스트리
+ * ---------------------------------------------------------------------------
+ * [자동 반영 규칙]
+ * 앞으로 데이터 연동이나 점수 산출 알고리즘(신뢰도 보강)이 업데이트될 때마다
+ * 아래 DATA_SOURCES_PIPELINE 또는 RELIABILITY_UPDATE_LOG 배열 맨 위에
+ * 새 항목을 추가하면 ReliabilityModal UI에 자동으로 반영·표시됩니다.
+ */
+
+export interface DataSourcePipelineItem {
+  id: string;
+  title: string;
+  sourceOrg: string;
+  syncCycle: string;
+  weightRole: string;
+  description: string;
+  reliabilityLevel: '공식 확정치' | '실시간 검색' | '계량 보정';
+}
+
+export interface ReliabilityUpdateEntry {
+  date: string;
+  version: string;
+  title: string;
+  impactBadge: string;
+  items: string[];
+}
+
+export const CURRENT_RELIABILITY_OVERVIEW = {
+  headline: '공공 실거래가 API + 청약홈 13,728건 이력 + 실시간 정책·고시 검색 결합 모델',
+  accuracySummary:
+    '단순 AI 감이 아니라 국토부 실거래가 API 확정 수치, 청약홈 과거 분양·완판 이력, 현행 대출·부동산 정책, 반경 2km 기피/가점 인프라, 타 시·군 경쟁 단지 가격을 교차 검증해 100점 만점 점수를 산출합니다.',
+  transparentNote:
+    '과거 청약홈 통계와 국토부 실거래가는 확정 수치를 사용하며, 향후 2~5년 미래 점수는 확정된 인프라 착공·준공 연도와 연도별 입주 물량 비율을 반영하되 실제 공고/기사 출처 링크를 함께 제공해 직접 검증할 수 있습니다.',
+};
+
+export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
+  {
+    id: 'molit-trade-api',
+    title: '1. 국토교통부 아파트 매매 실거래가 Open API',
+    sourceOrg: '국토교통부 · 공공데이터포털',
+    syncCycle: '조회 시 실시간 호출 (최근 확정월)',
+    weightRole: '가격·수급(30점) 기준 시세 고정',
+    description:
+      '해당 시·군·구의 최근 아파트 실거래 내역을 직접 조회해 전용 84㎡ 환산 평균 실거래가를 확정 기준치로 고정합니다.',
+    reliabilityLevel: '공식 확정치',
+  },
+  {
+    id: 'applyhome-history',
+    title: '2. 청약홈 과거 분양·완판 속도 이력 (2020~2026)',
+    sourceOrg: '한국부동산원 청약홈',
+    syncCycle: '매일 새벽 자동 갱신 + 누적 DB',
+    weightRole: '가격·수급 및 시장심리 실데이터 보정',
+    description:
+      '전국 시·군·구별 1순위 마감률, 평균 청약 경쟁률, 초기 완판 속도를 점수에 합산해 지역별 실제 청약 체력을 반영합니다.',
+    reliabilityLevel: '공식 확정치',
+  },
+  {
+    id: 'google-grounding',
+    title: '3. 실시간 국토부·지자체 고시/공고 및 보도자료·여론',
+    sourceOrg: 'Gemini + Google Search 그라운딩',
+    syncCycle: '조회 시 4단계 실시간 검색',
+    weightRole: '정책·개발(20점) + 심리(20점) + 5년 예측',
+    description:
+      '도시개발구역 고시, 국가산단·GTX/철도·고속도로 착공 보도자료, 최근 3개월 커뮤니티 반응을 검색해 출처 URL과 함께 반영합니다.',
+    reliabilityLevel: '실시간 검색',
+  },
+  {
+    id: 'cross-border-school',
+    title: '4. 경계 밖 실질 경쟁 생활권 & 초등학교 수용 진단',
+    sourceOrg: '반경 5~10km 타 시·군 단지 + 학군 여건',
+    syncCycle: '조회 시 동시 교차 분석',
+    weightRole: '입지(30점) · 가격(30점) 실전 오차 제거',
+    description:
+      '행정구역이 달라도 수요자가 실제 비교하는 인접 신도시(예: 안성 원곡↔평택 브레인시티) 가격과 초품아 신설/과밀 여부를 반영합니다.',
+    reliabilityLevel: '실시간 검색',
+  },
+  {
+    id: 'nimby-infra-distance',
+    title: '5. 지번 기준 반경 2km 기피·가점 인프라 거리 채점',
+    sourceOrg: '상세 지번 정밀 스캔',
+    syncCycle: '조회 시 즉시 산출',
+    weightRole: '입지·인프라(30점) 가감 내역 투명 공개',
+    description:
+      '상업·문화·역세권·학군·산단 가점(+1~+5점)과 하수처리장·소각장·송전탑 등 기피시설 이격거리 감점(-1~-4점)을 항목별로 공개합니다.',
+    reliabilityLevel: '계량 보정',
+  },
+  {
+    id: 'future-milestone-supply',
+    title: '6. 연도별 입주 물량·인프라 준공 연동 5년 미래 예측 & 토지 역산',
+    sourceOrg: '향후 3년 입주물량 + 사업 조건/토지이음',
+    syncCycle: '6개월 단위 10년 궤적 실시간 계산',
+    weightRole: '미래 5년 점수 + 분상제/세대수/기부채납·이자 보정',
+    description:
+      '입주 물량 과잉(적정 수요 1.25배↑) 구간은 보수적으로, 물량 해소·인프라 준공 연도는 탄력적으로 반영하며 토지 매입가는 기부채납·금융이자까지 차감합니다.',
+    reliabilityLevel: '계량 보정',
+  },
+];
+
+export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
+  {
+    date: '2026-12-09',
+    version: 'v2.4',
+    title: '국토부 실거래가 API 직접 연동 & 5대 실전 리스크 보강',
+    impactBadge: '정확도 대폭 향상',
+    items: [
+      '국토교통부 아파트 매매 실거래가 Open API 직접 연결로 84㎡ 환산 확정 시세 반영',
+      '행정구역 경계를 넘는 반경 5~10km 실질 경쟁 생활권(타 시·군 신도시) 비교 추가',
+      '초등학교 배정·과밀 학급·신설 추진 수용 여부 진단 추가',
+      '시뮬레이터에 분양가 상한제(+4점)·세대수 규모(±4점)·1군 브랜드(+3점) 조건 추가',
+      '토지 매입 계산기에 도로·공원 기부채납(15~25%) 및 인허가 기간 금융이자 차감 반영',
+    ],
+  },
+  {
+    date: '2026-12-09',
+    version: 'v2.3',
+    title: '미래 예측 시계열 연도별 인프라·입주물량·출처 링크 연동',
+    impactBadge: '예측 투명성 강화',
+    items: [
+      '추천 후보지 5년 예측 점수와 상세 화면 미래 예측 궤적(+5년) 일치화',
+      '연도별 인프라 개통·준공 일정과 입주 물량 과잉/해소 비율에 따른 가중치 차등 반영',
+      '과거·미래 시점별 실제 Google 검색 원문 출처(URL) 클릭 검증 버튼 추가',
+    ],
+  },
+  {
+    date: '2026-12-08',
+    version: 'v2.2',
+    title: '청약홈 과거 실데이터 합산 & 기피·가점 인프라 거리 수치화',
+    impactBadge: '현장성 강화',
+    items: [
+      '2020~2026년 시·군·구 청약홈 1순위 마감률·완판 속도 실데이터 점수 합산',
+      '반경 2km 기피시설 감점 내역 및 상업·문화·학군·교통 가점 거리 명시',
+      '매일 새벽 권역별 청약홈 최신 통계 자동 수집 및 동적 보정치(-2~+2점) 적용',
+    ],
+  },
+];
