@@ -360,3 +360,14 @@ export interface MonitoringReport {
   actionRecommendation: string;
   markdownContent: string;
 }
+
+/** 미개발 유망 후보지 추천 항목 */
+export interface RecommendedSite {
+  region: string;
+  sampleAreaHint: string;
+  expectedScore: number;
+  recommendedPrice84: string;
+  catalystSummary: string;
+  supplyGapReason: string;
+  landCheckTip: string;
+}

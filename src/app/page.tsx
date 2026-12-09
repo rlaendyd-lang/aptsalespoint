@@ -15,6 +15,7 @@ import DetailTabs from '@/components/DetailTabs';
 import HistoryTrendChart from '@/components/HistoryTrendChart';
 import InteractiveSimulator from '@/components/InteractiveSimulator';
 import MonitoringReportModal from '@/components/MonitoringReportModal';
+import RecommendSitesModal from '@/components/RecommendSitesModal';
 import RegionSearchBar from '@/components/RegionSearchBar';
 import ReliabilityModal from '@/components/ReliabilityModal';
 import ScoreOverviewCard from '@/components/ScoreOverviewCard';
@@ -58,6 +59,7 @@ export default function HomePage() {
   const [loadingStep, setLoadingStep] = useState<number>(0);
   const [isReliabilityOpen, setIsReliabilityOpen] = useState<boolean>(false);
   const [isReportOpen, setIsReportOpen] = useState<boolean>(false);
+  const [isRecommendOpen, setIsRecommendOpen] = useState<boolean>(false);
   const [showSimulator, setShowSimulator] = useState<boolean>(false);
   const [showTimeline, setShowTimeline] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -273,6 +275,7 @@ export default function HomePage() {
           onTogglePin={handleTogglePin}
           onOpenReliability={() => setIsReliabilityOpen(true)}
           onOpenReport={() => setIsReportOpen(true)}
+          onOpenRecommend={() => setIsRecommendOpen(true)}
         />
 
         {/* 에러 알림 배너 + 재시도 버튼 */}
@@ -421,6 +424,13 @@ export default function HomePage() {
         currentAnalysis={currentData}
         dailySnapshotsMap={dailySnapshotsMap}
         onRecordTodaySnapshot={handleRecordTodaySnapshot}
+      />
+
+      {/* 유망 개발 후보지 추천 & 토지이음 연동 모달 */}
+      <RecommendSitesModal
+        isOpen={isRecommendOpen}
+        onClose={() => setIsRecommendOpen(false)}
+        onSelectRegion={(region) => handleSearch(region, false, '')}
       />
     </main>
   );

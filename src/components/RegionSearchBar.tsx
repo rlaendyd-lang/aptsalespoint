@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import {
+  Compass,
   FileSpreadsheet,
   Info,
   MapPin,
@@ -25,6 +26,7 @@ interface RegionSearchBarProps {
   onTogglePin: (region: string) => void;
   onOpenReliability: () => void;
   onOpenReport: () => void;
+  onOpenRecommend: () => void;
 }
 
 /**
@@ -42,6 +44,7 @@ export default function RegionSearchBar({
   onTogglePin,
   onOpenReliability,
   onOpenReport,
+  onOpenRecommend,
 }: RegionSearchBarProps) {
   const [query, setQuery] = useState(currentRegion);
   const [lotAddress, setLotAddress] = useState(currentLotAddress);
@@ -254,6 +257,15 @@ export default function RegionSearchBar({
         >
           <FileSpreadsheet className="h-4 w-4 shrink-0" />
           <span>내 보고서</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenRecommend}
+          className="col-span-2 min-h-[50px] inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-400/60 bg-gradient-to-r from-emerald-500/20 to-sky-500/20 px-3 py-2.5 text-base font-extrabold text-emerald-200 whitespace-nowrap transition hover:from-emerald-500/30 hover:to-sky-500/30 active:scale-[0.99]"
+        >
+          <Compass className="h-5 w-5 shrink-0 text-emerald-300" />
+          <span>유망 개발 후보지 추천 (토지이음 연동)</span>
         </button>
       </div>
 
