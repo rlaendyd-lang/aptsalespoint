@@ -16,7 +16,9 @@ import {
   YAxis,
 } from 'recharts';
 import {
+  AlertTriangle,
   Building2,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Coins,
@@ -321,6 +323,80 @@ export default function ScoreOverviewCard({
           );
         })}
       </div>
+
+      {/* 주변 기피시설 거리 및 감점 내역 */}
+      {data.nimbyFactors && data.nimbyFactors.length > 0 && (() => {
+        const totalDeduction = data.nimbyFactors.reduce(
+          (sum, f) => sum + (f.deductionPoints < 0 ? f.deductionPoints : 0),
+          0
+        );
+        const hasDeduction = totalDeduction < 0;
+
+        return (
+          <div
+            className={`rounded-2xl border p-4 space-y-3 ${
+              hasDeduction
+                ? 'border-rose-400/40 bg-rose-500/10'
+                : 'border-emerald-400/40 bg-emerald-500/10'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {hasDeduction ? (
+                  <AlertTriangle className="h-5 w-5 text-rose-400 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
+                )}
+                <h3 className="text-base font-extrabold text-white">
+                  주변 기피시설 거리 및 감점 내역
+                </h3>
+              </div>
+
+              <span
+                className={`rounded-xl px-3 py-1 text-sm font-extrabold tabular-nums ${
+                  hasDeduction
+                    ? 'bg-rose-500/25 text-rose-200 border border-rose-400/40'
+                    : 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
+                }`}
+              >
+                {hasDeduction ? `입지 점수 총 ${totalDeduction}점 감점` : '기피시설 감점 없음 (0점)'}
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              {data.nimbyFactors.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-[#334155] bg-[#0F172A]/85 p-3 space-y-1"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-300">
+                        {item.category}
+                      </span>
+                      <span className="text-sm sm:text-base font-extrabold text-white">
+                        {item.facilityName}
+                      </span>
+                      <span className="text-sm font-bold text-amber-300">
+                        ({item.distance})
+                      </span>
+                    </div>
+
+                    <span
+                      className={`text-sm font-extrabold tabular-nums ${
+                        item.deductionPoints < 0 ? 'text-rose-400' : 'text-emerald-400'
+                      }`}
+                    >
+                      {item.deductionPoints < 0 ? `${item.deductionPoints}점` : '감점 없음'}
+                    </span>
+                  </div>
+                  <p className="text-sm text-slate-300 leading-relaxed">{item.reason}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* 항목별 비교 그래프 */}
       <div className="rounded-xl border border-[#334155] bg-[#0F172A]/70 p-4">

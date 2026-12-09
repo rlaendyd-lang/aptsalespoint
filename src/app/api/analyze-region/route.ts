@@ -74,9 +74,18 @@ function sanitizeAnalysisResult(
   const totalScore = loc + price + policy + sent;
   const gradeInfo = getScoreGradeInfo(totalScore);
 
+  const normalizedNimby = Array.isArray(raw.nimbyFactors)
+    ? raw.nimbyFactors.map((item) => ({
+        ...item,
+        deductionPoints:
+          item.deductionPoints > 0 ? -Math.round(item.deductionPoints) : Math.round(item.deductionPoints || 0),
+      }))
+    : [];
+
   return {
     ...raw,
     region: requestedRegion,
+    nimbyFactors: normalizedNimby,
     analyzedAt: new Date().toISOString(),
     scores: {
       locationInfra: {
@@ -208,6 +217,11 @@ ${histPromptBlock}
 [Step 2: 시장/수급] 한국부동산원 청약홈 최근 경쟁률, 국토부 시/군/구 미분양 통계, 호갱노노/부동산R114 기준 인근 분양가(84㎡/59㎡)·구축 실거래가·향후 3년 입주 물량
 [Step 3: 인프라] 철도(GTX, 국가철도망), 고속도로, 산업단지, 대학·병원·대형상권 등 핵심 앵커 시설 착공/준공 일정
 [Step 4: 언론 보도자료 & 커뮤니티 여론] 최근 3개월 부동산 뉴스·지자체 보도자료(긍정/부정 논조) 및 수요자 커뮤니티(호갱노노, 네이버 부동산 카페, 아실 등) 핵심 이슈·고분양가 비판/흥행 기대 여론 추출
+
+[기피시설 거리별 감점 내역(nimbyFactors) 필수 작성]
+- 대상지(${lotAddress ? `${region} ${lotAddress}` : `${region} 중심권`}) 반경 2km 내 실제 존재하는 기피시설(하수종말처리시설, 쓰레기소각장, 변전소·고압송전탑, 대형 물류창고·공단, 대규모 축사, 공동묘지·화장장 등)을 Google Search로 확인해 nimbyFactors 배열에 작성하세요.
+- 거리별 감점 기준: 반경 500m 이내(-3~-4점), 500m~1km(-2점), 1km~2km(-1점). 반경 2km 내 주요 기피시설이 없으면 deductionPoints: 0으로 "주변 주요 기피시설 없음" 1건을 작성하세요.
+- 위 감점은 입지·인프라 점수(locationInfra.score)에 이미 반영된 내역임을 명시하세요.
 
 [13,728건 실데이터 검증 기반 스코어링 루브릭 (총 100점)]
 1. 입지·인프라 (30점): 직주근접성, 광역교통망(철도/고속도로), 학군, 기존 생활권 연계성. (비역세권·생활인프라 미성숙·기피시설 인접 시 엄격 감점)

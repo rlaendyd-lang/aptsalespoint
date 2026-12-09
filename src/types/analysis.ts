@@ -90,6 +90,20 @@ export interface GroundingSource {
   url: string;
 }
 
+/** 주변 기피시설 이격거리 및 감점 내역 */
+export interface NimbyFactor {
+  /** 기피시설 명칭 (예: 안성 공공하수처리시설, 원곡 물류단지) */
+  facilityName: string;
+  /** 시설 유형 (예: 하수처리장, 소각장, 변전소·송전탑, 물류·공장, 축사·묘지, 없음) */
+  category: string;
+  /** 대상지로부터 추정 이격 거리 (예: 약 850m, 약 1.4km) */
+  distance: string;
+  /** 입지 점수 감점 점수 (예: -2, -3, 0) */
+  deductionPoints: number;
+  /** 감점 또는 영향 설명 */
+  reason: string;
+}
+
 export interface RegionAnalysisResult {
   /** 분석 대상 지역명 */
   region: string;
@@ -161,6 +175,8 @@ export interface RegionAnalysisResult {
   };
   /** Google Search 그라운딩 출처 목록 */
   sources?: GroundingSource[];
+  /** 주변 기피시설 거리 및 감점 내역 */
+  nimbyFactors?: NimbyFactor[];
   /** 서버 캐시 응답 여부 */
   isCached?: boolean;
   /** 초기 탑재 샘플 데이터 여부 */

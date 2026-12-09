@@ -244,6 +244,22 @@ export const ANSEONG_WONGOK_SAMPLE: RegionAnalysisResult = {
       url: 'https://www.anseong.go.kr',
     },
   ],
+  nimbyFactors: [
+    {
+      facilityName: '원곡 물류단지 (대형 화물차 통행)',
+      category: '물류·공장',
+      distance: '약 1.2km',
+      deductionPoints: -2,
+      reason: '인근 대형 물류단지 진출입 화물차 통행에 따른 소음·통학 안전 우려로 입지 점수 2점 감점',
+    },
+    {
+      facilityName: '서안성 변전소·송전선로 권역',
+      category: '변전소·송전탑',
+      distance: '약 1.8km',
+      deductionPoints: -1,
+      reason: '외곽 일부 구간 송전탑 조망 간섭 가능성으로 1점 감점 (상세 지번 입력 시 정밀 거리 확인 가능)',
+    },
+  ],
   isCached: false,
   isSampleData: true,
 };

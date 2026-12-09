@@ -8,6 +8,7 @@ export const REGION_ANALYSIS_JSON_SCHEMA = {
     'analyzedAt',
     'summary',
     'scores',
+    'nimbyFactors',
     'priceBenchmark',
     'tab1Infra',
     'tab2Market',
@@ -75,6 +76,21 @@ export const REGION_ANALYSIS_JSON_SCHEMA = {
           enum: ['최우수', '양호', '조건부', '고위험'],
         },
         gradeDescription: { type: 'string' },
+      },
+    },
+    nimbyFactors: {
+      type: 'array',
+      description: '반경 2km 내 기피시설(하수처리장·소각장·변전소·물류·축사 등) 거리 및 감점 내역',
+      items: {
+        type: 'object',
+        required: ['facilityName', 'category', 'distance', 'deductionPoints', 'reason'],
+        properties: {
+          facilityName: { type: 'string', description: '실제 시설명 또는 "주변 주요 기피시설 없음"' },
+          category: { type: 'string', description: '하수처리장, 소각장, 변전소·송전탑, 물류·공장, 축사·묘지, 없음 중 선택' },
+          distance: { type: 'string', description: '대상지 기준 추정 거리 (예: 약 850m, 약 1.5km)' },
+          deductionPoints: { type: 'number', description: '감점 점수 (0 이하 정수, 예: -3, -2, -1, 0)' },
+          reason: { type: 'string', description: '감점 사유 1줄 설명' },
+        },
       },
     },
     priceBenchmark: {
