@@ -9,13 +9,21 @@ export interface LandValuationInput {
   farPercent: number;
   /** 지주 호가 (대지 평당 만원) - 예: 350 */
   askingLandPricePerPyeong: number;
+  /** 도로·공원·학교 등 기부채납 비율 (%) - 기본 20% */
+  donationRatePercent?: number;
+  /** 인허가~분양 소요 기간 (년) - 기본 2.5년 (브릿지·PF 이자 반영) */
+  projectYears?: number;
 }
 
 export interface LandValuationResult {
   /** 분양 평당가 (만원) */
   salePricePerPyeong: number;
-  /** 사업성 확보 최대 토지비 (대지 평당 상한선, 만원) */
+  /** 사업성 확보 최대 토지비 (원토지 평당 상한선, 만원) */
   maxLandPricePerPyeong: number;
+  /** 기부채납 차감 후 실가용 대지 비율 (%) */
+  usableLandRatePercent: number;
+  /** 인허가 기간 금융비용(이자) 차감 반영 비율 (%) */
+  financeCostImpactPercent: number;
   /** 호가 대비 적정가 차이 (%) */
   gapPercent: number;
   /** 판정 등급 */
@@ -38,9 +46,19 @@ export function calculateMaxLandPrice(
     salePricePerPyeong - buildAndIndirectPerFloorPyeong
   );
   const effectiveFarRatio = Math.max(0.8, input.farPercent / 100);
+
+  // 기부채납(도로·공원·학교용지 등) 제외 후 실제 아파트를 지을 수 있는 가용 면적 비율
+  const donationRate = Math.min(40, Math.max(0, input.donationRatePercent ?? 20));
+  const usableLandRatio = (100 - donationRate) / 100;
+
+  // 인허가~분양까지 토지비 금융비용(연 약 7% 복리/단리 감안 할인)
+  const years = Math.min(6, Math.max(0.5, input.projectYears ?? 2.5));
+  const financeFactor = 1 / (1 + years * 0.068);
+  const financeCostImpactPercent = Number(((1 - financeFactor) * 100).toFixed(1));
+
   const maxLandPricePerPyeong = Math.max(
     50,
-    Math.round(residualPerFloorPyeong * effectiveFarRatio * 1.15)
+    Math.round(residualPerFloorPyeong * effectiveFarRatio * 1.15 * usableLandRatio * financeFactor)
   );
 
   const asking = Math.max(1, input.askingLandPricePerPyeong);
@@ -50,25 +68,27 @@ export function calculateMaxLandPrice(
 
   let verdict: LandValuationResult['verdict'] = '추천';
   let verdictMessage =
-    '충분히 사업성이 나오는 좋은 가격입니다. 계약 조건을 검토해 보세요.';
+    '기부채납과 금융이자를 빼고도 충분히 사업성이 나오는 가격입니다.';
 
   if (gapPercent > 15) {
     verdict = '위험';
-    verdictMessage = `적정 상한선보다 ${gapPercent}% 비쌉니다. 이 가격에 매입하면 적자 위험이 큽니다.`;
+    verdictMessage = `적정 상한선보다 ${gapPercent}% 비쌉니다. 기부채납(${donationRate}%)과 ${years}년 이자 감안 시 적자 위험이 큽니다.`;
   } else if (gapPercent > 0) {
     verdict = '협상필요';
-    verdictMessage = `상한선보다 ${gapPercent}% 높습니다. 평당 ${maxLandPricePerPyeong.toLocaleString('ko-KR')}만 원 이하로 가격 협상이 필요합니다.`;
+    verdictMessage = `상한선보다 ${gapPercent}% 높습니다. 평당 ${maxLandPricePerPyeong.toLocaleString('ko-KR')}만 원 이하로 협상이 필요합니다.`;
   }
 
   const eok = Math.floor(input.targetPrice84Manwon / 10000);
   const man = input.targetPrice84Manwon % 10000;
   const priceLabel = man > 0 ? `${eok}억 ${man.toLocaleString('ko-KR')}만 원` : `${eok}억 원`;
 
-  const persuasionScript = `[${regionName} 토지 협의 안내] 현재 이 지역 신축 아파트(84㎡) 적정 분양가는 ${priceLabel} 수준으로 형성되어 있습니다. 최근 상승한 건축비와 금융이자, 기반시설 부담금을 감안할 때 용적률 ${input.farPercent}% 기준 대지 매입 단가는 평당 ${maxLandPricePerPyeong.toLocaleString('ko-KR')}만 원 이하로 맞춰야 정상적인 사업 추진이 가능합니다.`;
+  const persuasionScript = `[${regionName} 토지 협의 안내] 현재 이 지역 신축 아파트(84㎡) 적정 분양가는 ${priceLabel} 수준으로 형성되어 있습니다. 최근 상승한 건축비와 도로·공원 기부채납(${donationRate}%), 인허가 ${years}년 동안의 금융이자를 감안할 때 용적률 ${input.farPercent}% 기준 원토지 매입 단가는 평당 ${maxLandPricePerPyeong.toLocaleString('ko-KR')}만 원 이하로 맞춰야 정상적인 사업 추진이 가능합니다.`;
 
   return {
     salePricePerPyeong,
     maxLandPricePerPyeong,
+    usableLandRatePercent: 100 - donationRate,
+    financeCostImpactPercent,
     gapPercent,
     verdict,
     verdictMessage,

@@ -2,15 +2,17 @@
 
 import { Sliders, RotateCcw } from 'lucide-react';
 import { DEFAULT_WEIGHTS, formatKoreanPrice } from '@/lib/scoring';
-import { RegionAnalysisResult, WeightConfig } from '@/types/analysis';
+import { ProjectOptionConfig, RegionAnalysisResult, WeightConfig } from '@/types/analysis';
 
 interface InteractiveSimulatorProps {
   data: RegionAnalysisResult;
   targetPrice84: number;
   priceGapPercent: number;
   weights: WeightConfig;
+  projectOptions: ProjectOptionConfig;
   onChangeTargetPrice: (price: number) => void;
   onChangeWeights: (weights: WeightConfig) => void;
+  onChangeProjectOptions: (options: ProjectOptionConfig) => void;
   onReset: () => void;
 }
 
@@ -22,8 +24,10 @@ export default function InteractiveSimulator({
   targetPrice84,
   priceGapPercent,
   weights,
+  projectOptions,
   onChangeTargetPrice,
   onChangeWeights,
+  onChangeProjectOptions,
   onReset,
 }: InteractiveSimulatorProps) {
   const benchmark = data.priceBenchmark.nearbyNewAvg84 || 50000;
@@ -167,6 +171,91 @@ export default function InteractiveSimulator({
               </div>
             );
           })}
+        </div>
+      </div>
+
+      {/* 3. 사업 조건 설정 (분양가 상한제 · 예상 세대수 · 시공사 브랜드) */}
+      <div className="rounded-xl border border-[#334155] bg-[#0F172A]/70 p-3.5 space-y-3">
+        <span className="block text-xs font-semibold text-slate-200">
+          사업 방식 · 세대수 · 브랜드 조건 (청약 흥행 보정)
+        </span>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="space-y-1">
+            <span className="block text-[11px] text-slate-400">분양가 상한제</span>
+            <div className="flex gap-1">
+              {[
+                { label: '일반 민간', val: false },
+                { label: '분상제 (+4점)', val: true },
+              ].map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  onClick={() =>
+                    onChangeProjectOptions({ ...projectOptions, isPriceCapApplied: opt.val })
+                  }
+                  className={`flex-1 min-h-[36px] rounded-lg border px-2 text-[11px] font-bold transition ${
+                    projectOptions.isPriceCapApplied === opt.val
+                      ? 'border-emerald-400 bg-emerald-500 text-slate-950'
+                      : 'border-[#334155] bg-[#1E293B] text-slate-300'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <span className="block text-[11px] text-slate-400">예상 세대수</span>
+            <div className="flex gap-1">
+              {[
+                { label: '500미만 (-4)', val: 'small' as const },
+                { label: '500~999', val: 'medium' as const },
+                { label: '1,000+ (+4)', val: 'large' as const },
+              ].map((opt) => (
+                <button
+                  key={opt.val}
+                  type="button"
+                  onClick={() =>
+                    onChangeProjectOptions({ ...projectOptions, scaleTier: opt.val })
+                  }
+                  className={`flex-1 min-h-[36px] rounded-lg border px-1.5 text-[11px] font-bold transition ${
+                    projectOptions.scaleTier === opt.val
+                      ? 'border-sky-400 bg-sky-500 text-slate-950'
+                      : 'border-[#334155] bg-[#1E293B] text-slate-300'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <span className="block text-[11px] text-slate-400">시공사 브랜드</span>
+            <div className="flex gap-1">
+              {[
+                { label: '일반 중견', val: 'standard' as const },
+                { label: '1군 브랜드 (+3)', val: 'major' as const },
+              ].map((opt) => (
+                <button
+                  key={opt.val}
+                  type="button"
+                  onClick={() =>
+                    onChangeProjectOptions({ ...projectOptions, brandTier: opt.val })
+                  }
+                  className={`flex-1 min-h-[36px] rounded-lg border px-2 text-[11px] font-bold transition ${
+                    projectOptions.brandTier === opt.val
+                      ? 'border-amber-400 bg-amber-500 text-slate-950'
+                      : 'border-[#334155] bg-[#1E293B] text-slate-300'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </section>

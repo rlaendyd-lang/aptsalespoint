@@ -193,12 +193,91 @@ export default function DetailTabs({ data }: DetailTabsProps) {
               ))}
             </div>
           </div>
+
+          {/* 초등학교 신설·배정 및 학군 수용 진단 */}
+          {data.schoolCapacity && (
+            <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-white">
+                  초등학교 배정 · 신설 수용 진단
+                </h3>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                    data.schoolCapacity.status === '양호'
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : data.schoolCapacity.status === '신설추진'
+                      ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+                      : 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                  }`}
+                >
+                  {data.schoolCapacity.status}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                {data.schoolCapacity.note}
+              </p>
+            </div>
+          )}
         </div>
       )}
 
       {/* 탭 2: 부동산 시장 데이터 & 수급 비교 */}
       {activeTab === 'market' && (
         <div className="space-y-4">
+          {/* 국토교통부 실거래가 API 직접 조회 확정 수치 */}
+          {data.officialData?.aptTradeAvg84 && (
+            <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="block text-[11px] font-bold text-emerald-300">
+                  국토교통부 실거래가 Open API 직접 조회 확정치
+                </span>
+                <p className="text-xs text-slate-200 mt-0.5">
+                  {data.officialData.sourceLabel} · 최근 거래 {data.officialData.aptTradeCount}건 기준
+                </p>
+              </div>
+              <span className="text-lg font-extrabold text-white tabular-nums">
+                84㎡ 환산 {formatKoreanPrice(data.officialData.aptTradeAvg84)}
+              </span>
+            </div>
+          )}
+
+          {/* 행정구역 경계 밖 실질 경쟁 생활권 비교 */}
+          {data.crossBorderCompetitors && data.crossBorderCompetitors.length > 0 && (
+            <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 space-y-3">
+              <div>
+                <h3 className="text-sm font-bold text-white">
+                  행정구역 경계 밖 실질 경쟁 생활권 비교
+                </h3>
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  수요자가 실제로 함께 비교하는 인접 시·군 핵심 신도시·단지 가격입니다
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {data.crossBorderCompetitors.map((comp, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3 space-y-1.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] font-bold text-sky-400">
+                          {comp.regionName} ({comp.distanceNote})
+                        </span>
+                        <p className="text-xs font-bold text-white">{comp.complexName}</p>
+                      </div>
+                      <span className="shrink-0 text-xs font-extrabold text-amber-300 tabular-nums">
+                        {formatKoreanPrice(comp.price84)}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-300 leading-snug">
+                      {comp.competitiveness}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* 인근 비교 단지 분양가/실거래가 */}
           <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 space-y-3">
             <div>
@@ -328,6 +407,31 @@ export default function DetailTabs({ data }: DetailTabsProps) {
               </ResponsiveContainer>
             </div>
           </div>
+
+          {/* 초등학교 신설·배정 및 학군 수용 진단 */}
+          {data.schoolCapacity && (
+            <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-white">
+                  초등학교 배정 · 신설 수용 진단
+                </h3>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                    data.schoolCapacity.status === '양호'
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : data.schoolCapacity.status === '신설추진'
+                      ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+                      : 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                  }`}
+                >
+                  {data.schoolCapacity.status}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                {data.schoolCapacity.note}
+              </p>
+            </div>
+          )}
         </div>
       )}
 
@@ -458,6 +562,31 @@ export default function DetailTabs({ data }: DetailTabsProps) {
               </div>
             </div>
           </div>
+
+          {/* 초등학교 신설·배정 및 학군 수용 진단 */}
+          {data.schoolCapacity && (
+            <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-white">
+                  초등학교 배정 · 신설 수용 진단
+                </h3>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                    data.schoolCapacity.status === '양호'
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : data.schoolCapacity.status === '신설추진'
+                      ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+                      : 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                  }`}
+                >
+                  {data.schoolCapacity.status}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                {data.schoolCapacity.note}
+              </p>
+            </div>
+          )}
         </div>
       )}
     </section>

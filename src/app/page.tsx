@@ -26,10 +26,15 @@ import {
   DEFAULT_PINNED_REGIONS,
 } from '@/data/sampleRegions';
 import { buildBaselineDailySnapshots, createTodaySnapshot } from '@/lib/reportGenerator';
-import { DEFAULT_WEIGHTS, simulateScores } from '@/lib/scoring';
+import {
+  DEFAULT_PROJECT_OPTIONS,
+  DEFAULT_WEIGHTS,
+  simulateScores,
+} from '@/lib/scoring';
 import {
   DailySnapshot,
   HistoryPoint,
+  ProjectOptionConfig,
   RegionAnalysisResult,
   WeightConfig,
 } from '@/types/analysis';
@@ -61,6 +66,8 @@ export default function HomePage() {
     ANSEONG_WONGOK_SAMPLE.priceBenchmark.defaultTargetPrice84
   );
   const [weights, setWeights] = useState<WeightConfig>(DEFAULT_WEIGHTS);
+  const [projectOptions, setProjectOptions] =
+    useState<ProjectOptionConfig>(DEFAULT_PROJECT_OPTIONS);
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [loadingStep, setLoadingStep] = useState<number>(0);
@@ -321,16 +328,20 @@ export default function HomePage() {
   const handleResetSimulation = useCallback(() => {
     setTargetPrice84(currentData.priceBenchmark.defaultTargetPrice84);
     setWeights(DEFAULT_WEIGHTS);
+    setProjectOptions(DEFAULT_PROJECT_OPTIONS);
   }, [currentData]);
 
   // 실시간 시뮬레이션 점수 계산
   const simulation = useMemo(
-    () => simulateScores(currentData, targetPrice84, weights),
-    [currentData, targetPrice84, weights]
+    () => simulateScores(currentData, targetPrice84, weights, projectOptions),
+    [currentData, targetPrice84, weights, projectOptions]
   );
 
   const isSimulated =
     targetPrice84 !== currentData.priceBenchmark.defaultTargetPrice84 ||
+    projectOptions.isPriceCapApplied !== DEFAULT_PROJECT_OPTIONS.isPriceCapApplied ||
+    projectOptions.scaleTier !== DEFAULT_PROJECT_OPTIONS.scaleTier ||
+    projectOptions.brandTier !== DEFAULT_PROJECT_OPTIONS.brandTier ||
     weights.locationInfra !== DEFAULT_WEIGHTS.locationInfra ||
     weights.priceSupply !== DEFAULT_WEIGHTS.priceSupply ||
     weights.policyDev !== DEFAULT_WEIGHTS.policyDev ||
@@ -446,8 +457,10 @@ export default function HomePage() {
                 targetPrice84={targetPrice84}
                 priceGapPercent={simulation.priceGapPercent}
                 weights={weights}
+                projectOptions={projectOptions}
                 onChangeTargetPrice={setTargetPrice84}
                 onChangeWeights={setWeights}
+                onChangeProjectOptions={setProjectOptions}
                 onReset={handleResetSimulation}
               />
             )}

@@ -108,6 +108,8 @@ function SiteLandHelper({
     parsePriceFromText(site.recommendedPrice84)
   );
   const [farPercent, setFarPercent] = useState(200);
+  const [donationRatePercent, setDonationRatePercent] = useState(20);
+  const [projectYears, setProjectYears] = useState(2.5);
   const [askingPerPyeong, setAskingPerPyeong] = useState(350);
 
   const [lotInput, setLotInput] = useState('');
@@ -125,8 +127,10 @@ function SiteLandHelper({
         targetPrice84Manwon: targetPrice84,
         farPercent,
         askingLandPricePerPyeong: askingPerPyeong,
+        donationRatePercent,
+        projectYears,
       }),
-    [site.region, targetPrice84, farPercent, askingPerPyeong]
+    [site.region, targetPrice84, farPercent, askingPerPyeong, donationRatePercent, projectYears]
   );
 
   const regionParcels = useMemo(
@@ -280,6 +284,53 @@ function SiteLandHelper({
           </div>
         </div>
 
+        {/* 기부채납 비율 & 인허가 기간(금융이자) 실전 옵션 */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-slate-300">
+              기부채납 비율 (도로·공원 등 제외)
+            </label>
+            <div className="flex gap-1">
+              {[15, 20, 25].map((rate) => (
+                <button
+                  key={rate}
+                  type="button"
+                  onClick={() => setDonationRatePercent(rate)}
+                  className={`flex-1 min-h-[40px] rounded-xl border text-xs font-bold tabular-nums ${
+                    donationRatePercent === rate
+                      ? 'border-sky-400 bg-sky-500 text-slate-950 font-extrabold'
+                      : 'border-[#475569] bg-[#1E293B] text-slate-200'
+                  }`}
+                >
+                  {rate}% (가용 {100 - rate}%)
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-slate-300">
+              인허가·사업기간 (금융이자 반영)
+            </label>
+            <div className="flex gap-1">
+              {[1.5, 2.5, 3.5].map((yr) => (
+                <button
+                  key={yr}
+                  type="button"
+                  onClick={() => setProjectYears(yr)}
+                  className={`flex-1 min-h-[40px] rounded-xl border text-xs font-bold tabular-nums ${
+                    projectYears === yr
+                      ? 'border-violet-400 bg-violet-500 text-slate-950 font-extrabold'
+                      : 'border-[#475569] bg-[#1E293B] text-slate-200'
+                  }`}
+                >
+                  {yr}년
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
         <div
           className={`rounded-xl border-2 p-3.5 space-y-2 ${
             valuation.verdict === '추천'
@@ -296,6 +347,9 @@ function SiteLandHelper({
               </span>
               <span className="text-2xl font-black text-white tabular-nums">
                 평당 {valuation.maxLandPricePerPyeong.toLocaleString('ko-KR')}만 원
+              </span>
+              <span className="block text-[11px] text-slate-300 tabular-nums">
+                (기부채납 제외 가용 {valuation.usableLandRatePercent}% · 금융이자 -{valuation.financeCostImpactPercent}% 반영)
               </span>
             </div>
             <span

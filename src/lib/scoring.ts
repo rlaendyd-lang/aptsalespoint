@@ -1,4 +1,9 @@
-import { RegionAnalysisResult, ScoreGrade, WeightConfig } from '@/types/analysis';
+import {
+  ProjectOptionConfig,
+  RegionAnalysisResult,
+  ScoreGrade,
+  WeightConfig,
+} from '@/types/analysis';
 
 /** 기본 가중치 (30 / 30 / 20 / 20 = 100%) */
 export const DEFAULT_WEIGHTS: WeightConfig = {
@@ -6,6 +11,13 @@ export const DEFAULT_WEIGHTS: WeightConfig = {
   priceSupply: 30,
   policyDev: 20,
   sentimentMomentum: 20,
+};
+
+/** 기본 사업 조건 (일반 민간 · 500~999세대 · 일반 브랜드) */
+export const DEFAULT_PROJECT_OPTIONS: ProjectOptionConfig = {
+  isPriceCapApplied: false,
+  scaleTier: 'medium',
+  brandTier: 'standard',
 };
 
 /** 점수(0~100)에 따른 등급 및 설명 반환 */
@@ -79,7 +91,8 @@ export function formatKoreanPrice(manwon: number): string {
 export function simulateScores(
   data: RegionAnalysisResult,
   targetPrice84: number,
-  weights: WeightConfig
+  weights: WeightConfig,
+  projectOptions: ProjectOptionConfig = DEFAULT_PROJECT_OPTIONS
 ): {
   totalScore: number;
   grade: ScoreGrade;
@@ -136,10 +149,24 @@ export function simulateScores(
   const wSent = Math.round(sentRatio * normSent * 10) / 10;
 
   const totalScore = Math.min(100, Math.max(0, Math.round(wLoc + wPrice + wPolicy + wSent)));
-  const gradeInfo = getScoreGradeInfo(totalScore);
+
+  // 사업 조건(분양가 상한제 · 세대수 · 브랜드) 실전 보정치 반영
+  const priceCapBonus = projectOptions.isPriceCapApplied ? 4 : 0;
+  const scaleBonus =
+    projectOptions.scaleTier === 'large'
+      ? 4
+      : projectOptions.scaleTier === 'small'
+      ? -4
+      : 0;
+  const brandBonus = projectOptions.brandTier === 'major' ? 3 : 0;
+  const finalTotalScore = Math.min(
+    100,
+    Math.max(0, totalScore + priceCapBonus + scaleBonus + brandBonus)
+  );
+  const gradeInfo = getScoreGradeInfo(finalTotalScore);
 
   return {
-    totalScore,
+    totalScore: finalTotalScore,
     grade: gradeInfo.grade,
     gradeDescription: gradeInfo.description,
     priceGapPercent,

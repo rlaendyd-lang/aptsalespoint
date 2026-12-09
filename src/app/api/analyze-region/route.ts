@@ -15,6 +15,7 @@ import {
   getRegionalPulseForRegion,
 } from '@/lib/liveMarketCalibration';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
+import { fetchOfficialPublicData } from '@/lib/publicDataApi';
 import { getScoreGradeInfo } from '@/lib/scoring';
 import { GroundingSource, RegionAnalysisResult } from '@/types/analysis';
 
@@ -198,11 +199,15 @@ export async function POST(request: NextRequest) {
 이 정확한 지번을 기준으로 반경 500m~2km 내 환경기초·기피시설(하수종말처리시설, 쓰레기소각장, 변전소, 대형 물류창고, 축사, 묘지 등)과의 이격 거리, 그리고 초등학교·역세권·고속도로 IC 접근성을 정밀 검색하여 입지 점수(30점)에 직접 가감 반영하세요.`
       : `상세 지번이 입력되지 않았습니다. "${region}" 읍·면·동 전체 평균 기준으로 평가하되, 하수종말처리시설·변전소 등 기피시설이나 역세권 이격 거리에 따라 실제 단지별 입지 점수 편차가 발생할 수 있음을 근거 텍스트(rationale)에 1줄 안내하세요.`;
 
-    // 권역별 최신 청약홈 실데이터 온도 + 시/군/구 과거 2020~2026 실제 청약 이력 조회
+    // 권역별 최신 청약홈 실데이터 온도 + 시/군/구 과거 2020~2026 실제 청약 이력 + 국토부 실거래가 API 직접 조회
+    const [officialData] = await Promise.all([fetchOfficialPublicData(region)]);
     const regionalPulse = getRegionalPulseForRegion(region);
     const histRecord = findHistoricalRegionStats(region);
     const histAdj = histRecord ? getHistoricalScoreAdjustment(histRecord) : null;
 
+    const officialPromptBlock = officialData?.aptTradeAvg84
+      ? `[국토부 아파트 매매 실거래가 Open API 직접 조회 확정치 (${officialData.dealYmd})]\n최근 실거래 ${officialData.aptTradeCount}건 기준 전용 84㎡ 환산 평균 실거래가는 ${officialData.aptTradeAvg84.toLocaleString('ko-KR')}만 원입니다. 인근 구축 시세(nearbyOldAvg84)와 가격 경쟁력 판단 시 이 확정 실거래가를 핵심 기준으로 삼으세요.`
+      : '';
     const pulsePromptBlock = regionalPulse
       ? `[최신 청약홈 실데이터 권역 온도 (${regionalPulse.sido})]\n최근 ${regionalPulse.sampleCount}개 주택형 기준 1순위 마감률 ${regionalPulse.rank1CloseRate}%, 평균 경쟁률 ${regionalPulse.avgCompetitionRate}:1입니다.`
       : '';
@@ -216,6 +221,7 @@ ${lotInstruction}
 ${targetPriceNote}
 
 ${getCurrentPolicyPromptBlock()}
+${officialPromptBlock}
 ${pulsePromptBlock}
 ${histPromptBlock}
 
@@ -229,6 +235,12 @@ ${histPromptBlock}
 [5년 뒤(2031년) 예상 점수(forecast5Y) 필수 산출]
 - 현재 시점 점수(scores.totalScore)와 별개로, 이 지역에 확정·추진 중인 국가산단·철도·고속도로 개통, 도시개발 완공 및 향후 입주 물량 소화를 반영한 **5년 뒤 예상 점수(forecast5Y.targetScore)**와 **핵심 근거(forecast5Y.catalyst)**를 현실적으로 산출하세요.
 - 예: 현재 비역세권·미성숙으로 55~62점이라도 용인 반도체 국가산단이나 GTX/철도·신도시 착공이 확정된 지역이라면 5년 뒤 82~90점으로 상승할 수 있습니다. 반대로 추가 호재가 없으면 +2~+5점 수준으로 유지됩니다.
+
+[행정구역 경계 밖 실질 경쟁 생활권 비교(crossBorderCompetitors) 필수 작성]
+- 수요자는 행정구역이 아니라 생활권으로 움직입니다. "${region}" 반경 5~10km 내에 행정구역(타 시/군/구)이 다르더라도 실제로 수요가 겹쳐 경쟁하는 신도시·택지·신축 단지 2~3곳(예: 안성 원곡면 -> 평택 브레인시티·고덕, 용인 이동읍 -> 화성 동탄2 등)의 84㎡ 가격과 거리, 경쟁력 우위/열위를 작성하고 priceSupply 점수에 반영하세요.
+
+[초등학교 신설·배정 및 학군 수용 진단(schoolCapacity) 필수 작성]
+- 대상지 인근 초등학교 배정 여건, 과밀 학급 여부, 1,000세대 이상 개발 시 학교용지 확보/초품아 신설 추진 가능성을 검색해 status('양호' | '과밀·협의필요' | '신설추진')와 구체적 사유(note)를 작성하세요.
 
 [가점 인프라 거리별 내역(positiveInfraFactors) 필수 작성]
 - 대상지(${lotAddress ? `${region} ${lotAddress}` : `${region} 중심권`}) 주변의 핵심 상업·쇼핑(백화점·스타필드·대형마트), 문화·공원(호수공원·도서관·문화센터), 교통(철도역·고속도로 IC), 학군(초·중·고), 의료(종합병원), 일자리·산단 중 실제 존재하는 상위 3~5곳을 Google Search로 확인해 positiveInfraFactors 배열에 작성하세요.
@@ -344,6 +356,15 @@ ${histPromptBlock}
 
     sanitized.lotAddress = lotAddress || undefined;
     sanitized.precisionLevel = lotAddress ? 'lot' : 'dong';
+    if (officialData) {
+      sanitized.officialData = {
+        lawdCd: officialData.lawdCd,
+        dealYmd: officialData.dealYmd,
+        aptTradeAvg84: officialData.aptTradeAvg84,
+        aptTradeCount: officialData.aptTradeCount,
+        sourceLabel: officialData.sourceLabel,
+      };
+    }
     if (sanitized.forecast5Y) {
       sanitized.forecast5Y = {
         targetScore: Math.min(96, Math.max(20, Math.round(sanitized.forecast5Y.targetScore))),

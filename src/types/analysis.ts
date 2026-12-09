@@ -118,6 +118,36 @@ export interface PositiveInfraFactor {
   reason: string;
 }
 
+/** 행정구역 경계 밖 실질 경쟁 생활권/단지 비교 */
+export interface CrossBorderCompetitor {
+  /** 인접 경쟁 지역명 (예: 평택 브레인시티, 화성 동탄2) */
+  regionName: string;
+  /** 대표 비교 단지/지구명 */
+  complexName: string;
+  /** 전용 84㎡ 분양가/시세 (만원) */
+  price84: number;
+  /** 거리/접근성 메모 (예: 차량 12분 · 6.5km) */
+  distanceNote: string;
+  /** 가격·상품 경쟁력 비교 요약 */
+  competitiveness: string;
+}
+
+/** 초등학교 신설·배정 및 학군 수용 진단 */
+export interface SchoolCapacityInfo {
+  status: '양호' | '과밀·협의필요' | '신설추진';
+  note: string;
+}
+
+/** 시뮬레이터 사업 조건 설정 (분양가 상한제 · 세대수 · 브랜드) */
+export interface ProjectOptionConfig {
+  /** 분양가 상한제 적용 여부 (공공택지 등) */
+  isPriceCapApplied: boolean;
+  /** 예상 세대수 규모 */
+  scaleTier: 'small' | 'medium' | 'large';
+  /** 시공사 브랜드 등급 */
+  brandTier: 'major' | 'standard';
+}
+
 export interface RegionAnalysisResult {
   /** 분석 대상 지역명 */
   region: string;
@@ -197,6 +227,18 @@ export interface RegionAnalysisResult {
   forecast5Y?: {
     targetScore: number;
     catalyst: string;
+  };
+  /** 행정구역 경계 밖 실질 경쟁 생활권 비교 */
+  crossBorderCompetitors?: CrossBorderCompetitor[];
+  /** 초등학교 신설·배정 및 학군 수용 진단 */
+  schoolCapacity?: SchoolCapacityInfo;
+  /** 공공데이터 API 직접 조회 확정 수치 */
+  officialData?: {
+    lawdCd: string;
+    dealYmd: string;
+    aptTradeAvg84: number | null;
+    aptTradeCount: number;
+    sourceLabel: string;
   };
   /** 서버 캐시 응답 여부 */
   isCached?: boolean;
