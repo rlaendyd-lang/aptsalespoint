@@ -16,8 +16,10 @@ html,
 body {
   background-color: #0f172a;
   color: #f8fafc;
-  font-size: 17px;
-  line-height: 1.55;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
   -webkit-tap-highlight-color: transparent;
 }

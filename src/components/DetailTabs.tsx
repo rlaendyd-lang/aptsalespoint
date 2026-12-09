@@ -71,14 +71,14 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
-                className={`min-h-[46px] flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-2 text-sm font-bold transition ${
+                className={`min-h-[46px] flex items-center justify-center gap-1 rounded-xl py-2.5 px-1.5 text-xs sm:text-sm font-bold whitespace-nowrap transition ${
                   active
                     ? 'bg-emerald-500 text-slate-950 shadow-sm'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{tab.label}</span>
+                <span>{tab.label}</span>
               </button>
             );
           })}

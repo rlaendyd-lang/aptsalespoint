@@ -213,47 +213,47 @@ export default function RegionSearchBar({
         </div>
       </form>
 
-      {/* 크고 단순한 4개 주요 액션 버튼 */}
-      <div className="grid grid-cols-2 gap-2.5">
+      {/* 크고 단순한 4개 주요 액션 버튼 (작은 화면·큰 글씨에서도 줄바꿈 깨짐 방지) */}
+      <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={() => onTogglePin(currentRegion)}
-          className={`min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-bold transition ${
+          className={`min-h-[48px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2.5 text-sm font-bold whitespace-nowrap transition ${
             isPinned
               ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
               : 'border-[#475569] bg-[#0F172A] text-slate-200 hover:border-slate-400'
           }`}
         >
-          <Star className={`h-4 w-4 ${isPinned ? 'fill-amber-400 text-amber-400' : ''}`} />
-          <span>{isPinned ? '관심 동네 등록됨' : '관심 동네 저장'}</span>
+          <Star className={`h-4 w-4 shrink-0 ${isPinned ? 'fill-amber-400 text-amber-400' : ''}`} />
+          <span>{isPinned ? '관심 동네 됨' : '관심 동네 저장'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => onSearch(currentRegion, true, lotAddress.trim())}
           disabled={isLoading}
-          className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-3 py-2.5 text-sm font-bold text-emerald-300 transition hover:bg-emerald-500/25 active:scale-[0.98] disabled:opacity-50"
+          className="min-h-[48px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-2.5 text-sm font-bold text-emerald-300 whitespace-nowrap transition hover:bg-emerald-500/25 active:scale-[0.98] disabled:opacity-50"
         >
-          <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-          <span>최신 점수 다시 받기</span>
+          <RefreshCw className={`h-4 w-4 shrink-0 ${isLoading ? 'animate-spin' : ''}`} />
+          <span>새로 분석</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenReliability}
-          className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl border border-sky-400/50 bg-sky-500/15 px-3 py-2.5 text-sm font-bold text-sky-200 transition hover:bg-sky-500/25 active:scale-[0.98]"
+          className="min-h-[48px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-400/50 bg-sky-500/15 px-2.5 py-2.5 text-sm font-bold text-sky-200 whitespace-nowrap transition hover:bg-sky-500/25 active:scale-[0.98]"
         >
-          <ShieldCheck className="h-4 w-4" />
-          <span>점수 기준·검증 보기</span>
+          <ShieldCheck className="h-4 w-4 shrink-0" />
+          <span>점수 기준</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenReport}
-          className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 px-3 py-2.5 text-sm font-bold text-amber-200 transition hover:bg-amber-500/25 active:scale-[0.98]"
+          className="min-h-[48px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/15 px-2.5 py-2.5 text-sm font-bold text-amber-200 whitespace-nowrap transition hover:bg-amber-500/25 active:scale-[0.98]"
         >
-          <FileSpreadsheet className="h-4 w-4" />
-          <span>내 기록·보고서</span>
+          <FileSpreadsheet className="h-4 w-4 shrink-0" />
+          <span>내 보고서</span>
         </button>
       </div>
 
