@@ -150,37 +150,90 @@ export function buildFiveYearTimelineAndForecast(
     } else {
       // 미래 6개월 ~ +5년(+60개월) 예측
       const stepsForward = offset / 6; // 1 ~ 10
+      const forecast5Y = data.forecast5Y;
 
-      // 입지/인프라는 착공·준공 진척에 따라 완만히 상승 (최대 30)
-      const infraBoost =
-        avgInfraProgress < 85
+      let loc = curLoc;
+      let price = curPrice;
+      let policy = curPolicy;
+      let sent = curSent;
+      let total = curTotal;
+
+      if (forecast5Y && Number.isFinite(forecast5Y.targetScore)) {
+        // AI 5년 예측 목표 점수(예: 국가산단·교통망·수급 해소 반영)로 부드럽게 수렴
+        const clampedTarget = Math.min(96, Math.max(20, Math.round(forecast5Y.targetScore)));
+        const progress = stepsForward / 10;
+        // 중반(2~4년차)에 인프라·정책 반영이 가속되는 부드러운 곡선 적용
+        const eased = stepsForward === 10 ? 1 : Math.pow(progress, 0.92);
+        const targetTotal = Math.round(curTotal + (clampedTarget - curTotal) * eased);
+        const delta = targetTotal - curTotal;
+
+        // 4대 항목 상한(30/30/20/20) 및 하한(5/5/4/4) 내에서 변화량 비례 배분
+        const caps = [
+          { key: 'loc', cur: curLoc, min: 5, max: 30, weight: 0.34 },
+          { key: 'price', cur: curPrice, min: 5, max: 30, weight: 0.24 },
+          { key: 'policy', cur: curPolicy, min: 4, max: 20, weight: 0.24 },
+          { key: 'sent', cur: curSent, min: 4, max: 20, weight: 0.18 },
+        ];
+
+        const rooms = caps.map((c) =>
+          delta >= 0 ? Math.max(0, c.max - c.cur) * c.weight : Math.max(0, c.cur - c.min) * c.weight
+        );
+        const roomSum = rooms.reduce((acc, r) => acc + r, 0);
+
+        const nextVals = caps.map((c, idx) => {
+          if (roomSum <= 0 || delta === 0) return c.cur;
+          const shift = Math.round((delta * rooms[idx]) / roomSum);
+          return Math.min(c.max, Math.max(c.min, c.cur + shift));
+        });
+
+        // 반올림 오차를 상한/하한 여유가 남은 항목에 보정하여 합계 일치
+        let diff = targetTotal - nextVals.reduce((a, b) => a + b, 0);
+        while (diff !== 0) {
+          let adjusted = false;
+          for (let i = 0; i < caps.length && diff !== 0; i++) {
+            if (diff > 0 && nextVals[i] < caps[i].max) {
+              nextVals[i] += 1;
+              diff -= 1;
+              adjusted = true;
+            } else if (diff < 0 && nextVals[i] > caps[i].min) {
+              nextVals[i] -= 1;
+              diff += 1;
+              adjusted = true;
+            }
+          }
+          if (!adjusted) break;
+        }
+
+        [loc, price, policy, sent] = nextVals;
+        total = loc + price + policy + sent;
+      } else {
+        // fallback: 기존 점진적 변화 로직
+        const infraBoost =
+          avgInfraProgress < 85
+            ? Math.min(5, Math.round(stepsForward * 0.45))
+            : Math.min(2, Math.round(stepsForward * 0.2));
+        const supplyShift = supplyImproving
           ? Math.min(5, Math.round(stepsForward * 0.45))
-          : Math.min(2, Math.round(stepsForward * 0.2));
+          : -Math.min(3, Math.round(stepsForward * 0.25));
+        const policyShift =
+          stepsForward <= 6
+            ? Math.min(3, Math.round(stepsForward * 0.4))
+            : Math.max(1, 3 - Math.round((stepsForward - 6) * 0.3));
+        const sentShift = supplyImproving
+          ? Math.min(3, Math.round(stepsForward * 0.3))
+          : Math.round(stepsForward * 0.1);
 
-      // 가격/수급은 향후 입주물량 감소 & 미분양 해소 여부에 따라 가감
-      const supplyShift = supplyImproving
-        ? Math.min(5, Math.round(stepsForward * 0.45))
-        : -Math.min(3, Math.round(stepsForward * 0.25));
-
-      // 정책/개발은 2~3년차 준공 시점 정점 후 안정화
-      const policyShift =
-        stepsForward <= 6
-          ? Math.min(3, Math.round(stepsForward * 0.4))
-          : Math.max(1, 3 - Math.round((stepsForward - 6) * 0.3));
-
-      // 심리/모멘텀은 수급 개선 여부에 연동
-      const sentShift = supplyImproving
-        ? Math.min(3, Math.round(stepsForward * 0.3))
-        : Math.round(stepsForward * 0.1);
-
-      const loc = Math.min(30, Math.max(5, curLoc + infraBoost));
-      const price = Math.min(30, Math.max(5, curPrice + supplyShift));
-      const policy = Math.min(20, Math.max(4, curPolicy + policyShift));
-      const sent = Math.min(20, Math.max(4, curSent + sentShift));
-      const total = Math.min(100, Math.max(20, loc + price + policy + sent));
+        loc = Math.min(30, Math.max(5, curLoc + infraBoost));
+        price = Math.min(30, Math.max(5, curPrice + supplyShift));
+        policy = Math.min(20, Math.max(4, curPolicy + policyShift));
+        sent = Math.min(20, Math.max(4, curSent + sentShift));
+        total = Math.min(100, Math.max(20, loc + price + policy + sent));
+      }
 
       let catalyst = '';
-      if (offset <= 12) {
+      if (offset === 60 && forecast5Y?.catalyst) {
+        catalyst = forecast5Y.catalyst;
+      } else if (offset <= 12) {
         catalyst = supplyImproving
           ? '인근 잔여 물량 순차 소진 및 인프라 공정률 상승 구간'
           : '단기 입주 물량 소화 및 분양가 민감도 지속 구간';
@@ -190,6 +243,7 @@ export function buildFiveYearTimelineAndForecast(
           : '핵심 인프라 단계별 개통·준공 효과 반영';
       } else {
         catalyst =
+          forecast5Y?.catalyst ||
           '중장기 산업·교통 인프라 정착 및 배후 주거 수요 성숙기 전망';
       }
 

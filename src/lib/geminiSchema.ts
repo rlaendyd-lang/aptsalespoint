@@ -8,6 +8,7 @@ export const REGION_ANALYSIS_JSON_SCHEMA = {
     'analyzedAt',
     'summary',
     'scores',
+    'forecast5Y',
     'positiveInfraFactors',
     'nimbyFactors',
     'priceBenchmark',
@@ -77,6 +78,20 @@ export const REGION_ANALYSIS_JSON_SCHEMA = {
           enum: ['최우수', '양호', '조건부', '고위험'],
         },
         gradeDescription: { type: 'string' },
+      },
+    },
+    forecast5Y: {
+      type: 'object',
+      required: ['targetScore', 'catalyst'],
+      properties: {
+        targetScore: {
+          type: 'number',
+          description: '5년 뒤(2031년) 예정된 국가산단·철도·도로·수급 개선 반영 예상 종합 점수 (0~100)',
+        },
+        catalyst: {
+          type: 'string',
+          description: '5년 뒤 점수가 상승/유지/하락하는 핵심 공시·인프라·수급 근거 1~2문장',
+        },
       },
     },
     positiveInfraFactors: {

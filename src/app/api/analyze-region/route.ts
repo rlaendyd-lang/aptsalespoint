@@ -226,6 +226,10 @@ ${histPromptBlock}
 [Step 3: 인프라] 철도(GTX, 국가철도망), 고속도로, 산업단지, 대학·병원·대형상권 등 핵심 앵커 시설 착공/준공 일정
 [Step 4: 언론 보도자료 & 커뮤니티 여론] 최근 3개월 부동산 뉴스·지자체 보도자료(긍정/부정 논조) 및 수요자 커뮤니티(호갱노노, 네이버 부동산 카페, 아실 등) 핵심 이슈·고분양가 비판/흥행 기대 여론 추출
 
+[5년 뒤(2031년) 예상 점수(forecast5Y) 필수 산출]
+- 현재 시점 점수(scores.totalScore)와 별개로, 이 지역에 확정·추진 중인 국가산단·철도·고속도로 개통, 도시개발 완공 및 향후 입주 물량 소화를 반영한 **5년 뒤 예상 점수(forecast5Y.targetScore)**와 **핵심 근거(forecast5Y.catalyst)**를 현실적으로 산출하세요.
+- 예: 현재 비역세권·미성숙으로 55~62점이라도 용인 반도체 국가산단이나 GTX/철도·신도시 착공이 확정된 지역이라면 5년 뒤 82~90점으로 상승할 수 있습니다. 반대로 추가 호재가 없으면 +2~+5점 수준으로 유지됩니다.
+
 [가점 인프라 거리별 내역(positiveInfraFactors) 필수 작성]
 - 대상지(${lotAddress ? `${region} ${lotAddress}` : `${region} 중심권`}) 주변의 핵심 상업·쇼핑(백화점·스타필드·대형마트), 문화·공원(호수공원·도서관·문화센터), 교통(철도역·고속도로 IC), 학군(초·중·고), 의료(종합병원), 일자리·산단 중 실제 존재하는 상위 3~5곳을 Google Search로 확인해 positiveInfraFactors 배열에 작성하세요.
 - 각 시설의 추정 거리/이동시간(예: 도보 400m, 차량 8분(3.5km))과 가점 점수(+1~+5점), 가점 사유를 구체적으로 적으세요.
@@ -340,6 +344,12 @@ ${histPromptBlock}
 
     sanitized.lotAddress = lotAddress || undefined;
     sanitized.precisionLevel = lotAddress ? 'lot' : 'dong';
+    if (sanitized.forecast5Y) {
+      sanitized.forecast5Y = {
+        targetScore: Math.min(96, Math.max(20, Math.round(sanitized.forecast5Y.targetScore))),
+        catalyst: sanitized.forecast5Y.catalyst,
+      };
+    }
     sanitized.sources = sources.length > 0 ? sources : sanitized.sources;
 
     // 3. 24시간 캐시 및 시계열 히스토리 저장

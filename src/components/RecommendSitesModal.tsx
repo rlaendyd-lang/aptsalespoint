@@ -32,7 +32,10 @@ import { RecommendedSite } from '@/types/analysis';
 interface RecommendSitesModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelectRegion: (region: string) => void;
+  onSelectRegion: (
+    region: string,
+    futureOverride?: { targetScore: number; catalyst: string }
+  ) => void;
 }
 
 const AREA_SCOPES = [
@@ -844,17 +847,22 @@ export default function RecommendSitesModal({
                       </div>
 
                       {/* 현재 점수 -> 5년 뒤 점수 변화 배지 */}
-                      <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
-                        <span
-                          className={`rounded-xl border px-2.5 py-1 text-xs font-bold ${curGrade.bgClass} ${curGrade.borderClass} ${curGrade.colorClass}`}
-                        >
-                          현재 {site.currentScore}점
-                        </span>
-                        <span className="text-slate-400 font-bold">→</span>
-                        <span
-                          className={`rounded-xl border px-3 py-1 text-sm font-extrabold ${futGrade.bgClass} ${futGrade.borderClass} ${futGrade.colorClass}`}
-                        >
-                          5년 뒤 {site.futureScore5Y}점 ({scoreDiff >= 0 ? `+${scoreDiff}` : scoreDiff}▲)
+                      <div className="flex flex-col items-end gap-1">
+                        <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                          <span
+                            className={`rounded-xl border px-2.5 py-1 text-xs font-bold ${curGrade.bgClass} ${curGrade.borderClass} ${curGrade.colorClass}`}
+                          >
+                            현재(요약) {site.currentScore}점
+                          </span>
+                          <span className="text-slate-400 font-bold">→</span>
+                          <span
+                            className={`rounded-xl border px-3 py-1 text-sm font-extrabold ${futGrade.bgClass} ${futGrade.borderClass} ${futGrade.colorClass}`}
+                          >
+                            5년 뒤 {site.futureScore5Y}점 ({scoreDiff >= 0 ? `+${scoreDiff}` : scoreDiff}▲)
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-400">
+                          ※ 정밀 분석 시 현재 점수는 실시간 4단계 데이터로 재계산됩니다
                         </span>
                       </div>
                     </div>
@@ -891,7 +899,10 @@ export default function RecommendSitesModal({
                       <button
                         type="button"
                         onClick={() => {
-                          onSelectRegion(site.region);
+                          onSelectRegion(site.region, {
+                            targetScore: site.futureScore5Y,
+                            catalyst: site.scoreJumpReason,
+                          });
                           onClose();
                         }}
                         className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400"

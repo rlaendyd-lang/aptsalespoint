@@ -193,6 +193,11 @@ export interface RegionAnalysisResult {
   nimbyFactors?: NimbyFactor[];
   /** 주변 상업·문화·교통·학군 등 가점 인프라 거리 및 점수 내역 */
   positiveInfraFactors?: PositiveInfraFactor[];
+  /** 5년 뒤 공시·인프라 완공 반영 예상 점수 및 근거 */
+  forecast5Y?: {
+    targetScore: number;
+    catalyst: string;
+  };
   /** 서버 캐시 응답 여부 */
   isCached?: boolean;
   /** 초기 탑재 샘플 데이터 여부 */

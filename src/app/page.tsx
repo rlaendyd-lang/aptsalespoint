@@ -165,7 +165,12 @@ export default function HomePage() {
   }, []);
 
   const handleSearch = useCallback(
-    async (region: string, forceRefresh = false, lotAddress = '') => {
+    async (
+      region: string,
+      forceRefresh = false,
+      lotAddress = '',
+      futureOverride?: { targetScore: number; catalyst: string }
+    ) => {
       const cleanRegion = region.trim();
       if (!cleanRegion) return;
 
@@ -184,8 +189,15 @@ export default function HomePage() {
             >;
             const entry = cacheObj[cacheKey];
             if (entry && Date.now() - entry.cachedAt < CLIENT_CACHE_TTL_MS) {
-              setCurrentData({ ...entry.data, isCached: true });
-              setTargetPrice84(entry.data.priceBenchmark.defaultTargetPrice84);
+              const mergedCached: RegionAnalysisResult = futureOverride
+                ? { ...entry.data, forecast5Y: futureOverride, isCached: true }
+                : { ...entry.data, isCached: true };
+              setCurrentData(mergedCached);
+              setAnalysisCacheMap((prev) => ({
+                ...prev,
+                [mergedCached.region]: mergedCached,
+              }));
+              setTargetPrice84(mergedCached.priceBenchmark.defaultTargetPrice84);
               setWeights(DEFAULT_WEIGHTS);
               setErrorMessage(null);
               return;
@@ -224,7 +236,9 @@ export default function HomePage() {
           );
         }
 
-        const result = payload.result;
+        const result: RegionAnalysisResult = futureOverride
+          ? { ...payload.result, forecast5Y: futureOverride }
+          : payload.result;
         setCurrentData(result);
         setAnalysisCacheMap((prev) => ({ ...prev, [result.region]: result }));
         setTargetPrice84(result.priceBenchmark.defaultTargetPrice84);
@@ -497,7 +511,9 @@ export default function HomePage() {
       <RecommendSitesModal
         isOpen={isRecommendOpen}
         onClose={() => setIsRecommendOpen(false)}
-        onSelectRegion={(region) => handleSearch(region, false, '')}
+        onSelectRegion={(region, futureOverride) =>
+          handleSearch(region, false, '', futureOverride)
+        }
       />
     </main>
   );
