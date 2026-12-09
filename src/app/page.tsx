@@ -37,6 +37,8 @@ import {
 const PINNED_STORAGE_KEY = 'ai_realestate_pinned_regions_v1';
 const HISTORY_STORAGE_KEY = 'ai_realestate_history_v1';
 const DAILY_SNAPSHOTS_KEY = 'ai_realestate_daily_snapshots_v1';
+const CLIENT_REGION_CACHE_KEY = 'ai_realestate_client_cache_v1';
+const CLIENT_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6시간 클라이언트 즉시 캐시
 
 export default function HomePage() {
   const [currentData, setCurrentData] = useState<RegionAnalysisResult>(ANSEONG_WONGOK_SAMPLE);
@@ -147,6 +149,33 @@ export default function HomePage() {
       const cleanRegion = region.trim();
       if (!cleanRegion) return;
 
+      const cacheKey = lotAddress.trim()
+        ? `${cleanRegion}__${lotAddress.trim()}`
+        : cleanRegion;
+
+      // 클라이언트 6시간 캐시 확인 (새로 분석이 아닐 때 0.05초 즉시 표시)
+      if (!forceRefresh) {
+        try {
+          const rawCache = localStorage.getItem(CLIENT_REGION_CACHE_KEY);
+          if (rawCache) {
+            const cacheObj = JSON.parse(rawCache) as Record<
+              string,
+              { cachedAt: number; data: RegionAnalysisResult }
+            >;
+            const entry = cacheObj[cacheKey];
+            if (entry && Date.now() - entry.cachedAt < CLIENT_CACHE_TTL_MS) {
+              setCurrentData({ ...entry.data, isCached: true });
+              setTargetPrice84(entry.data.priceBenchmark.defaultTargetPrice84);
+              setWeights(DEFAULT_WEIGHTS);
+              setErrorMessage(null);
+              return;
+            }
+          }
+        } catch {
+          // 무시
+        }
+      }
+
       setIsLoading(true);
       setLoadingStep(0);
       setErrorMessage(null);
@@ -179,6 +208,21 @@ export default function HomePage() {
         setCurrentData(result);
         setTargetPrice84(result.priceBenchmark.defaultTargetPrice84);
         setWeights(DEFAULT_WEIGHTS);
+
+        // 클라이언트 캐시 저장
+        try {
+          const rawCache = localStorage.getItem(CLIENT_REGION_CACHE_KEY);
+          const cacheObj = rawCache
+            ? (JSON.parse(rawCache) as Record<
+                string,
+                { cachedAt: number; data: RegionAnalysisResult }
+              >)
+            : {};
+          cacheObj[cacheKey] = { cachedAt: Date.now(), data: result };
+          localStorage.setItem(CLIENT_REGION_CACHE_KEY, JSON.stringify(cacheObj));
+        } catch {
+          // 무시
+        }
 
         // 일일 스냅샷 자동 누적
         upsertDailySnapshot(result);

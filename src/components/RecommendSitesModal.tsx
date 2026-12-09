@@ -630,7 +630,27 @@ export default function RecommendSitesModal({
     setTimeout(() => setCopiedNotice(null), 4000);
   };
 
-  const handleRecommend = async () => {
+  const handleRecommend = async (forceRefresh = false) => {
+    const cacheKey = `${areaScope}__${focus}`;
+    if (!forceRefresh) {
+      try {
+        const raw = localStorage.getItem('ai_realestate_recommend_cache_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw) as Record<
+            string,
+            { cachedAt: number; sites: RecommendedSite[] }
+          >;
+          const hit = parsed[cacheKey];
+          if (hit && Date.now() - hit.cachedAt < 6 * 60 * 60 * 1000) {
+            setSites(hit.sites);
+            return;
+          }
+        }
+      } catch {
+        // 무시
+      }
+    }
+
     setIsLoading(true);
     setErrorMsg(null);
     setExpandedHelperIdx(null);
@@ -639,7 +659,7 @@ export default function RecommendSitesModal({
       const res = await fetch('/api/recommend-sites', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ areaScope, focus }),
+        body: JSON.stringify({ areaScope, focus, forceRefresh }),
       });
       const json = (await res.json()) as {
         sites?: RecommendedSite[];
@@ -649,6 +669,14 @@ export default function RecommendSitesModal({
         throw new Error(json.error || '후보지를 불러오지 못했습니다.');
       }
       setSites(json.sites);
+      try {
+        const raw = localStorage.getItem('ai_realestate_recommend_cache_v1');
+        const parsed = raw ? JSON.parse(raw) : {};
+        parsed[cacheKey] = { cachedAt: Date.now(), sites: json.sites };
+        localStorage.setItem('ai_realestate_recommend_cache_v1', JSON.stringify(parsed));
+      } catch {
+        // 무시
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '오류가 발생했습니다.');
     } finally {
@@ -757,7 +785,7 @@ export default function RecommendSitesModal({
 
             <button
               type="button"
-              onClick={handleRecommend}
+              onClick={() => handleRecommend(false)}
               disabled={isLoading}
               className="w-full min-h-[54px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-base font-extrabold text-slate-950 transition hover:bg-emerald-400 active:scale-[0.99] disabled:opacity-50"
             >

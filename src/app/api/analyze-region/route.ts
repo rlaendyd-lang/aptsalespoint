@@ -9,8 +9,6 @@ import {
 import { REGION_ANALYSIS_JSON_SCHEMA } from '@/lib/geminiSchema';
 import {
   getRegionalPulseForRegion,
-  loadLiveBacktestPayload,
-  syncLatestApplyhomeStats,
 } from '@/lib/liveMarketCalibration';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
 import { getScoreGradeInfo } from '@/lib/scoring';
@@ -179,11 +177,7 @@ export async function POST(request: NextRequest) {
 이 정확한 지번을 기준으로 반경 500m~2km 내 환경기초·기피시설(하수종말처리시설, 쓰레기소각장, 변전소, 대형 물류창고, 축사, 묘지 등)과의 이격 거리, 그리고 초등학교·역세권·고속도로 IC 접근성을 정밀 검색하여 입지 점수(30점)에 직접 가감 반영하세요.`
       : `상세 지번이 입력되지 않았습니다. "${region}" 읍·면·동 전체 평균 기준으로 평가하되, 하수종말처리시설·변전소 등 기피시설이나 역세권 이격 거리에 따라 실제 단지별 입지 점수 편차가 발생할 수 있음을 근거 텍스트(rationale)에 1줄 안내하세요.`;
 
-    // 권역별 최신 청약홈 실데이터 온도 조회 (없으면 1회 빠른 동기화)
-    let livePayload = loadLiveBacktestPayload();
-    if (Object.keys(livePayload.regionalPulse || {}).length === 0 && process.env.DATA_GO_KR_API_KEY) {
-      livePayload = await syncLatestApplyhomeStats();
-    }
+    // 권역별 최신 청약홈 실데이터 온도 조회 (동기 대기 없이 즉시 메모리/캐시 참조)
     const regionalPulse = getRegionalPulseForRegion(region);
     const pulsePromptBlock = regionalPulse
       ? `[최신 청약홈 실데이터 권역 온도 (${regionalPulse.sido})]\n최근 ${regionalPulse.sampleCount}개 주택형 기준 1순위 마감률 ${regionalPulse.rank1CloseRate}%, 평균 경쟁률 ${regionalPulse.avgCompetitionRate}:1입니다. 이 권역의 실시간 청약 열기(${regionalPulse.scoreAdjustment >= 0 ? `+${regionalPulse.scoreAdjustment}` : regionalPulse.scoreAdjustment}점 수준)를 시장 심리·모멘텀 점수에 반영하세요.`
@@ -216,10 +210,10 @@ ${pulsePromptBlock}
     let parsedResult: RegionAnalysisResult | null = null;
     let sources: GroundingSource[] = [];
 
-    // 1차 시도: Google Search 그라운딩 + Strict JSON Schema 동시 호출
+    // 1차 시도: 초고속 모델(gemini-3.5-flash-lite)로 Google Search + Strict JSON Schema 단일 호출
     try {
       const interaction = await ai.interactions.create({
-        model: 'gemini-4-hydrogen',
+        model: 'gemini-3.5-flash-lite',
         input: researchPrompt,
         tools: [{ type: 'google_search' }],
         response_format: {
@@ -235,10 +229,10 @@ ${pulsePromptBlock}
         parsedResult = parseJsonSafely<RegionAnalysisResult>(interaction.output_text);
       }
     } catch {
-      // 동시 사용이 제한된 경우 2단계 체이닝(1: 검색 리서치 -> 2: JSON 구조화)으로 자동 폴백
+      // 동시 사용이 제한된 경우 2단계 체이닝으로 폴백
       const researchInteraction = await ai.interactions.create({
-        model: 'gemini-4-hydrogen',
-        input: `${researchPrompt}\n\n위 4단계 검색 결과를 모든 수치, 단지명, 공고 날짜, 미분양 통계, 입주 물량, 출처와 함께 상세한 한국어 리서치 보고서로 정리해 주세요.`,
+        model: 'gemini-3.5-flash-lite',
+        input: `${researchPrompt}\n\n위 4단계 검색 결과를 핵심 수치, 단지명, 공고 날짜, 미분양 통계, 입주 물량 위주로 간결하게 정리해 주세요.`,
         tools: [{ type: 'google_search' }],
         store: false,
       });
@@ -247,8 +241,8 @@ ${pulsePromptBlock}
       const researchText = researchInteraction.output_text || '';
 
       const structuredInteraction = await ai.interactions.create({
-        model: 'gemini-4-hydrogen',
-        input: `다음은 "${region}"에 대한 실시간 부동산 리서치 결과입니다. 이 내용을 바탕으로 정확히 JSON 스키마에 맞춰 구조화해 주세요. 모든 가격(price84, price59, nearbyNewAvg84 등)은 만원 단위 정수로 변환하세요.\n\n${researchText}`,
+        model: 'gemini-3.5-flash-lite',
+        input: `다음 "${region}" 리서치 결과를 JSON 스키마에 맞춰 변환하세요. 모든 가격은 만원 단위 정수입니다.\n\n${researchText}`,
         response_format: {
           type: 'text',
           mime_type: 'application/json',
