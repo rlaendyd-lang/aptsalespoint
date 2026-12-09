@@ -244,6 +244,36 @@ export const ANSEONG_WONGOK_SAMPLE: RegionAnalysisResult = {
       url: 'https://www.anseong.go.kr',
     },
   ],
+  positiveInfraFactors: [
+    {
+      facilityName: '삼성전자 평택캠퍼스 (직주근접 배후)',
+      category: '일자리·산단',
+      distance: '약 8.5km (차량 15분)',
+      bonusPoints: 4,
+      reason: '국내 최대 반도체 캠퍼스 차량 15분대 출퇴근 입지로 실수요 배후 기반 우수 (+4점)',
+    },
+    {
+      facilityName: '스타필드 안성 (대형 복합쇼핑몰)',
+      category: '상업·쇼핑',
+      distance: '약 4.8km (차량 10분)',
+      bonusPoints: 3,
+      reason: '경기 남부 핵심 대형 쇼핑·외식·문화 복합시설을 10분 내 이용 가능 (+3점)',
+    },
+    {
+      facilityName: '서울~세종 고속도로 남안성·안성바우덕이IC',
+      category: '교통(역·IC)',
+      distance: '약 5.2km (차량 8분)',
+      bonusPoints: 3,
+      reason: '수도권 동남부 및 세종 방면 광역 도로망 직결 수혜 (+3점)',
+    },
+    {
+      facilityName: '칠곡저수지 수변공원 · 카페거리',
+      category: '문화·공원',
+      distance: '약 1.1km (도보·차량 3분)',
+      bonusPoints: 2,
+      reason: '도심 인근 수변 산책로와 여가·문화 공간 인접으로 쾌적성 가점 (+2점)',
+    },
+  ],
   nimbyFactors: [
     {
       facilityName: '원곡 물류단지 (대형 화물차 통행)',

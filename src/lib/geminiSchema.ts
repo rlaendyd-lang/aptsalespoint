@@ -8,6 +8,7 @@ export const REGION_ANALYSIS_JSON_SCHEMA = {
     'analyzedAt',
     'summary',
     'scores',
+    'positiveInfraFactors',
     'nimbyFactors',
     'priceBenchmark',
     'tab1Infra',
@@ -76,6 +77,21 @@ export const REGION_ANALYSIS_JSON_SCHEMA = {
           enum: ['최우수', '양호', '조건부', '고위험'],
         },
         gradeDescription: { type: 'string' },
+      },
+    },
+    positiveInfraFactors: {
+      type: 'array',
+      description: '상업·문화·공원·교통·학군·의료·일자리 등 가점 요인 인프라 거리 및 가점 내역 (3~5건)',
+      items: {
+        type: 'object',
+        required: ['facilityName', 'category', 'distance', 'bonusPoints', 'reason'],
+        properties: {
+          facilityName: { type: 'string', description: '실제 상업·문화·교통·학교·산단 시설명' },
+          category: { type: 'string', description: '교통(역·IC), 상업·쇼핑, 문화·공원, 학군·교육, 의료·병원, 일자리·산단 중 선택' },
+          distance: { type: 'string', description: '대상지 기준 추정 거리 또는 이동시간 (예: 약 1.2km, 차량 10분)' },
+          bonusPoints: { type: 'number', description: '가점 점수 (1~5 양수 정수)' },
+          reason: { type: 'string', description: '가점 사유 1줄 설명' },
+        },
       },
     },
     nimbyFactors: {

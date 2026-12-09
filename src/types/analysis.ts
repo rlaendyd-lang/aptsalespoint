@@ -104,6 +104,20 @@ export interface NimbyFactor {
   reason: string;
 }
 
+/** 주변 상업·문화·교통·학군 등 가점 인프라 거리 및 점수 내역 */
+export interface PositiveInfraFactor {
+  /** 시설 명칭 (예: 스타필드 안성, 평택지제역, 칠곡저수지 수변공원) */
+  facilityName: string;
+  /** 시설 유형 (교통(역·IC), 상업·쇼핑, 문화·공원, 학군·교육, 의료·병원, 일자리·산단) */
+  category: string;
+  /** 대상지로부터 추정 거리 또는 소요시간 (예: 도보 400m, 차량 8분(3.5km)) */
+  distance: string;
+  /** 입지 점수 가점 점수 (양수 정수, 예: 3, 2, 1) */
+  bonusPoints: number;
+  /** 가점 사유 설명 */
+  reason: string;
+}
+
 export interface RegionAnalysisResult {
   /** 분석 대상 지역명 */
   region: string;
@@ -177,6 +191,8 @@ export interface RegionAnalysisResult {
   sources?: GroundingSource[];
   /** 주변 기피시설 거리 및 감점 내역 */
   nimbyFactors?: NimbyFactor[];
+  /** 주변 상업·문화·교통·학군 등 가점 인프라 거리 및 점수 내역 */
+  positiveInfraFactors?: PositiveInfraFactor[];
   /** 서버 캐시 응답 여부 */
   isCached?: boolean;
   /** 초기 탑재 샘플 데이터 여부 */

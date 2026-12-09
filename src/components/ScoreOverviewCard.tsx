@@ -324,6 +324,59 @@ export default function ScoreOverviewCard({
         })}
       </div>
 
+      {/* 주변 상업·문화·교통·학군 가점 인프라 거리 및 점수 내역 */}
+      {data.positiveInfraFactors && data.positiveInfraFactors.length > 0 && (() => {
+        const totalBonus = data.positiveInfraFactors.reduce(
+          (sum, f) => sum + (f.bonusPoints > 0 ? f.bonusPoints : 0),
+          0
+        );
+
+        return (
+          <div className="rounded-2xl border border-emerald-400/40 bg-emerald-500/10 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
+                <h3 className="text-base font-extrabold text-white">
+                  상업·문화·교통 가점 인프라 거리 내역
+                </h3>
+              </div>
+
+              <span className="rounded-xl bg-emerald-500/25 text-emerald-200 border border-emerald-400/40 px-3 py-1 text-sm font-extrabold tabular-nums">
+                핵심 인프라 총 +{totalBonus}점 가점
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              {data.positiveInfraFactors.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-[#334155] bg-[#0F172A]/85 p-3 space-y-1"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 text-xs font-bold text-emerald-300">
+                        {item.category}
+                      </span>
+                      <span className="text-sm sm:text-base font-extrabold text-white">
+                        {item.facilityName}
+                      </span>
+                      <span className="text-sm font-bold text-sky-300">
+                        ({item.distance})
+                      </span>
+                    </div>
+
+                    <span className="text-sm font-extrabold text-emerald-400 tabular-nums">
+                      +{item.bonusPoints}점
+                    </span>
+                  </div>
+                  <p className="text-sm text-slate-300 leading-relaxed">{item.reason}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* 주변 기피시설 거리 및 감점 내역 */}
       {data.nimbyFactors && data.nimbyFactors.length > 0 && (() => {
         const totalDeduction = data.nimbyFactors.reduce(

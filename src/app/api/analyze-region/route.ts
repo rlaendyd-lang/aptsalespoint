@@ -74,6 +74,13 @@ function sanitizeAnalysisResult(
   const totalScore = loc + price + policy + sent;
   const gradeInfo = getScoreGradeInfo(totalScore);
 
+  const normalizedPositive = Array.isArray(raw.positiveInfraFactors)
+    ? raw.positiveInfraFactors.map((item) => ({
+        ...item,
+        bonusPoints: Math.max(0, Math.round(Math.abs(item.bonusPoints || 0))),
+      }))
+    : [];
+
   const normalizedNimby = Array.isArray(raw.nimbyFactors)
     ? raw.nimbyFactors.map((item) => ({
         ...item,
@@ -85,6 +92,7 @@ function sanitizeAnalysisResult(
   return {
     ...raw,
     region: requestedRegion,
+    positiveInfraFactors: normalizedPositive,
     nimbyFactors: normalizedNimby,
     analyzedAt: new Date().toISOString(),
     scores: {
@@ -217,6 +225,10 @@ ${histPromptBlock}
 [Step 2: 시장/수급] 한국부동산원 청약홈 최근 경쟁률, 국토부 시/군/구 미분양 통계, 호갱노노/부동산R114 기준 인근 분양가(84㎡/59㎡)·구축 실거래가·향후 3년 입주 물량
 [Step 3: 인프라] 철도(GTX, 국가철도망), 고속도로, 산업단지, 대학·병원·대형상권 등 핵심 앵커 시설 착공/준공 일정
 [Step 4: 언론 보도자료 & 커뮤니티 여론] 최근 3개월 부동산 뉴스·지자체 보도자료(긍정/부정 논조) 및 수요자 커뮤니티(호갱노노, 네이버 부동산 카페, 아실 등) 핵심 이슈·고분양가 비판/흥행 기대 여론 추출
+
+[가점 인프라 거리별 내역(positiveInfraFactors) 필수 작성]
+- 대상지(${lotAddress ? `${region} ${lotAddress}` : `${region} 중심권`}) 주변의 핵심 상업·쇼핑(백화점·스타필드·대형마트), 문화·공원(호수공원·도서관·문화센터), 교통(철도역·고속도로 IC), 학군(초·중·고), 의료(종합병원), 일자리·산단 중 실제 존재하는 상위 3~5곳을 Google Search로 확인해 positiveInfraFactors 배열에 작성하세요.
+- 각 시설의 추정 거리/이동시간(예: 도보 400m, 차량 8분(3.5km))과 가점 점수(+1~+5점), 가점 사유를 구체적으로 적으세요.
 
 [기피시설 거리별 감점 내역(nimbyFactors) 필수 작성]
 - 대상지(${lotAddress ? `${region} ${lotAddress}` : `${region} 중심권`}) 반경 2km 내 실제 존재하는 기피시설(하수종말처리시설, 쓰레기소각장, 변전소·고압송전탑, 대형 물류창고·공단, 대규모 축사, 공동묘지·화장장 등)을 Google Search로 확인해 nimbyFactors 배열에 작성하세요.
