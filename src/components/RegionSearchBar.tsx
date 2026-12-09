@@ -265,7 +265,7 @@ export default function RegionSearchBar({
           className="col-span-2 min-h-[50px] inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-400/60 bg-gradient-to-r from-emerald-500/20 to-sky-500/20 px-3 py-2.5 text-base font-extrabold text-emerald-200 whitespace-nowrap transition hover:from-emerald-500/30 hover:to-sky-500/30 active:scale-[0.99]"
         >
           <Compass className="h-5 w-5 shrink-0 text-emerald-300" />
-          <span>유망 개발 후보지 추천 (토지이음 연동)</span>
+          <span>유망 개발지 · 토지 매입 도우미</span>
         </button>
       </div>
 
