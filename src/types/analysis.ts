@@ -238,20 +238,32 @@ export interface RegionAnalysisResult {
     dealYmd: string;
     aptTradeAvg84: number | null;
     aptTradeCount: number;
+    /** 국토부 아파트 전세 실거래 84㎡ 환산 평균가 (만원) */
+    aptJeonseAvg84?: number | null;
+    /** 실제 전세가율 (%) */
+    jeonseRatioPercent?: number | null;
     sourceLabel: string;
     /** 과거 5년 연도별 국토부 실거래 84㎡ 환산 평균가 */
     yearlyTradeAvg84?: Array<{ year: number; avg84: number; count: number }>;
-    /** 브이월드 공간정보 API 실측 용도지역 및 시설 직선거리 */
+    /** 브이월드 공간정보 API 실측 용도지역, 규제지역 및 시설 직선거리 */
     vworldLandInfo?: {
       address: string;
       lat: number;
       lng: number;
       landUseZones: string[];
+      regulatoryAlerts?: string[];
       nearbyMeasuredFacilities: Array<{
         name: string;
         category: '학교' | '교통' | '상업·생활' | '기피시설';
         distanceMeters: number;
       }>;
+    };
+    /** 공식 API 수치 기반 고정 채점 보정 메모 */
+    deterministicNotes?: string[];
+    /** 인구 순이동(유입/유출) 추이 */
+    populationTrend?: {
+      status: '유입' | '정체' | '유출';
+      note: string;
     };
   };
   /** 서버 캐시 응답 여부 */

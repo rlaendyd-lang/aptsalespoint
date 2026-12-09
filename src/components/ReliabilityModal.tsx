@@ -54,6 +54,8 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
     totalCount?: number;
     incrementalCount?: number;
     lastSyncedAt?: string;
+    supabaseConnected?: boolean;
+    trackedRegionCount?: number;
   } | null>(null);
 
   const stats = useMemo(() => getBacktestAggregateStats(), []);
@@ -202,6 +204,12 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
                 <p className="text-[11px] text-sky-200/90 bg-[#0F172A]/70 rounded-xl p-2.5 border border-sky-500/20 leading-relaxed">
                   <strong>투명성 안내:</strong> {CURRENT_RELIABILITY_OVERVIEW.transparentNote}
                 </p>
+                {liveMeta?.supabaseConnected && (
+                  <p className="text-[11px] text-emerald-300 font-semibold">
+                    • Supabase 영구 DB 연결됨 · 사후 검증용 누적 추적 사업지{' '}
+                    {(liveMeta.trackedRegionCount ?? 0).toLocaleString('ko-KR')}건 저장 중
+                  </p>
+                )}
               </div>
 
               {/* 6대 데이터 수집 및 점수 산출 파이프라인 */}

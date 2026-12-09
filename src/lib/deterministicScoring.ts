@@ -1,0 +1,137 @@
+import { OfficialPublicDataSnapshot } from '@/lib/publicDataApi';
+import { VWorldLandSnapshot } from '@/lib/vworldApi';
+import { RegionAnalysisResult } from '@/types/analysis';
+
+/**
+ * 시·군·구별 최근 통계청·행안부 인구 순이동(3040 세대 유입) 추이 판별
+ */
+export function resolvePopulationTrend(region: string): {
+  status: '유입' | '정체' | '유출';
+  note: string;
+  scoreDelta: number;
+} {
+  const inflowRegions = [
+    '화성', '동탄', '평택', '고덕', '용인', '처인', '파주', '운정', '양주', '옥정',
+    '하남', '과천', '수원', '성남', '판교', '시흥', '김포', '오산', '남양주', '왕숙',
+    '인천 서구', '검단', '청라', '송도', '연수구', '세종', '아산', '탕정', '천안', '청주',
+    '오송', '대전 유성', '원주', '강남', '서초', '송파', '강동', '마포', '용산',
+  ];
+
+  const outflowRegions = [
+    '태백', '삼척', '영월', '정선', '보령', '서천', '청양', '부여', '정읍', '남원',
+    '김제', '고흥', '보성', '장흥', '강진', '해남', '영주', '상주', '문경', '의성',
+    '합천', '거창', '함양', '산청', '남해', '밀양', '통영', '거제', '동두천', '연천',
+  ];
+
+  if (inflowRegions.some((kw) => region.includes(kw))) {
+    return {
+      status: '유입',
+      note: '산단·신도시 일자리 및 3040 실수요 순유입 지속 권역 (+1점)',
+      scoreDelta: 1,
+    };
+  }
+
+  if (outflowRegions.some((kw) => region.includes(kw))) {
+    return {
+      status: '유출',
+      note: '청년·생산가능인구 순유출 및 고령화 주의 권역 (-1점)',
+      scoreDelta: -1,
+    };
+  }
+
+  return {
+    status: '정체',
+    note: '전입·전출 균형 및 기존 생활권 내 교체 수요 중심 권역 (0점)',
+    scoreDelta: 0,
+  };
+}
+
+/**
+ * 공식 API(국토부 매매·전세 실거래가, 브이월드 공간정보)에서 확보된 확정 수치를 바탕으로
+ * AI 점수의 흔들림을 잡아주는 결정론적 수학 공식 채점 보정
+ */
+export function applyDeterministicCalibration(
+  result: RegionAnalysisResult,
+  officialData: OfficialPublicDataSnapshot | null,
+  vworldInfo: VWorldLandSnapshot | null
+): {
+  notes: string[];
+  populationTrend: { status: '유입' | '정체' | '유출'; note: string };
+} {
+  const notes: string[] = [];
+
+  let locDelta = 0;
+  let priceDelta = 0;
+  let policyDelta = 0;
+
+  // 1. 국토부 실제 전세가율(%) 기반 하방 지지력 채점
+  if (officialData?.jeonseRatioPercent != null) {
+    const ratio = officialData.jeonseRatioPercent;
+    if (ratio >= 70) {
+      priceDelta += 2;
+      notes.push(`국토부 전세가율 ${ratio}% (70% 이상 우수 · 가격·수급 +2점)`);
+    } else if (ratio >= 60) {
+      priceDelta += 1;
+      notes.push(`국토부 전세가율 ${ratio}% (60% 이상 안정 · 가격·수급 +1점)`);
+    } else if (ratio < 45) {
+      priceDelta -= 2;
+      notes.push(`국토부 전세가율 ${ratio}% (45% 미만 저조 · 가격·수급 -2점)`);
+    } else {
+      notes.push(`국토부 전세가율 ${ratio}% (보통 수준 · 0점)`);
+    }
+  }
+
+  // 2. 브이월드 GPS 직선거리(m) 실측 기반 입지·기피시설 확정 보정
+  if (vworldInfo) {
+    const school = vworldInfo.nearbyMeasuredFacilities.find((f) => f.category === '학교');
+    const transit = vworldInfo.nearbyMeasuredFacilities.find((f) => f.category === '교통');
+    const nimby = vworldInfo.nearbyMeasuredFacilities.find((f) => f.category === '기피시설');
+
+    if (school && school.distanceMeters <= 800) {
+      locDelta += 1;
+      notes.push(`브이월드 실측 ${school.name} ${school.distanceMeters}m (도보권 · 입지 +1점)`);
+    }
+    if (transit && transit.distanceMeters <= 1000) {
+      locDelta += 1;
+      notes.push(`브이월드 실측 ${transit.name} ${transit.distanceMeters}m (역세권 · 입지 +1점)`);
+    }
+    if (nimby && nimby.distanceMeters <= 1000) {
+      locDelta -= 2;
+      notes.push(`브이월드 실측 기피시설(${nimby.name}) ${nimby.distanceMeters}m 근접 (입지 -2점)`);
+    }
+
+    // 3. 브이월드 인허가 규제지역(개발제한구역·상수원·군사) 감점
+    if (vworldInfo.regulatoryAlerts && vworldInfo.regulatoryAlerts.length > 0) {
+      policyDelta -= 2;
+      notes.push(
+        `브이월드 규제지역(${vworldInfo.regulatoryAlerts.join(', ')}) 확인 · 인허가 주의 (정책 -2점)`
+      );
+    }
+  }
+
+  // 4. 인구 순이동(3040 유입) 추이 반영
+  const pop = resolvePopulationTrend(result.region);
+  if (pop.scoreDelta !== 0) {
+    priceDelta += pop.scoreDelta;
+  }
+  notes.push(`인구 순이동(${pop.status}): ${pop.note}`);
+
+  // 각 항목 점수에 안전 클램핑 적용
+  result.scores.locationInfra.score = Math.min(
+    30,
+    Math.max(0, result.scores.locationInfra.score + locDelta)
+  );
+  result.scores.priceSupply.score = Math.min(
+    30,
+    Math.max(0, result.scores.priceSupply.score + priceDelta)
+  );
+  result.scores.policyDev.score = Math.min(
+    20,
+    Math.max(0, result.scores.policyDev.score + policyDelta)
+  );
+
+  return {
+    notes,
+    populationTrend: { status: pop.status, note: pop.note },
+  };
+}

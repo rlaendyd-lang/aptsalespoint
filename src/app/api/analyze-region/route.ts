@@ -14,6 +14,7 @@ import {
 import {
   getRegionalPulseForRegion,
 } from '@/lib/liveMarketCalibration';
+import { applyDeterministicCalibration } from '@/lib/deterministicScoring';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
 import { fetchOfficialPublicData } from '@/lib/publicDataApi';
 import { getScoreGradeInfo } from '@/lib/scoring';
@@ -220,20 +221,28 @@ export async function POST(request: NextRequest) {
     const histAdj = histRecord ? getHistoricalScoreAdjustment(histRecord) : null;
 
     const officialPromptBlock = officialData?.aptTradeAvg84
-      ? `[국토부 아파트 매매 실거래가 Open API 직접 조회 확정치 (${officialData.dealYmd})]\n최근 실거래 ${officialData.aptTradeCount}건 기준 전용 84㎡ 환산 평균 실거래가는 ${officialData.aptTradeAvg84.toLocaleString('ko-KR')}만 원입니다. 인근 구축 시세(nearbyOldAvg84)와 가격 경쟁력 판단 시 이 확정 실거래가를 핵심 기준으로 삼으세요.`
+      ? `[국토부 아파트 매매·전세 실거래가 Open API 직접 조회 확정치 (${officialData.dealYmd})]\n최근 실거래 ${officialData.aptTradeCount}건 기준 전용 84㎡ 환산 평균 매매 실거래가는 ${officialData.aptTradeAvg84.toLocaleString('ko-KR')}만 원${
+          officialData.aptJeonseAvg84
+            ? `, 전세 평균 ${officialData.aptJeonseAvg84.toLocaleString('ko-KR')}만 원 (실제 전세가율 ${officialData.jeonseRatioPercent}%)`
+            : ''
+        }입니다. 인근 시세와 가격 경쟁력 판단 시 이 확정 실거래가를 핵심 기준으로 삼으세요.`
       : '';
     const vworldPromptBlock = vworldLandInfo
       ? `[브이월드 국토부 공간정보 API 직접 실측 데이터]\n- 기준 주소/좌표: ${vworldLandInfo.address} (${vworldLandInfo.lat}, ${vworldLandInfo.lng})\n- 확인된 용도지역: ${
           vworldLandInfo.landUseZones.length > 0
             ? vworldLandInfo.landUseZones.join(', ')
             : '미확인'
+        }\n- 인허가 규제구역: ${
+          vworldLandInfo.regulatoryAlerts.length > 0
+            ? vworldLandInfo.regulatoryAlerts.join(', ')
+            : '주요 제한구역(그린벨트·상수원·군사) 미검출'
         }\n- GPS 직선거리(m) 실측 시설: ${
           vworldLandInfo.nearbyMeasuredFacilities.length > 0
             ? vworldLandInfo.nearbyMeasuredFacilities
                 .map((f) => `${f.name}(${f.category}, ${f.distanceMeters}m)`)
                 .join(', ')
             : '반경 내 검색 결과 없음'
-        }\n위 실측 거리(m)와 용도지역을 positiveInfraFactors, nimbyFactors 및 입지 점수에 정확히 반영하세요.`
+        }\n위 실측 거리(m)와 용도지역·규제구역을 positiveInfraFactors, nimbyFactors 및 입지·정책 점수에 정확히 반영하세요.`
       : '';
     const pulsePromptBlock = regionalPulse
       ? `[최신 청약홈 실데이터 권역 온도 (${regionalPulse.sido})]\n최근 ${regionalPulse.sampleCount}개 주택형 기준 1순위 마감률 ${regionalPulse.rank1CloseRate}%, 평균 경쟁률 ${regionalPulse.avgCompetitionRate}:1입니다.`
@@ -373,6 +382,13 @@ ${histPromptBlock}
       ];
     }
 
+    // 3) 공식 API 수치 기반 고정 수학 공식 채점 보정 (전세가율, 브이월드 실측거리, 규제지역, 인구 순이동)
+    const deterministic = applyDeterministicCalibration(
+      sanitized,
+      officialData,
+      vworldLandInfo
+    );
+
     sanitized.scores.totalScore =
       sanitized.scores.locationInfra.score +
       sanitized.scores.priceSupply.score +
@@ -384,17 +400,19 @@ ${histPromptBlock}
 
     sanitized.lotAddress = lotAddress || undefined;
     sanitized.precisionLevel = lotAddress ? 'lot' : 'dong';
-    if (officialData || vworldLandInfo) {
-      sanitized.officialData = {
-        lawdCd: officialData?.lawdCd || '',
-        dealYmd: officialData?.dealYmd || '',
-        aptTradeAvg84: officialData?.aptTradeAvg84 ?? null,
-        aptTradeCount: officialData?.aptTradeCount ?? 0,
-        sourceLabel: officialData?.sourceLabel || '브이월드 공간정보 API',
-        yearlyTradeAvg84: officialData?.yearlyTradeAvg84,
-        vworldLandInfo: vworldLandInfo || undefined,
-      };
-    }
+    sanitized.officialData = {
+      lawdCd: officialData?.lawdCd || '',
+      dealYmd: officialData?.dealYmd || '',
+      aptTradeAvg84: officialData?.aptTradeAvg84 ?? null,
+      aptTradeCount: officialData?.aptTradeCount ?? 0,
+      aptJeonseAvg84: officialData?.aptJeonseAvg84 ?? null,
+      jeonseRatioPercent: officialData?.jeonseRatioPercent ?? null,
+      sourceLabel: officialData?.sourceLabel || (vworldLandInfo ? '브이월드 공간정보 API' : '공식 지표 고정 채점'),
+      yearlyTradeAvg84: officialData?.yearlyTradeAvg84,
+      vworldLandInfo: vworldLandInfo || undefined,
+      deterministicNotes: deterministic.notes,
+      populationTrend: deterministic.populationTrend,
+    };
     if (sanitized.forecast5Y) {
       sanitized.forecast5Y = {
         targetScore: Math.min(96, Math.max(20, Math.round(sanitized.forecast5Y.targetScore))),

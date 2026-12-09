@@ -21,6 +21,10 @@ export interface OfficialPublicDataSnapshot {
   aptTradeAvg84: number | null;
   /** 조회 기간 아파트 실거래 건수 */
   aptTradeCount: number;
+  /** 국토부 아파트 전세 실거래 84㎡ 환산 평균가 (만원) */
+  aptJeonseAvg84?: number | null;
+  /** 실제 전세가율 (%) */
+  jeonseRatioPercent?: number | null;
   /** 데이터 출처 라벨 */
   sourceLabel: string;
   /** 과거 5년 연도별 실거래가 추이 */
@@ -84,6 +88,53 @@ async function fetchSingleMonthTradeAvg(
   }
 }
 
+/** 특정 연월(YYYYMM) 국토부 아파트 전세 실거래가 84㎡ 환산 평균 조회 (월세 0원 순수 전세만) */
+async function fetchSingleMonthJeonseAvg(
+  encodedKey: string,
+  lawdCd: string,
+  dealYmd: string
+): Promise<number | null> {
+  try {
+    const url = `https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent?serviceKey=${encodedKey}&LAWD_CD=${lawdCd}&DEAL_YMD=${dealYmd}&numOfRows=60&pageNo=1`;
+
+    const res = await fetch(url, {
+      method: 'GET',
+      signal: AbortSignal.timeout(3000),
+      cache: 'no-store',
+    });
+
+    if (!res.ok) return null;
+    const xmlText = await res.text();
+    const itemRegex = /<item>([\s\S]*?)<\/item>/g;
+    let m: RegExpExecArray | null;
+    const jeonseList: Array<{ deposit: number; area: number }> = [];
+
+    while ((m = itemRegex.exec(xmlText)) !== null) {
+      const block = m[1];
+      const depMatch = block.match(/<deposit>\s*([^<]+?)\s*<\/deposit>/);
+      const rentMatch = block.match(/<monthlyRent>\s*([^<]+?)\s*<\/monthlyRent>/);
+      const areaMatch = block.match(/<excluUseAr>\s*([^<]+?)\s*<\/excluUseAr>/);
+      if (!depMatch || !areaMatch) continue;
+
+      const monthlyRent = rentMatch ? Number(rentMatch[1].replace(/,/g, '').trim()) : 0;
+      if (monthlyRent > 0) continue; // 반전세/월세 제외
+
+      const deposit = Number(depMatch[1].replace(/,/g, '').trim());
+      const area = Number(areaMatch[1].trim());
+      if (Number.isFinite(deposit) && deposit > 0 && Number.isFinite(area) && area >= 40) {
+        jeonseList.push({ deposit, area });
+      }
+    }
+
+    if (jeonseList.length === 0) return null;
+    return Math.round(
+      jeonseList.reduce((acc, j) => acc + (j.deposit / j.area) * 84, 0) / jeonseList.length
+    );
+  } catch {
+    return null;
+  }
+}
+
 /**
  * 국토교통부 아파트 매매 실거래가 Open API 조회 (최근 확정월 + 선택적 과거 5년 연도별 추이)
  */
@@ -120,29 +171,40 @@ export async function fetchOfficialPublicData(
     };
   }
 
-  // 최근 확정월 + 과거 1~5년 동월(총 6개 시점) 병렬 조회
+  // 최근 확정월 매매 + 전세 + 과거 1~5년 동월 매매(총 7개 요청) 병렬 조회
   const targetYears = [baseYear, baseYear - 1, baseYear - 2, baseYear - 3, baseYear - 4, baseYear - 5];
-  const results = await Promise.all(
-    targetYears.map(async (yr) => {
-      const ym = `${yr}${monthStr}`;
-      const stat = await fetchSingleMonthTradeAvg(encodedKey, lawd.code, ym);
-      return stat ? { year: yr, avg84: stat.avg84, count: stat.count } : null;
-    })
-  );
+  const [results, jeonseAvg84] = await Promise.all([
+    Promise.all(
+      targetYears.map(async (yr) => {
+        const ym = `${yr}${monthStr}`;
+        const stat = await fetchSingleMonthTradeAvg(encodedKey, lawd.code, ym);
+        return stat ? { year: yr, avg84: stat.avg84, count: stat.count } : null;
+      })
+    ),
+    fetchSingleMonthJeonseAvg(encodedKey, lawd.code, dealYmd),
+  ]);
 
   const latest = results[0];
   const yearlyTradeAvg84 = results
     .filter((r): r is YearlyTradePoint => r !== null)
     .sort((a, b) => a.year - b.year);
 
-  if (!latest && yearlyTradeAvg84.length === 0) return null;
+  const tradeAvg84 = latest?.avg84 ?? yearlyTradeAvg84[yearlyTradeAvg84.length - 1]?.avg84 ?? null;
+  if (!tradeAvg84 && yearlyTradeAvg84.length === 0) return null;
+
+  const jeonseRatioPercent =
+    tradeAvg84 && jeonseAvg84 && tradeAvg84 > 0
+      ? Number(((jeonseAvg84 / tradeAvg84) * 100).toFixed(1))
+      : null;
 
   return {
     lawdCd: lawd.code,
     dealYmd,
-    aptTradeAvg84: latest?.avg84 ?? yearlyTradeAvg84[yearlyTradeAvg84.length - 1]?.avg84 ?? null,
+    aptTradeAvg84: tradeAvg84,
     aptTradeCount: latest?.count ?? 0,
-    sourceLabel: `국토교통부 아파트 실거래가 API (${lawd.label} · ${dealYmd})`,
+    aptJeonseAvg84: jeonseAvg84,
+    jeonseRatioPercent,
+    sourceLabel: `국토교통부 아파트 매매·전세 실거래가 API (${lawd.label} · ${dealYmd})`,
     yearlyTradeAvg84,
   };
 }

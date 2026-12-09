@@ -103,6 +103,35 @@ export async function upsertRegionCacheToDb(
   }
 }
 
+/** DB에 누적 추적 중인 지역 분석 건수 조회 (사후 검증용) */
+export async function countRegionCacheInDb(): Promise<number> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return 0;
+
+  try {
+    const res = await fetch(
+      `${cfg.url}/rest/v1/region_analysis_cache?select=cache_key`,
+      {
+        method: 'HEAD',
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+          Prefer: 'count=exact',
+        },
+        signal: AbortSignal.timeout(2000),
+        cache: 'no-store',
+      }
+    );
+    const contentRange = res.headers.get('content-range');
+    if (!contentRange) return 0;
+    const totalStr = contentRange.split('/')[1];
+    const total = Number(totalStr);
+    return Number.isFinite(total) ? total : 0;
+  } catch {
+    return 0;
+  }
+}
+
 /** DB에서 매일 새벽 크론 최신 통계 조회 */
 export async function getLiveStatsFromDb<T>(): Promise<T | null> {
   const cfg = getSupabaseConfig();

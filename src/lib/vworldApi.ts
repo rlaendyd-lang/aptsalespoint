@@ -20,6 +20,8 @@ export interface VWorldLandSnapshot {
   lng: number;
   /** 용도지역 목록 (예: 제2종일반주거지역, 자연녹지지역, 계획관리지역) */
   landUseZones: string[];
+  /** 인허가 규제구역 경고 목록 (개발제한구역, 상수원보호구역, 군사보호구역 등) */
+  regulatoryAlerts: string[];
   /** 실제 GPS 직선거리(m) 측정 주요 시설 */
   nearbyMeasuredFacilities: MeasuredFacility[];
 }
@@ -139,6 +141,53 @@ async function fetchLandUseZones(
   }
 }
 
+/** 2-1. 브이월드 2D데이터 API로 핵심 인허가 규제지역(그린벨트·상수원·군사보호) 조회 */
+async function fetchRegulatoryZones(
+  apiKey: string,
+  lat: number,
+  lng: number
+): Promise<string[]> {
+  const layers: Array<{ data: string; label: string }> = [
+    { data: 'LT_C_UD801', label: '개발제한구역(그린벨트)' },
+    { data: 'LT_C_UM710', label: '상수원보호구역' },
+    { data: 'LT_C_UO301', label: '군사기지·시설보호구역' },
+  ];
+
+  const checks = await Promise.all(
+    layers.map(async (layer) => {
+      try {
+        const params = new URLSearchParams({
+          service: 'data',
+          request: 'GetFeature',
+          data: layer.data,
+          key: apiKey,
+          domain: DEFAULT_DOMAIN,
+          format: 'json',
+          geomFilter: `POINT(${lng} ${lat})`,
+          size: '2',
+        });
+        const res = await fetch(`https://api.vworld.kr/req/data?${params.toString()}`, {
+          signal: AbortSignal.timeout(2500),
+          cache: 'no-store',
+        });
+        if (!res.ok) return null;
+        const json = (await res.json()) as {
+          response?: {
+            status?: string;
+            result?: { featureCollection?: { features?: unknown[] } };
+          };
+        };
+        const count = json.response?.result?.featureCollection?.features?.length || 0;
+        return count > 0 ? layer.label : null;
+      } catch {
+        return null;
+      }
+    })
+  );
+
+  return checks.filter((x): x is string => x !== null);
+}
+
 /** 3. 브이월드 검색 API로 주변 시설 검색 및 직선거리(m) 실측 */
 async function searchNearbyFacilities(
   apiKey: string,
@@ -236,8 +285,9 @@ export async function fetchVWorldLandSnapshot(
   }
   if (!geo) return null;
 
-  const [landUseZones, nearbyMeasuredFacilities] = await Promise.all([
+  const [landUseZones, regulatoryAlerts, nearbyMeasuredFacilities] = await Promise.all([
     fetchLandUseZones(apiKey, geo.lat, geo.lng),
+    fetchRegulatoryZones(apiKey, geo.lat, geo.lng),
     searchNearbyFacilities(apiKey, geo.lat, geo.lng),
   ]);
 
@@ -246,6 +296,7 @@ export async function fetchVWorldLandSnapshot(
     lat: Number(geo.lat.toFixed(6)),
     lng: Number(geo.lng.toFixed(6)),
     landUseZones,
+    regulatoryAlerts,
     nearbyMeasuredFacilities,
   };
 }

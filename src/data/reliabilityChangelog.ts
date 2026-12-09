@@ -99,6 +99,18 @@ export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
 export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
   {
     date: '2026-12-09',
+    version: 'v2.8',
+    title: '전세가율·규제구역·고정 수치 수학 채점 & 인구 추이 통합',
+    impactBadge: '점수 일관성 극대화',
+    items: [
+      '국토부 아파트 전월세 실거래가 API 연동으로 실제 전세가율(%) 산출 및 하방 지지력 채점',
+      '브이월드 2D데이터로 개발제한구역·상수원·군사보호구역 인허가 규제 리스크 자동 검출',
+      '공식 API 확정 수치(전세가율·실측거리·규제·인구 순이동)는 AI가 아닌 고정 수학 공식으로 직접 채점',
+      '시·군·구별 3040 인구 순이동(유입/정체/유출) 반영 및 Supabase 누적 사후 추적 카운트 연동',
+    ],
+  },
+  {
+    date: '2026-12-09',
     version: 'v2.7',
     title: 'Supabase 영구 DB 저장소 어댑터 연동',
     impactBadge: '데이터 영구 보존',

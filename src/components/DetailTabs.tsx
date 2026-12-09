@@ -115,6 +115,26 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                 </div>
               )}
 
+              {data.officialData.vworldLandInfo.regulatoryAlerts && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-slate-300">인허가 규제 점검:</span>
+                  {data.officialData.vworldLandInfo.regulatoryAlerts.length > 0 ? (
+                    data.officialData.vworldLandInfo.regulatoryAlerts.map((alert, i) => (
+                      <span
+                        key={i}
+                        className="rounded-lg border border-rose-500/50 bg-rose-500/20 px-2 py-0.5 text-[11px] font-bold text-rose-200"
+                      >
+                        ⚠️ {alert}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
+                      개발제한구역·상수원·군사보호구역 미검출
+                    </span>
+                  )}
+                </div>
+              )}
+
               {data.officialData.vworldLandInfo.nearbyMeasuredFacilities.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {data.officialData.vworldLandInfo.nearbyMeasuredFacilities.map((fac, idx) => (
@@ -273,20 +293,67 @@ export default function DetailTabs({ data }: DetailTabsProps) {
       {/* 탭 2: 부동산 시장 데이터 & 수급 비교 */}
       {activeTab === 'market' && (
         <div className="space-y-4">
-          {/* 국토교통부 실거래가 API 직접 조회 확정 수치 */}
-          {data.officialData?.aptTradeAvg84 && (
-            <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span className="block text-[11px] font-bold text-emerald-300">
-                  국토교통부 실거래가 Open API 직접 조회 확정치
-                </span>
-                <p className="text-xs text-slate-200 mt-0.5">
-                  {data.officialData.sourceLabel} · 최근 거래 {data.officialData.aptTradeCount}건 기준
-                </p>
-              </div>
-              <span className="text-lg font-extrabold text-white tabular-nums">
-                84㎡ 환산 {formatKoreanPrice(data.officialData.aptTradeAvg84)}
-              </span>
+          {/* 국토교통부 실거래가 API 직접 조회 확정 수치 + 전세가율 + 인구 추이 */}
+          {(data.officialData?.aptTradeAvg84 || data.officialData?.populationTrend) && (
+            <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 space-y-2.5">
+              {data.officialData.aptTradeAvg84 && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="block text-[11px] font-bold text-emerald-300">
+                      국토교통부 매매·전세 실거래가 Open API 직접 조회 확정치
+                    </span>
+                    <p className="text-xs text-slate-200 mt-0.5">
+                      {data.officialData.sourceLabel} · 최근 거래 {data.officialData.aptTradeCount}건
+                      {data.officialData.aptJeonseAvg84
+                        ? ` · 전세 84㎡ ${formatKoreanPrice(data.officialData.aptJeonseAvg84)}`
+                        : ''}
+                    </p>
+                  </div>
+                  <div className="text-right tabular-nums">
+                    <span className="block text-lg font-extrabold text-white">
+                      매매 {formatKoreanPrice(data.officialData.aptTradeAvg84)}
+                    </span>
+                    {data.officialData.jeonseRatioPercent != null && (
+                      <span className="text-xs font-bold text-amber-300">
+                        실제 전세가율 {data.officialData.jeonseRatioPercent}%
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {data.officialData.populationTrend && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-200 pt-1 border-t border-emerald-500/20">
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-[10px] font-bold border ${
+                      data.officialData.populationTrend.status === '유입'
+                        ? 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200'
+                        : data.officialData.populationTrend.status === '유출'
+                        ? 'border-rose-400/40 bg-rose-500/20 text-rose-200'
+                        : 'border-slate-500/40 bg-slate-700/40 text-slate-300'
+                    }`}
+                  >
+                    인구 순이동: {data.officialData.populationTrend.status}
+                  </span>
+                  <span className="text-[11px] text-slate-300">
+                    {data.officialData.populationTrend.note}
+                  </span>
+                </div>
+              )}
+
+              {data.officialData.deterministicNotes &&
+                data.officialData.deterministicNotes.length > 0 && (
+                  <div className="rounded-xl bg-[#0F172A]/70 border border-emerald-500/20 p-2.5 space-y-1">
+                    <span className="block text-[10px] font-bold text-emerald-300">
+                      공식 수치 기반 고정 채점 반영 내역 (AI 임의 판단 배제)
+                    </span>
+                    {data.officialData.deterministicNotes.map((note, idx) => (
+                      <p key={idx} className="text-[11px] text-slate-300 leading-snug">
+                        • {note}
+                      </p>
+                    ))}
+                  </div>
+                )}
             </div>
           )}
 
