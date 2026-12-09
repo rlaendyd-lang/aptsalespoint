@@ -431,7 +431,9 @@ export default function RecommendSitesModal({
                   {sites.map((site, idx) => {
                     const grade = getScoreGradeInfo(site.expectedScore);
                     const isRegOpen = expandedPublicIdx === idx;
-                    const fullQuery = `${site.region} ${site.sampleAreaHint}`;
+                    const fullQuery = site.representativeLot
+                      ? `${site.region} ${site.representativeLot}`
+                      : `${site.region} ${site.sampleAreaHint}`;
 
                     return (
                       <div
@@ -450,7 +452,12 @@ export default function RecommendSitesModal({
                             </div>
                             <p className="mt-1 text-sm font-semibold text-sky-300 flex items-center gap-1">
                               <MapPin className="h-4 w-4 shrink-0" />
-                              <span>검토 일대: {site.sampleAreaHint}</span>
+                              <span>
+                                1,000세대+ 가용 일대: {site.sampleAreaHint}
+                                {site.representativeLot
+                                  ? ` (중심 지번: ${site.representativeLot})`
+                                  : ''}
+                              </span>
                             </p>
                           </div>
 

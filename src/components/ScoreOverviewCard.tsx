@@ -195,20 +195,24 @@ export default function ScoreOverviewCard({
           {data.summary}
         </p>
 
-        {/* 토지이음 용도지역·건폐율·용적률 바로 확인 버튼 */}
-        <div className="space-y-1.5">
-          <button
-            type="button"
-            onClick={handleOpenTojiEum}
-            className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 text-sm font-extrabold text-amber-200 transition hover:bg-amber-500/25 active:scale-[0.99]"
-          >
-            <span>토지이음에서 용도지역 · 건폐율 · 용적률 확인</span>
-            <ExternalLink className="h-4 w-4 shrink-0" />
-          </button>
-          {copiedMsg && (
-            <p className="text-xs font-bold text-emerald-300 text-center">{copiedMsg}</p>
-          )}
-        </div>
+        {/* 토지이음 용도지역·건폐율·용적률 바로 확인 버튼 (상세 지번 입력 시에만 노출) */}
+        {data.precisionLevel === 'lot' && data.lotAddress && (
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              onClick={handleOpenTojiEum}
+              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 text-sm font-extrabold text-amber-200 transition hover:bg-amber-500/25 active:scale-[0.99]"
+            >
+              <span>
+                토지이음에서 &apos;{data.lotAddress}&apos; 용도·건폐율·용적률 확인
+              </span>
+              <ExternalLink className="h-4 w-4 shrink-0" />
+            </button>
+            {copiedMsg && (
+              <p className="text-xs font-bold text-emerald-300 text-center">{copiedMsg}</p>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 크고 선명한 반원형 100점 게이지 */}

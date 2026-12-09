@@ -365,6 +365,8 @@ export interface MonitoringReport {
 export interface RecommendedSite {
   region: string;
   sampleAreaHint: string;
+  /** 토지이음 조회용 구역 중심 대표 지번 (예: 칠곡리 285) */
+  representativeLot?: string;
   expectedScore: number;
   recommendedPrice84: string;
   catalystSummary: string;
