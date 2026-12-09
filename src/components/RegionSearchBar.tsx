@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Compass,
   FileSpreadsheet,
@@ -49,6 +49,12 @@ export default function RegionSearchBar({
   const [query, setQuery] = useState(currentRegion);
   const [lotAddress, setLotAddress] = useState(currentLotAddress);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+
+  // 외부(유망 후보지 추천 등)에서 지역이 바뀔 때 검색창·지번창 자동 동기화
+  useEffect(() => {
+    setQuery(currentRegion);
+    setLotAddress(currentLotAddress);
+  }, [currentRegion, currentLotAddress]);
 
   const isPinned = pinnedRegions.includes(currentRegion);
 

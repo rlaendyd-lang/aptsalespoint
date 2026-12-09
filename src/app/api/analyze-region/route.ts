@@ -76,7 +76,7 @@ function sanitizeAnalysisResult(
 
   return {
     ...raw,
-    region: raw.region || requestedRegion,
+    region: requestedRegion,
     analyzedAt: new Date().toISOString(),
     scores: {
       locationInfra: {
