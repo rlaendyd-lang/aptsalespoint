@@ -11,7 +11,9 @@ export interface RegionalMarketPulse {
   sampleCount: number;
   rank1CloseRate: number;
   avgCompetitionRate: number;
-  scoreAdjustment: number; // -2 ~ +2점 동적 보정
+  /** 최근 무순위(줍줍) 잔여세대 공고 건수 - 허수 청약 필터링용 */
+  remndrCount?: number;
+  scoreAdjustment: number; // -3 ~ +2점 동적 보정
 }
 
 export interface LiveBacktestPayload {
@@ -102,10 +104,16 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
     const competUrl = `https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getAPTLttotPblancCmpet?page=1&perPage=1000&serviceKey=${encodeURIComponent(
       apiKey
     )}`;
+    const remndrUrl = `https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getRemndrLttotPblancDetail?page=1&perPage=100&serviceKey=${encodeURIComponent(
+      apiKey
+    )}`;
 
-    const [detailRes, competRes] = await Promise.all([
+    const [detailRes, competRes, remndrRes] = await Promise.all([
       fetch(detailUrl, { cache: 'no-store' }),
       fetch(competUrl, { cache: 'no-store' }),
+      fetch(remndrUrl, { signal: AbortSignal.timeout(3000), cache: 'no-store' }).catch(
+        () => null
+      ),
     ]);
 
     if (!detailRes.ok || !competRes.ok) {
@@ -125,6 +133,27 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
     for (const d of detailJson.data || []) {
       const key = String(d.PBLANC_NO || d.HOUSE_MANAGE_NO || '');
       if (key) detailMap.set(key, d);
+    }
+
+    // 시/도별 무순위(줍줍) 잔여세대 공고 빈도 집계
+    const remndrBySido = new Map<string, number>();
+    if (remndrRes && remndrRes.ok) {
+      try {
+        const remndrJson = (await remndrRes.json()) as {
+          data?: Array<Record<string, unknown>>;
+        };
+        for (const r of remndrJson.data || []) {
+          const areaNm = String(r.SUBSCRPT_AREA_CODE_NM || r.HSSPLY_ADRES || '');
+          const matchedSido = ['서울', '경기', '인천', '부산', '대구', '광주', '대전', '울산', '세종', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'].find((s) =>
+            areaNm.includes(s)
+          );
+          if (matchedSido) {
+            remndrBySido.set(matchedSido, (remndrBySido.get(matchedSido) || 0) + 1);
+          }
+        }
+      } catch {
+        // 무시
+      }
     }
 
     // 최신 모델별 1순위 접수 집계
@@ -171,19 +200,26 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
     for (const [sido, v] of sidoAgg.entries()) {
       const closeRate = Math.round((v.closedCount / Math.max(1, v.count)) * 1000) / 10;
       const avgComp = Math.round((v.rateSum / Math.max(1, v.count)) * 10) / 10;
+      const remndrCount =
+        Array.from(remndrBySido.entries()).find(([k]) => sido.includes(k))?.[1] || 0;
 
-      // 최근 청약 온도에 따른 점수 보정 (-2 ~ +2점)
+      // 최근 청약 온도 + 무순위(줍줍) 허수 필터링 보정 (-3 ~ +2점)
       let adj = 0;
       if (closeRate >= 85 && avgComp >= 15) adj = 2;
       else if (closeRate >= 70) adj = 1;
       else if (closeRate < 45) adj = -2;
       else if (closeRate < 60) adj = -1;
 
+      if (remndrCount >= 5) {
+        adj = Math.max(-3, adj - 1);
+      }
+
       regionalPulse[sido] = {
         sido,
         sampleCount: v.count,
         rank1CloseRate: closeRate,
         avgCompetitionRate: avgComp,
+        remndrCount,
         scoreAdjustment: adj,
       };
     }

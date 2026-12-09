@@ -382,11 +382,12 @@ ${histPromptBlock}
       ];
     }
 
-    // 3) 공식 API 수치 기반 고정 수학 공식 채점 보정 (전세가율, 브이월드 실측거리, 규제지역, 인구 순이동)
+    // 3) 공식 API 수치 기반 고정 수학 공식 채점 보정 (전세가율, 거래량, 노후도, 브이월드 실측거리·규제, 무순위, 구매력, 인구)
     const deterministic = applyDeterministicCalibration(
       sanitized,
       officialData,
-      vworldLandInfo
+      vworldLandInfo,
+      regionalPulse
     );
 
     sanitized.scores.totalScore =
@@ -407,6 +408,8 @@ ${histPromptBlock}
       aptTradeCount: officialData?.aptTradeCount ?? 0,
       aptJeonseAvg84: officialData?.aptJeonseAvg84 ?? null,
       jeonseRatioPercent: officialData?.jeonseRatioPercent ?? null,
+      tradeVolumeChangePercent: officialData?.tradeVolumeChangePercent ?? null,
+      aging20PlusRatioPercent: officialData?.aging20PlusRatioPercent ?? null,
       sourceLabel: officialData?.sourceLabel || (vworldLandInfo ? '브이월드 공간정보 API' : '공식 지표 고정 채점'),
       yearlyTradeAvg84: officialData?.yearlyTradeAvg84,
       vworldLandInfo: vworldLandInfo || undefined,

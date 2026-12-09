@@ -1,3 +1,4 @@
+import { RegionalMarketPulse } from '@/lib/liveMarketCalibration';
 import { OfficialPublicDataSnapshot } from '@/lib/publicDataApi';
 import { VWorldLandSnapshot } from '@/lib/vworldApi';
 import { RegionAnalysisResult } from '@/types/analysis';
@@ -53,7 +54,8 @@ export function resolvePopulationTrend(region: string): {
 export function applyDeterministicCalibration(
   result: RegionAnalysisResult,
   officialData: OfficialPublicDataSnapshot | null,
-  vworldInfo: VWorldLandSnapshot | null
+  vworldInfo: VWorldLandSnapshot | null,
+  regionalPulse?: RegionalMarketPulse | null
 ): {
   notes: string[];
   populationTrend: { status: '유입' | '정체' | '유출'; note: string };
@@ -63,6 +65,7 @@ export function applyDeterministicCalibration(
   let locDelta = 0;
   let priceDelta = 0;
   let policyDelta = 0;
+  let sentDelta = 0;
 
   // 1. 국토부 실제 전세가율(%) 기반 하방 지지력 채점
   if (officialData?.jeonseRatioPercent != null) {
@@ -109,7 +112,59 @@ export function applyDeterministicCalibration(
     }
   }
 
-  // 4. 인구 순이동(3040 유입) 추이 반영
+  // 4. 국토부 거래량 전년 동기 대비 증감률(선행 모멘텀) 채점
+  if (officialData?.tradeVolumeChangePercent != null) {
+    const volChg = officialData.tradeVolumeChangePercent;
+    if (volChg >= 20) {
+      sentDelta += 2;
+      notes.push(`국토부 실거래량 전년 대비 +${volChg}% 급증 (선행 모멘텀 +2점)`);
+    } else if (volChg <= -25) {
+      sentDelta -= 1;
+      notes.push(`국토부 실거래량 전년 대비 ${volChg}% 감소 (거래 위축 -1점)`);
+    } else {
+      notes.push(`국토부 실거래량 전년 대비 ${volChg >= 0 ? `+${volChg}` : volChg}% (보합)`);
+    }
+  }
+
+  // 5. 준공 20년 이상 노후 아파트 비율 (자체 갈아타기 수요) 채점
+  if (officialData?.aging20PlusRatioPercent != null) {
+    const aging = officialData.aging20PlusRatioPercent;
+    if (aging >= 55) {
+      priceDelta += 2;
+      notes.push(`준공 20년+ 노후 단지 비율 ${aging}% (강력한 갈아타기 수요 · 수급 +2점)`);
+    } else if (aging >= 40) {
+      priceDelta += 1;
+      notes.push(`준공 20년+ 노후 단지 비율 ${aging}% (교체 수요 양호 · 수급 +1점)`);
+    }
+  }
+
+  // 6. 지역 구매력 부담률 (국토부 실거래가 대비 목표 분양가 괴리 & 고금리/DSR 부담)
+  if (officialData?.aptTradeAvg84 && result.priceBenchmark?.defaultTargetPrice84) {
+    const trade84 = officialData.aptTradeAvg84;
+    const target84 = result.priceBenchmark.defaultTargetPrice84;
+    const premiumPct = Math.round(((target84 - trade84) / trade84) * 100);
+    if (premiumPct >= 25) {
+      priceDelta -= 2;
+      notes.push(
+        `지역 실거래(${Math.round(trade84 / 1000) / 10}억) 대비 분양가 +${premiumPct}% 고부담 (금리·DSR 감안 -2점)`
+      );
+    } else if (premiumPct <= 5) {
+      priceDelta += 1;
+      notes.push(
+        `지역 실거래 대비 분양가 격차 ${premiumPct >= 0 ? `+${premiumPct}` : premiumPct}% (구매력 적합 +1점)`
+      );
+    }
+  }
+
+  // 7. 청약홈 무순위(줍줍) 잔여세대 출회 빈도 필터링
+  if (regionalPulse?.remndrCount != null && regionalPulse.remndrCount >= 5) {
+    sentDelta -= 1;
+    notes.push(
+      `${regionalPulse.sido} 최근 무순위(줍줍) 공고 ${regionalPulse.remndrCount}건 (허수 청약 경계 -1점)`
+    );
+  }
+
+  // 8. 인구 순이동(3040 유입) 추이 반영
   const pop = resolvePopulationTrend(result.region);
   if (pop.scoreDelta !== 0) {
     priceDelta += pop.scoreDelta;
@@ -128,6 +183,10 @@ export function applyDeterministicCalibration(
   result.scores.policyDev.score = Math.min(
     20,
     Math.max(0, result.scores.policyDev.score + policyDelta)
+  );
+  result.scores.sentimentMomentum.score = Math.min(
+    20,
+    Math.max(0, result.scores.sentimentMomentum.score + sentDelta)
   );
 
   return {

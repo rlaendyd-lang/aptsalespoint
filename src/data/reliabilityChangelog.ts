@@ -99,6 +99,19 @@ export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
 export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
   {
     date: '2026-12-09',
+    version: 'v2.9',
+    title: '거래량 모멘텀·노후 갈아타기 수요·공시지가·무순위 필터링 추가',
+    impactBadge: '프로 리서치급 완성',
+    items: [
+      '국토부 실거래 전년 동월 대비 거래량 증감률(%) 선행 모멘텀 가감점 적용',
+      '준공 20년 이상 노후 아파트 거래 비율(%) 기반 지역 내 갈아타기 교체 수요 채점',
+      '브이월드 개별공시지가(평당·㎡당) 직접 조회 및 표시',
+      '청약홈 무순위(줍줍) 잔여세대 공고 빈도 집계로 허수 청약 필터링 보정',
+      '지역 실거래 시세 대비 목표 분양가 구매력 부담률(고금리·DSR 감안) 반영',
+    ],
+  },
+  {
+    date: '2026-12-09',
     version: 'v2.8',
     title: '전세가율·규제구역·고정 수치 수학 채점 & 인구 추이 통합',
     impactBadge: '점수 일관성 극대화',

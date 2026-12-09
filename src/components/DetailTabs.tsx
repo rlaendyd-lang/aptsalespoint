@@ -115,6 +115,18 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                 </div>
               )}
 
+              {data.officialData.vworldLandInfo.officialLandPricePerPyeongManwon && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-slate-300">개별공시지가:</span>
+                  <span className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-200 tabular-nums">
+                    평당 약 {data.officialData.vworldLandInfo.officialLandPricePerPyeongManwon.toLocaleString('ko-KR')}만 원
+                    {data.officialData.vworldLandInfo.officialLandPricePerSqm
+                      ? ` (${data.officialData.vworldLandInfo.officialLandPricePerSqm.toLocaleString('ko-KR')}원/㎡)`
+                      : ''}
+                  </span>
+                </div>
+              )}
+
               {data.officialData.vworldLandInfo.regulatoryAlerts && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] font-bold text-slate-300">인허가 규제 점검:</span>
@@ -317,6 +329,21 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                       <span className="text-xs font-bold text-amber-300">
                         실제 전세가율 {data.officialData.jeonseRatioPercent}%
                       </span>
+                    )}
+                    {(data.officialData.tradeVolumeChangePercent != null ||
+                      data.officialData.aging20PlusRatioPercent != null) && (
+                      <div className="flex flex-wrap justify-end gap-1 mt-1">
+                        {data.officialData.tradeVolumeChangePercent != null && (
+                          <span className="rounded bg-[#0F172A] px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
+                            거래량 {data.officialData.tradeVolumeChangePercent >= 0 ? `+${data.officialData.tradeVolumeChangePercent}` : data.officialData.tradeVolumeChangePercent}%
+                          </span>
+                        )}
+                        {data.officialData.aging20PlusRatioPercent != null && (
+                          <span className="rounded bg-[#0F172A] px-1.5 py-0.5 text-[10px] font-semibold text-violet-300">
+                            20년+ 노후 {data.officialData.aging20PlusRatioPercent}%
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>

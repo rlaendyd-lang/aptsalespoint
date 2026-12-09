@@ -25,6 +25,10 @@ export interface OfficialPublicDataSnapshot {
   aptJeonseAvg84?: number | null;
   /** 실제 전세가율 (%) */
   jeonseRatioPercent?: number | null;
+  /** 전년 동월 대비 거래량 증감률 (%) */
+  tradeVolumeChangePercent?: number | null;
+  /** 준공 20년 이상 노후 아파트 거래 비율 (%) */
+  aging20PlusRatioPercent?: number | null;
   /** 데이터 출처 라벨 */
   sourceLabel: string;
   /** 과거 5년 연도별 실거래가 추이 */
@@ -35,9 +39,11 @@ export function resolveLawdCode(region: string): { code: string; label: string }
   return resolveLawdCodeFromAll(region);
 }
 
-/** XML 태그 값 목록 추출 */
-function extractXmlItems(xml: string): Array<{ dealAmount: number; area: number }> {
-  const results: Array<{ dealAmount: number; area: number }> = [];
+/** XML 태그 값 목록 추출 (거래금액, 전용면적, 건축년도) */
+function extractXmlItems(
+  xml: string
+): Array<{ dealAmount: number; area: number; buildYear: number | null }> {
+  const results: Array<{ dealAmount: number; area: number; buildYear: number | null }> = [];
   const itemRegex = /<item>([\s\S]*?)<\/item>/g;
   let m: RegExpExecArray | null;
 
@@ -45,23 +51,29 @@ function extractXmlItems(xml: string): Array<{ dealAmount: number; area: number 
     const block = m[1];
     const amtMatch = block.match(/<dealAmount>\s*([^<]+?)\s*<\/dealAmount>/);
     const areaMatch = block.match(/<excluUseAr>\s*([^<]+?)\s*<\/excluUseAr>/);
+    const yearMatch = block.match(/<buildYear>\s*([^<]+?)\s*<\/buildYear>/);
     if (!amtMatch || !areaMatch) continue;
 
     const dealAmount = Number(amtMatch[1].replace(/,/g, '').trim());
     const area = Number(areaMatch[1].trim());
+    const buildYear = yearMatch ? Number(yearMatch[1].trim()) : null;
     if (Number.isFinite(dealAmount) && dealAmount > 0 && Number.isFinite(area) && area > 15) {
-      results.push({ dealAmount, area });
+      results.push({
+        dealAmount,
+        area,
+        buildYear: buildYear && Number.isFinite(buildYear) ? buildYear : null,
+      });
     }
   }
   return results;
 }
 
-/** 특정 연월(YYYYMM) 국토부 아파트 매매 실거래가 84㎡ 환산 평균 조회 */
+/** 특정 연월(YYYYMM) 국토부 아파트 매매 실거래가 84㎡ 환산 평균 및 노후도 조회 */
 async function fetchSingleMonthTradeAvg(
   encodedKey: string,
   lawdCd: string,
   dealYmd: string
-): Promise<{ avg84: number; count: number } | null> {
+): Promise<{ avg84: number; count: number; aging20PlusRatioPercent: number | null } | null> {
   try {
     const url = `https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev?serviceKey=${encodedKey}&LAWD_CD=${lawdCd}&DEAL_YMD=${dealYmd}&numOfRows=60&pageNo=1`;
 
@@ -82,7 +94,18 @@ async function fetchSingleMonthTradeAvg(
       targetList.reduce((acc, t) => acc + (t.dealAmount / t.area) * 84, 0) / targetList.length
     );
 
-    return { avg84, count: trades.length };
+    const curYear = new Date().getFullYear();
+    const withYear = trades.filter((t) => t.buildYear !== null);
+    const aging20PlusRatioPercent =
+      withYear.length > 0
+        ? Math.round(
+            (withYear.filter((t) => curYear - (t.buildYear as number) >= 20).length /
+              withYear.length) *
+              100
+          )
+        : null;
+
+    return { avg84, count: trades.length, aging20PlusRatioPercent };
   } catch {
     return null;
   }
@@ -178,15 +201,33 @@ export async function fetchOfficialPublicData(
       targetYears.map(async (yr) => {
         const ym = `${yr}${monthStr}`;
         const stat = await fetchSingleMonthTradeAvg(encodedKey, lawd.code, ym);
-        return stat ? { year: yr, avg84: stat.avg84, count: stat.count } : null;
+        return stat
+          ? {
+              year: yr,
+              avg84: stat.avg84,
+              count: stat.count,
+              aging20PlusRatioPercent: stat.aging20PlusRatioPercent,
+            }
+          : null;
       })
     ),
     fetchSingleMonthJeonseAvg(encodedKey, lawd.code, dealYmd),
   ]);
 
   const latest = results[0];
+  const prevYearStat = results[1];
   const yearlyTradeAvg84 = results
-    .filter((r): r is YearlyTradePoint => r !== null)
+    .filter(
+      (
+        r
+      ): r is {
+        year: number;
+        avg84: number;
+        count: number;
+        aging20PlusRatioPercent: number | null;
+      } => r !== null
+    )
+    .map(({ year, avg84, count }) => ({ year, avg84, count }))
     .sort((a, b) => a.year - b.year);
 
   const tradeAvg84 = latest?.avg84 ?? yearlyTradeAvg84[yearlyTradeAvg84.length - 1]?.avg84 ?? null;
@@ -197,6 +238,11 @@ export async function fetchOfficialPublicData(
       ? Number(((jeonseAvg84 / tradeAvg84) * 100).toFixed(1))
       : null;
 
+  const tradeVolumeChangePercent =
+    latest && prevYearStat && prevYearStat.count > 0
+      ? Number((((latest.count - prevYearStat.count) / prevYearStat.count) * 100).toFixed(1))
+      : null;
+
   return {
     lawdCd: lawd.code,
     dealYmd,
@@ -204,6 +250,8 @@ export async function fetchOfficialPublicData(
     aptTradeCount: latest?.count ?? 0,
     aptJeonseAvg84: jeonseAvg84,
     jeonseRatioPercent,
+    tradeVolumeChangePercent,
+    aging20PlusRatioPercent: latest?.aging20PlusRatioPercent ?? null,
     sourceLabel: `국토교통부 아파트 매매·전세 실거래가 API (${lawd.label} · ${dealYmd})`,
     yearlyTradeAvg84,
   };

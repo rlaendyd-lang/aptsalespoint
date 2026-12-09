@@ -242,16 +242,22 @@ export interface RegionAnalysisResult {
     aptJeonseAvg84?: number | null;
     /** 실제 전세가율 (%) */
     jeonseRatioPercent?: number | null;
+    /** 전년 동월 대비 거래량 증감률 (%) */
+    tradeVolumeChangePercent?: number | null;
+    /** 20년 이상 노후 아파트 거래 비율 (%) - 갈아타기 수요 지표 */
+    aging20PlusRatioPercent?: number | null;
     sourceLabel: string;
     /** 과거 5년 연도별 국토부 실거래 84㎡ 환산 평균가 */
     yearlyTradeAvg84?: Array<{ year: number; avg84: number; count: number }>;
-    /** 브이월드 공간정보 API 실측 용도지역, 규제지역 및 시설 직선거리 */
+    /** 브이월드 공간정보 API 실측 용도지역, 공시지가, 규제지역 및 시설 직선거리 */
     vworldLandInfo?: {
       address: string;
       lat: number;
       lng: number;
       landUseZones: string[];
       regulatoryAlerts?: string[];
+      officialLandPricePerSqm?: number | null;
+      officialLandPricePerPyeongManwon?: number | null;
       nearbyMeasuredFacilities: Array<{
         name: string;
         category: '학교' | '교통' | '상업·생활' | '기피시설';

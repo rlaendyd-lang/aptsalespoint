@@ -22,6 +22,10 @@ export interface VWorldLandSnapshot {
   landUseZones: string[];
   /** 인허가 규제구역 경고 목록 (개발제한구역, 상수원보호구역, 군사보호구역 등) */
   regulatoryAlerts: string[];
+  /** 개별공시지가 (원/㎡) */
+  officialLandPricePerSqm?: number | null;
+  /** 개별공시지가 (평당 만원 환산) */
+  officialLandPricePerPyeongManwon?: number | null;
   /** 실제 GPS 직선거리(m) 측정 주요 시설 */
   nearbyMeasuredFacilities: MeasuredFacility[];
 }
@@ -188,6 +192,55 @@ async function fetchRegulatoryZones(
   return checks.filter((x): x is string => x !== null);
 }
 
+/** 2-2. 브이월드 2D데이터 API(연속지적도·공시지가 LP_PA_CBND_BUBUN)로 개별공시지가 조회 */
+async function fetchOfficialLandPrice(
+  apiKey: string,
+  lat: number,
+  lng: number
+): Promise<{ perSqm: number; perPyeongManwon: number } | null> {
+  try {
+    const params = new URLSearchParams({
+      service: 'data',
+      request: 'GetFeature',
+      data: 'LP_PA_CBND_BUBUN',
+      key: apiKey,
+      domain: DEFAULT_DOMAIN,
+      format: 'json',
+      geomFilter: `POINT(${lng} ${lat})`,
+      size: '1',
+    });
+
+    const res = await fetch(`https://api.vworld.kr/req/data?${params.toString()}`, {
+      signal: AbortSignal.timeout(2500),
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+
+    const json = (await res.json()) as {
+      response?: {
+        result?: {
+          featureCollection?: {
+            features?: Array<{
+              properties?: { pblntf_pclnd?: string | number; jiga?: string | number };
+            }>;
+          };
+        };
+      };
+    };
+
+    const props = json.response?.result?.featureCollection?.features?.[0]?.properties;
+    const rawPrice = Number(props?.pblntf_pclnd ?? props?.jiga ?? 0);
+    if (!Number.isFinite(rawPrice) || rawPrice <= 0) return null;
+
+    return {
+      perSqm: Math.round(rawPrice),
+      perPyeongManwon: Math.round((rawPrice * 3.3058) / 10000),
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** 3. 브이월드 검색 API로 주변 시설 검색 및 직선거리(m) 실측 */
 async function searchNearbyFacilities(
   apiKey: string,
@@ -285,9 +338,10 @@ export async function fetchVWorldLandSnapshot(
   }
   if (!geo) return null;
 
-  const [landUseZones, regulatoryAlerts, nearbyMeasuredFacilities] = await Promise.all([
+  const [landUseZones, regulatoryAlerts, landPrice, nearbyMeasuredFacilities] = await Promise.all([
     fetchLandUseZones(apiKey, geo.lat, geo.lng),
     fetchRegulatoryZones(apiKey, geo.lat, geo.lng),
+    fetchOfficialLandPrice(apiKey, geo.lat, geo.lng),
     searchNearbyFacilities(apiKey, geo.lat, geo.lng),
   ]);
 
@@ -297,6 +351,8 @@ export async function fetchVWorldLandSnapshot(
     lng: Number(geo.lng.toFixed(6)),
     landUseZones,
     regulatoryAlerts,
+    officialLandPricePerSqm: landPrice?.perSqm ?? null,
+    officialLandPricePerPyeongManwon: landPrice?.perPyeongManwon ?? null,
     nearbyMeasuredFacilities,
   };
 }
