@@ -36,12 +36,12 @@ export const CURRENT_RELIABILITY_OVERVIEW = {
 export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
   {
     id: 'molit-trade-api',
-    title: '1. 국토교통부 아파트 매매 실거래가 Open API',
+    title: '1. 전국 250+ 시군구 국토부 실거래가 & 과거 5년 연도별 추이 API',
     sourceOrg: '국토교통부 · 공공데이터포털',
-    syncCycle: '조회 시 실시간 호출 (최근 확정월)',
-    weightRole: '가격·수급(30점) 기준 시세 고정',
+    syncCycle: '조회 시 최근 확정월 + 과거 5년 동월 병렬 호출',
+    weightRole: '가격·수급(30점) 및 과거 5년 궤적 실데이터 고정',
     description:
-      '해당 시·군·구의 최근 아파트 실거래 내역을 직접 조회해 전용 84㎡ 환산 평균 실거래가를 확정 기준치로 고정합니다.',
+      '전국 250여 개 시군구 법정동 코드를 통해 최근 실거래가와 과거 5년 연도별 실거래 변동률을 직접 조회해 점수 궤적에 반영합니다.',
     reliabilityLevel: '공식 확정치',
   },
   {
@@ -97,6 +97,17 @@ export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
 ];
 
 export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
+  {
+    date: '2026-12-09',
+    version: 'v2.5',
+    title: '전국 250+ 시군구 실거래가 전면 확대 & 과거 5년 실데이터 연동',
+    impactBadge: '전국 실거래 고정',
+    items: [
+      '대한민국 17개 시·도 250여 개 전체 시·군·구 법정동 코드(LAWD_CD) 매핑 완료',
+      '과거 5년 시계열(-5년~-1년)에 국토부 연도별 실거래가 변동률 직접 반영',
+      '유망 개발 후보지 추천 목록의 현재 점수도 청약홈 과거 이력 및 국토부 실거래가로 실데이터 보정',
+    ],
+  },
   {
     date: '2026-12-09',
     version: 'v2.4',

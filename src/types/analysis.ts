@@ -239,6 +239,8 @@ export interface RegionAnalysisResult {
     aptTradeAvg84: number | null;
     aptTradeCount: number;
     sourceLabel: string;
+    /** 과거 5년 연도별 국토부 실거래 84㎡ 환산 평균가 */
+    yearlyTradeAvg84?: Array<{ year: number; avg84: number; count: number }>;
   };
   /** 서버 캐시 응답 여부 */
   isCached?: boolean;

@@ -221,20 +221,35 @@ export function buildFiveYearTimelineAndForecast(
   const totalFutureWeight = futureMetas.reduce((acc, m) => acc + m.weight, 0) || 1;
   let runningWeight = 0;
 
+  // 국토부 과거 5년 연도별 실거래가 추이 맵
+  const tradeByYear = new Map<number, { avg84: number; count: number }>();
+  for (const pt of data.officialData?.yearlyTradeAvg84 || []) {
+    tradeByYear.set(pt.year, { avg84: pt.avg84, count: pt.count });
+  }
+  const latestTradeAvg84 = data.officialData?.aptTradeAvg84 || 0;
+
   for (let offset = -60; offset <= 60; offset += 6) {
     const yearMonth = formatYearMonth(baseDate, offset);
     const pointYear = Number(yearMonth.slice(0, 4));
     const label = formatOffsetLabel(offset);
 
     if (offset < 0) {
-      // 과거 5년: 실제 청약홈 연도별 데이터가 있으면 해당 연도 마감률·경쟁률을 합산 반영
+      // 과거 5년: 실제 청약홈 연도별 데이터 + 국토부 연도별 실거래가 추이 합산 반영
       const stepsBack = Math.abs(offset) / 6; // 1 ~ 10
       const locDelta = Math.round(stepsBack * (avgInfraProgress > 60 ? 0.55 : 0.35));
       const policyDelta = Math.round(stepsBack * (curPolicy >= 14 ? 0.45 : 0.25));
-      const priceDelta = unsoldDecreasing
+      let priceDelta = unsoldDecreasing
         ? Math.round(stepsBack * 0.25)
         : -Math.round(stepsBack * 0.2);
       let sentDelta = Math.round(stepsBack * 0.3);
+
+      const realTradeYear = tradeByYear.get(pointYear);
+      if (realTradeYear && latestTradeAvg84 > 0) {
+        // 해당 연도 실제 국토부 실거래가와 현재 시세 간 격차를 가격·수급 점수 궤적에 직접 반영
+        const tradeDiffPct =
+          ((latestTradeAvg84 - realTradeYear.avg84) / latestTradeAvg84) * 100;
+        priceDelta = Math.max(-5, Math.min(6, Math.round(tradeDiffPct * 0.18)));
+      }
 
       const realYearStat = histByYear.get(pointYear);
       if (realYearStat && realYearStat.complexes > 0) {
@@ -256,10 +271,26 @@ export function buildFiveYearTimelineAndForecast(
       const sent = Math.max(4, Math.min(20, curSent - sentDelta));
       const total = Math.min(100, Math.max(20, loc + price + policy + sent));
 
-      let catalyst = realYearStat
-        ? `[청약홈 실데이터 ${pointYear}년] ${realYearStat.complexes}개 단지 분양 · 1순위 마감률 ${realYearStat.closeRate}% · 평균 ${realYearStat.avgComp}:1`
-        : '기초 생활권 및 시장 시세 형성기';
-      if (!realYearStat) {
+      const formatManwon = (v: number) => {
+        const eok = Math.floor(v / 10000);
+        const man = v % 10000;
+        return man > 0 ? `${eok}억 ${man.toLocaleString('ko-KR')}만` : `${eok}억`;
+      };
+
+      const parts: string[] = [];
+      if (realTradeYear) {
+        parts.push(
+          `[국토부 실거래 ${pointYear}년] 84㎡ ${formatManwon(realTradeYear.avg84)} (${realTradeYear.count}건)`
+        );
+      }
+      if (realYearStat) {
+        parts.push(
+          `[청약홈 ${pointYear}년] ${realYearStat.complexes}개 단지 · 1순위 마감 ${realYearStat.closeRate}% (${realYearStat.avgComp}:1)`
+        );
+      }
+
+      let catalyst = parts.join(' · ');
+      if (!catalyst) {
         if (offset === -48) {
           catalyst = infraNames[0]
             ? `${infraNames[0]} 초기 계획 검토 및 타당성 조사`
@@ -272,11 +303,22 @@ export function buildFiveYearTimelineAndForecast(
           catalyst = pastAnnouncements[1]?.title || '핵심 산업·교통 인프라 착공 및 보도자료 확산';
         } else if (offset === -6) {
           catalyst = pastAnnouncements[0]?.title || '최근 공고 및 주변 분양가 비교 심리 반영';
+        } else {
+          catalyst = '기초 생활권 및 시장 시세 형성기';
         }
       }
 
       const pastSource =
         offset >= -12 ? pickMatchingSource(sources, [catalyst, data.region], stepsBack) : undefined;
+
+      const milestoneTag =
+        realTradeYear && realYearStat
+          ? '국토부 실거래+청약홈'
+          : realTradeYear
+          ? '국토부 실거래'
+          : realYearStat
+          ? '청약홈 실데이터'
+          : '과거 이력';
 
       points.push({
         label,
@@ -289,7 +331,7 @@ export function buildFiveYearTimelineAndForecast(
         policyDev: policy,
         sentimentMomentum: sent,
         catalyst,
-        milestoneTag: realYearStat ? '청약홈 실데이터' : '과거 이력',
+        milestoneTag,
         sourceTitle: pastSource?.title,
         sourceUrl: pastSource?.url,
       });

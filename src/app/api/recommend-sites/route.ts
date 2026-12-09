@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
-import { getHistoricalBenchmarksPrompt } from '@/lib/historicalLookup';
+import {
+  findHistoricalRegionStats,
+  getHistoricalBenchmarksPrompt,
+  getHistoricalScoreAdjustment,
+} from '@/lib/historicalLookup';
 import { getRegionalPulseForRegion } from '@/lib/liveMarketCalibration';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
+import { fetchOfficialPublicData } from '@/lib/publicDataApi';
 import { RecommendedSite } from '@/types/analysis';
 
 const RECOMMEND_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
@@ -183,7 +188,36 @@ Google Search와 위 [실제 청약홈 2020~2026 과거 이력 데이터]를 바
       }
     }
 
-    const finalSites = sites.slice(0, 5);
+    // 추천 후보지 5곳에 대해 실제 청약홈 과거 이력 + 국토부 실거래가 API 확정치 병렬 보정
+    const finalSites = await Promise.all(
+      sites.slice(0, 5).map(async (site) => {
+        const histRecord = findHistoricalRegionStats(site.region);
+        const histAdj = histRecord ? getHistoricalScoreAdjustment(histRecord) : null;
+        const official = await fetchOfficialPublicData(site.region, false);
+
+        const histDelta = histAdj
+          ? histAdj.priceSupplyDelta + histAdj.sentimentDelta
+          : 0;
+        const calibratedCurrent = Math.min(
+          75,
+          Math.max(35, Math.round(site.currentScore + histDelta))
+        );
+
+        let supplyNote = site.supplyGapReason;
+        if (official?.aptTradeAvg84) {
+          const eok = Math.floor(official.aptTradeAvg84 / 10000);
+          const man = official.aptTradeAvg84 % 10000;
+          const label = man > 0 ? `${eok}억 ${man.toLocaleString('ko-KR')}만` : `${eok}억`;
+          supplyNote = `${site.supplyGapReason} [국토부 실거래 확정 84㎡ 평균 ${label} · ${official.aptTradeCount}건]`;
+        }
+
+        return {
+          ...site,
+          currentScore: calibratedCurrent,
+          supplyGapReason: supplyNote,
+        };
+      })
+    );
     const generatedAt = new Date().toISOString();
     if (finalSites.length > 0) {
       recommendMemoryCache.set(cacheKey, {

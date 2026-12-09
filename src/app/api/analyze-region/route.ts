@@ -363,6 +363,7 @@ ${histPromptBlock}
         aptTradeAvg84: officialData.aptTradeAvg84,
         aptTradeCount: officialData.aptTradeCount,
         sourceLabel: officialData.sourceLabel,
+        yearlyTradeAvg84: officialData.yearlyTradeAvg84,
       };
     }
     if (sanitized.forecast5Y) {
