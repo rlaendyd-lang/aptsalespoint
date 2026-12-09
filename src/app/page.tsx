@@ -426,12 +426,10 @@ export default function HomePage() {
         onRecordTodaySnapshot={handleRecordTodaySnapshot}
       />
 
-      {/* 유망 개발 후보지 추천 & 토지 매입 도우미 모달 */}
+      {/* 유망 개발 후보지 추천 & 토지이음 연동 모달 */}
       <RecommendSitesModal
         isOpen={isRecommendOpen}
         onClose={() => setIsRecommendOpen(false)}
-        currentRegion={currentData.region}
-        currentDefaultPrice84={currentData.priceBenchmark.defaultTargetPrice84}
         onSelectRegion={(region) => handleSearch(region, false, '')}
       />
     </main>
