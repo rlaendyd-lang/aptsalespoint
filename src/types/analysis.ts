@@ -1,0 +1,362 @@
+/**
+ * AI 부동산 분양성·입지 스코어링 웹 앱 핵심 데이터 타입 정의
+ */
+
+export type ScoreGrade = '최우수' | '양호' | '조건부' | '고위험';
+
+export interface CategoryScore {
+  /** 항목별 획득 점수 */
+  score: number;
+  /** 항목별 기본 만점 (30 또는 20) */
+  maxScore: number;
+  /** AI 스코어링 근거 요약 */
+  rationale: string;
+  /** 핵심 포인트 리스트 */
+  highlights: string[];
+}
+
+export interface AnnouncementItem {
+  /** 발표/고시 일자 (예: 2026-10-15) */
+  date: string;
+  /** 출처 기관 (예: 국토교통부, 안성시청) */
+  source: string;
+  /** 공고/보도 제목 */
+  title: string;
+  /** 진행 상태 */
+  status: '고시완료' | '추진중' | '검토중' | '착공' | '준공예정';
+  /** 핵심 내용 요약 */
+  summary: string;
+  /** 분양성 영향도 */
+  impact: '긍정' | '중립' | '부정';
+}
+
+export interface InfraItem {
+  /** 인프라 분류 */
+  category: '철도' | '도로' | '산단' | '생활·학군';
+  /** 사업명 */
+  name: string;
+  /** 목표 일정 */
+  timeline: string;
+  /** 상세 설명 */
+  description: string;
+  /** 추진 진척률 (0~100) */
+  progressPercent: number;
+}
+
+export interface NearbyComplex {
+  /** 단지명 */
+  name: string;
+  /** 소재지 */
+  location: string;
+  /** 전용 84㎡ 분양가/시세 (만원 단위) */
+  price84: number;
+  /** 전용 59㎡ 분양가/시세 (만원 단위) */
+  price59: number;
+  /** 청약 경쟁률 또는 거래 동향 */
+  competitionRate: string;
+  /** 구분 (예: 신규분양, 기축매매, 분양예정) */
+  status: string;
+}
+
+export interface UnsoldStat {
+  /** 기준 시점 (예: 2026.06) */
+  period: string;
+  /** 미분양 세대수 */
+  count: number;
+  /** 비고 */
+  note: string;
+}
+
+export interface SupplyForecastItem {
+  /** 연도 (예: 2027년) */
+  year: string;
+  /** 입주 예정 세대수 */
+  households: number;
+  /** 지역 적정 수요 세대수 */
+  appropriateDemand: number;
+}
+
+export interface KeywordTag {
+  /** 키워드 텍스트 */
+  text: string;
+  /** 감성 톤 */
+  tone: 'positive' | 'neutral' | 'negative';
+}
+
+export interface GroundingSource {
+  /** 출처 제목 */
+  title: string;
+  /** 출처 URL */
+  url: string;
+}
+
+export interface RegionAnalysisResult {
+  /** 분석 대상 지역명 */
+  region: string;
+  /** 선택적 상세 지번/도로명 주소 */
+  lotAddress?: string;
+  /** 분석 정밀도 ('lot': 지번 정밀, 'dong': 읍면동 광역) */
+  precisionLevel?: 'lot' | 'dong';
+  /** 분석 일시 (ISO 문자열) */
+  analyzedAt: string;
+  /** 지역 핵심 요약 한 줄 */
+  summary: string;
+  /** 4대 평가 항목 및 종합 점수 */
+  scores: {
+    /** 입지·인프라 (기본 30점) */
+    locationInfra: CategoryScore;
+    /** 가격 경쟁력·수급 (기본 30점) */
+    priceSupply: CategoryScore;
+    /** 정책·개발 환경 (기본 20점) */
+    policyDev: CategoryScore;
+    /** 시장 심리·모멘텀 (기본 20점) */
+    sentimentMomentum: CategoryScore;
+    /** 종합 점수 (100점 만점) */
+    totalScore: number;
+    /** 등급 */
+    grade: ScoreGrade;
+    /** 등급 상세 설명 */
+    gradeDescription: string;
+  };
+  /** 분양가 시뮬레이터용 기준 시세 데이터 */
+  priceBenchmark: {
+    /** 인근 신축/분양 84㎡ 평균가 (만원) */
+    nearbyNewAvg84: number;
+    /** 인근 기축 84㎡ 실거래 평균가 (만원) */
+    nearbyOldAvg84: number;
+    /** 인근 59㎡ 평균가 (만원) */
+    nearbyAvg59: number;
+    /** 기본 권장/목표 분양가 84㎡ (만원) */
+    defaultTargetPrice84: number;
+    /** 가격 경쟁력 코멘트 */
+    priceCompetitivenessNote: string;
+  };
+  /** 탭 1: 정부·지자체 공고 & 미래 인프라 */
+  tab1Infra: {
+    announcements: AnnouncementItem[];
+    infraItems: InfraItem[];
+  };
+  /** 탭 2: 부동산 시장 데이터 & 수급 비교 */
+  tab2Market: {
+    nearbyComplexes: NearbyComplex[];
+    unsoldStats: UnsoldStat[];
+    supplyForecast: SupplyForecastItem[];
+    recentCompetitionSummary: string;
+  };
+  /** 탭 3: 시장 심리 & 사업성 전략 제언 */
+  tab3Strategy: {
+    sentiment: {
+      positive: number;
+      neutral: number;
+      negative: number;
+    };
+    keywords: KeywordTag[];
+    opportunities: string[];
+    risks: string[];
+    strategy: {
+      recommendedPriceBand: string;
+      optimalTiming: string;
+      productAndFinance: string;
+    };
+  };
+  /** Google Search 그라운딩 출처 목록 */
+  sources?: GroundingSource[];
+  /** 서버 캐시 응답 여부 */
+  isCached?: boolean;
+  /** 초기 탑재 샘플 데이터 여부 */
+  isSampleData?: boolean;
+}
+
+/** 시계열 점수 히스토리 포인트 */
+export interface HistoryPoint {
+  /** 표시용 날짜/시간 */
+  date: string;
+  /** 타임스탬프 (ms) */
+  timestamp: number;
+  /** 종합 점수 */
+  totalScore: number;
+  /** 입지·인프라 점수 */
+  locationInfra: number;
+  /** 가격 경쟁력·수급 점수 */
+  priceSupply: number;
+  /** 정책·개발 환경 점수 */
+  policyDev: number;
+  /** 시장 심리·모멘텀 점수 */
+  sentimentMomentum: number;
+}
+
+/** 시뮬레이터 가중치 설정 (합계 100) */
+export interface WeightConfig {
+  locationInfra: number;
+  priceSupply: number;
+  policyDev: number;
+  sentimentMomentum: number;
+}
+
+/** 과거 분양 사례 백테스팅 시계열 포인트 */
+export interface BacktestTimelinePoint {
+  /** 시점 라벨 (예: '분양 3년 전', '분양 2년 전', '분양 1년 전', '6개월 전', '최종 분양') */
+  stage: string;
+  /** 종합 점수 (100점 만점) */
+  totalScore: number;
+  /** 입지·인프라 (30) */
+  locationInfra: number;
+  /** 가격·수급 (30) */
+  priceSupply: number;
+  /** 정책·개발 (20) */
+  policyDev: number;
+  /** 심리·모멘텀 (20) */
+  sentimentMomentum: number;
+  /** 해당 시점 핵심 이벤트 유형 */
+  eventType: '기준점' | '국가공시' | '보도자료' | '커뮤니티' | '공급·시황';
+  /** 시점별 변동 원인 설명 */
+  eventDescription: string;
+}
+
+/** 과거 분양 사례 백테스팅 케이스 */
+export interface BacktestCase {
+  id: string;
+  /** 유형 태그 */
+  categoryBadge: string;
+  /** 유형 구분 */
+  categoryType: 'success' | 'turnaround' | 'fail' | 'conditional';
+  /** 대표 지역/권역 */
+  regionName: string;
+  /** 대표 비교 단지/지구 설명 */
+  projectLabel: string;
+  /** 분양 당시 최종 점수 */
+  finalScore: number;
+  /** 분양 당시 등급 */
+  finalGrade: ScoreGrade;
+  /** 실제 청약 경쟁률 및 분양 결과 */
+  actualOutcome: string;
+  /** 핵심 시사점 */
+  keyTakeaway: string;
+  /** 3년 전 ~ 최종 분양 시계열 데이터 */
+  timeline: BacktestTimelinePoint[];
+}
+
+/** 스코어링 루브릭 항목 */
+export interface ScoringRubricItem {
+  category: string;
+  maxScore: number;
+  weightPercent: number;
+  coreQuestion: string;
+  plusFactors: string[];
+  minusFactors: string[];
+}
+
+/** 5년 전 ~ 현재 ~ 미래 6개월 단위 시계열 포인트 */
+export interface HalfYearTrajectoryPoint {
+  /** 시점 라벨 (예: '-5년', '-4.5년', ..., '현재', '+6개월', '+1년', '+2년') */
+  label: string;
+  /** 현재 기준 개월 오프셋 (-60 ~ +60) */
+  monthOffset: number;
+  /** 해당 시점 연월 (예: '2021.12', '2026.12', '2028.12') */
+  yearMonth: string;
+  /** 과거/현재/미래 구분 */
+  phase: 'past' | 'current' | 'forecast';
+  /** 종합 점수 (100점 만점) */
+  totalScore: number;
+  /** 입지·인프라 (30) */
+  locationInfra: number;
+  /** 가격·수급 (30) */
+  priceSupply: number;
+  /** 정책·개발 (20) */
+  policyDev: number;
+  /** 심리·모멘텀 (20) */
+  sentimentMomentum: number;
+  /** 주요 변동 이벤트 (공시/보도/인프라/수급) */
+  catalyst: string;
+}
+
+/** 1,000+ 단지 백테스팅 단건 레코드 */
+export interface BacktestComplexRecord {
+  id: string;
+  name: string;
+  region: string;
+  pattern: '흥행완판' | '정책반전' | '선별소진' | '공급과잉미달';
+  /** 분양 5년 전 점수 */
+  scoreMinus5Y: number;
+  /** 분양 3년 전 점수 */
+  scoreMinus3Y: number;
+  /** 분양 1년 전 점수 */
+  scoreMinus1Y: number;
+  /** 최종 분양 시점 점수 */
+  finalScore: number;
+  /** 실제 청약 경쟁률 */
+  competitionRate: number;
+  /** 실제 6개월 내 완판 여부 */
+  isSoldOut: boolean;
+  /** 5년 내 최대 점수 상승 촉매 */
+  mainCatalyst: string;
+  /** 5년 전~분양 시점 6개월 단위(11포인트) 궤적 */
+  trajectory: Array<{ stage: string; score: number }>;
+}
+
+/** 1,000+ 단지 백테스팅 집계 통계 */
+export interface BacktestAggregateStats {
+  totalCount: number;
+  dataSourceMode: 'benchmark_cohort' | 'public_api';
+  correlationR: number;
+  rocAuc: number;
+  overallAccuracy: number;
+  gradeBuckets: Array<{
+    gradeLabel: string;
+    scoreRange: string;
+    sampleCount: number;
+    soldOutCount: number;
+    soldOutRate: number;
+    avgCompetitionRate: number;
+  }>;
+  avgFiveYearTrajectory: Array<{
+    stage: string;
+    soldOutAvg: number;
+    turnaroundAvg: number;
+    unsoldAvg: number;
+  }>;
+  sentimentImpactStats?: Array<{
+    label: string;
+    sampleCount: number;
+    soldOutRate: number;
+    avgCompetitionRate: number;
+  }>;
+  sampleRecords: BacktestComplexRecord[];
+}
+
+/** 즐겨찾기 일일 스코어링 스냅샷 */
+export interface DailySnapshot {
+  /** YYYY-MM-DD */
+  dateKey: string;
+  timestamp: number;
+  region: string;
+  totalScore: number;
+  locationInfra: number;
+  priceSupply: number;
+  policyDev: number;
+  sentimentMomentum: number;
+  grade: ScoreGrade;
+  note: string;
+}
+
+export type ReportPeriod = 'monthly' | 'quarterly' | 'semiannual' | 'annual';
+
+/** 기간별 모니터링 보고서 */
+export interface MonitoringReport {
+  region: string;
+  period: ReportPeriod;
+  periodLabel: string;
+  generatedAt: string;
+  snapshotCount: number;
+  startScore: number;
+  endScore: number;
+  scoreDelta: number;
+  avgScore: number;
+  minScore: number;
+  maxScore: number;
+  currentGrade: ScoreGrade;
+  executiveSummary: string;
+  keyChanges: string[];
+  actionRecommendation: string;
+  markdownContent: string;
+}

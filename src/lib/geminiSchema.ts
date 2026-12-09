@@ -1,0 +1,219 @@
+/**
+ * Gemini Interactions API response_format용 Strict JSON Schema 정의
+ */
+export const REGION_ANALYSIS_JSON_SCHEMA = {
+  type: 'object',
+  required: [
+    'region',
+    'analyzedAt',
+    'summary',
+    'scores',
+    'priceBenchmark',
+    'tab1Infra',
+    'tab2Market',
+    'tab3Strategy',
+  ],
+  properties: {
+    region: { type: 'string', description: '분석 대상 지역 정식 명칭' },
+    analyzedAt: { type: 'string', description: 'ISO 8601 분석 일시' },
+    summary: { type: 'string', description: '지역 분양성 핵심 요약 (2문장 이내)' },
+    scores: {
+      type: 'object',
+      required: [
+        'locationInfra',
+        'priceSupply',
+        'policyDev',
+        'sentimentMomentum',
+        'totalScore',
+        'grade',
+        'gradeDescription',
+      ],
+      properties: {
+        locationInfra: {
+          type: 'object',
+          required: ['score', 'maxScore', 'rationale', 'highlights'],
+          properties: {
+            score: { type: 'number', description: '입지·인프라 점수 (0~30)' },
+            maxScore: { type: 'number', description: '항상 30' },
+            rationale: { type: 'string' },
+            highlights: { type: 'array', items: { type: 'string' } },
+          },
+        },
+        priceSupply: {
+          type: 'object',
+          required: ['score', 'maxScore', 'rationale', 'highlights'],
+          properties: {
+            score: { type: 'number', description: '가격 경쟁력·수급 점수 (0~30)' },
+            maxScore: { type: 'number', description: '항상 30' },
+            rationale: { type: 'string' },
+            highlights: { type: 'array', items: { type: 'string' } },
+          },
+        },
+        policyDev: {
+          type: 'object',
+          required: ['score', 'maxScore', 'rationale', 'highlights'],
+          properties: {
+            score: { type: 'number', description: '정책·개발 환경 점수 (0~20)' },
+            maxScore: { type: 'number', description: '항상 20' },
+            rationale: { type: 'string' },
+            highlights: { type: 'array', items: { type: 'string' } },
+          },
+        },
+        sentimentMomentum: {
+          type: 'object',
+          required: ['score', 'maxScore', 'rationale', 'highlights'],
+          properties: {
+            score: { type: 'number', description: '시장 심리·모멘텀 점수 (0~20)' },
+            maxScore: { type: 'number', description: '항상 20' },
+            rationale: { type: 'string' },
+            highlights: { type: 'array', items: { type: 'string' } },
+          },
+        },
+        totalScore: { type: 'number', description: '4대 항목 합계 점수 (0~100)' },
+        grade: {
+          type: 'string',
+          enum: ['최우수', '양호', '조건부', '고위험'],
+        },
+        gradeDescription: { type: 'string' },
+      },
+    },
+    priceBenchmark: {
+      type: 'object',
+      required: [
+        'nearbyNewAvg84',
+        'nearbyOldAvg84',
+        'nearbyAvg59',
+        'defaultTargetPrice84',
+        'priceCompetitivenessNote',
+      ],
+      properties: {
+        nearbyNewAvg84: { type: 'number', description: '인근 신축/분양 84㎡ 평균가 (만원 단위 숫자, 예: 49500)' },
+        nearbyOldAvg84: { type: 'number', description: '인근 구축 84㎡ 실거래가 (만원 단위 숫자)' },
+        nearbyAvg59: { type: 'number', description: '인근 59㎡ 평균가 (만원 단위 숫자)' },
+        defaultTargetPrice84: { type: 'number', description: '권장 목표 분양가 84㎡ (만원 단위 숫자)' },
+        priceCompetitivenessNote: { type: 'string' },
+      },
+    },
+    tab1Infra: {
+      type: 'object',
+      required: ['announcements', 'infraItems'],
+      properties: {
+        announcements: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['date', 'source', 'title', 'status', 'summary', 'impact'],
+            properties: {
+              date: { type: 'string' },
+              source: { type: 'string' },
+              title: { type: 'string' },
+              status: {
+                type: 'string',
+                enum: ['고시완료', '추진중', '검토중', '착공', '준공예정'],
+              },
+              summary: { type: 'string' },
+              impact: { type: 'string', enum: ['긍정', '중립', '부정'] },
+            },
+          },
+        },
+        infraItems: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['category', 'name', 'timeline', 'description', 'progressPercent'],
+            properties: {
+              category: { type: 'string', enum: ['철도', '도로', '산단', '생활·학군'] },
+              name: { type: 'string' },
+              timeline: { type: 'string' },
+              description: { type: 'string' },
+              progressPercent: { type: 'number' },
+            },
+          },
+        },
+      },
+    },
+    tab2Market: {
+      type: 'object',
+      required: ['nearbyComplexes', 'unsoldStats', 'supplyForecast', 'recentCompetitionSummary'],
+      properties: {
+        nearbyComplexes: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['name', 'location', 'price84', 'price59', 'competitionRate', 'status'],
+            properties: {
+              name: { type: 'string' },
+              location: { type: 'string' },
+              price84: { type: 'number', description: '만원 단위 숫자' },
+              price59: { type: 'number', description: '만원 단위 숫자' },
+              competitionRate: { type: 'string' },
+              status: { type: 'string' },
+            },
+          },
+        },
+        unsoldStats: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['period', 'count', 'note'],
+            properties: {
+              period: { type: 'string' },
+              count: { type: 'number' },
+              note: { type: 'string' },
+            },
+          },
+        },
+        supplyForecast: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['year', 'households', 'appropriateDemand'],
+            properties: {
+              year: { type: 'string' },
+              households: { type: 'number' },
+              appropriateDemand: { type: 'number' },
+            },
+          },
+        },
+        recentCompetitionSummary: { type: 'string' },
+      },
+    },
+    tab3Strategy: {
+      type: 'object',
+      required: ['sentiment', 'keywords', 'opportunities', 'risks', 'strategy'],
+      properties: {
+        sentiment: {
+          type: 'object',
+          required: ['positive', 'neutral', 'negative'],
+          properties: {
+            positive: { type: 'number' },
+            neutral: { type: 'number' },
+            negative: { type: 'number' },
+          },
+        },
+        keywords: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['text', 'tone'],
+            properties: {
+              text: { type: 'string' },
+              tone: { type: 'string', enum: ['positive', 'neutral', 'negative'] },
+            },
+          },
+        },
+        opportunities: { type: 'array', items: { type: 'string' } },
+        risks: { type: 'array', items: { type: 'string' } },
+        strategy: {
+          type: 'object',
+          required: ['recommendedPriceBand', 'optimalTiming', 'productAndFinance'],
+          properties: {
+            recommendedPriceBand: { type: 'string' },
+            optimalTiming: { type: 'string' },
+            productAndFinance: { type: 'string' },
+          },
+        },
+      },
+    },
+  },
+};

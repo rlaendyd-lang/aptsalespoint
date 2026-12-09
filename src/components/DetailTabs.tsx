@@ -1,0 +1,465 @@
+'use client';
+
+import { useState } from 'react';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
+  AlertTriangle,
+  BarChart3,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  Lightbulb,
+  MessageSquareHeart,
+  ShieldAlert,
+  Train,
+} from 'lucide-react';
+import { formatKoreanPrice } from '@/lib/scoring';
+import { RegionAnalysisResult } from '@/types/analysis';
+
+interface DetailTabsProps {
+  data: RegionAnalysisResult;
+}
+
+type TabKey = 'infra' | 'market' | 'strategy';
+
+const SENTIMENT_COLORS = ['#10B981', '#64748B', '#F43F5E'];
+
+/**
+ * 모바일 Sticky 네비게이션 기반 3대 상세 분석 탭
+ */
+export default function DetailTabs({ data }: DetailTabsProps) {
+  const [activeTab, setActiveTab] = useState<TabKey>('infra');
+  const [openAnnouncementIdx, setOpenAnnouncementIdx] = useState<number | null>(0);
+
+  const sentimentData = [
+    { name: '긍정', value: data.tab3Strategy.sentiment.positive },
+    { name: '중립', value: data.tab3Strategy.sentiment.neutral },
+    { name: '부정', value: data.tab3Strategy.sentiment.negative },
+  ];
+
+  const tabs: Array<{ key: TabKey; label: string; icon: typeof FileText }> = [
+    { key: 'infra', label: '공고·인프라', icon: Train },
+    { key: 'market', label: '시장·수급', icon: BarChart3 },
+    { key: 'strategy', label: '심리·전략', icon: MessageSquareHeart },
+  ];
+
+  return (
+    <section className="space-y-4">
+      {/* 모바일 Sticky 탭 네비게이션 (큰 버튼) */}
+      <div className="sticky top-2 z-20 rounded-2xl border border-[#475569] bg-[#0F172A]/95 p-1.5 backdrop-blur-md shadow-lg">
+        <div className="grid grid-cols-3 gap-1.5">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`min-h-[46px] flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-2 text-sm font-bold transition ${
+                  active
+                    ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 탭 1: 정부·지자체 공고 & 미래 인프라 */}
+      {activeTab === 'infra' && (
+        <div className="space-y-4">
+          {/* 지자체 공고 타임라인 아코디언 */}
+          <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <FileText className="h-4 w-4 text-emerald-400" />
+              <h3 className="text-sm font-bold text-white">
+                정부·지자체 주요 공고 및 개발 타임라인
+              </h3>
+            </div>
+
+            <div className="space-y-2.5">
+              {data.tab1Infra.announcements.map((item, idx) => {
+                const isOpen = openAnnouncementIdx === idx;
+                const impactBadge =
+                  item.impact === '긍정'
+                    ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                    : item.impact === '부정'
+                    ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                    : 'bg-slate-700/50 text-slate-300 border-slate-600';
+
+                return (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-[#334155] bg-[#0F172A]/80 overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setOpenAnnouncementIdx(isOpen ? null : idx)}
+                      className="w-full p-3.5 text-left flex items-start justify-between gap-2"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                          <span className="text-slate-400 tabular-nums">{item.date}</span>
+                          <span className="text-slate-600">·</span>
+                          <span className="font-medium text-sky-400">{item.source}</span>
+                          <span className="rounded-md bg-slate-800 px-1.5 py-0.5 text-slate-300">
+                            {item.status}
+                          </span>
+                          <span className={`rounded-md border px-1.5 py-0.5 ${impactBadge}`}>
+                            {item.impact}
+                          </span>
+                        </div>
+                        <p className="text-xs sm:text-sm font-semibold text-slate-100 leading-snug">
+                          {item.title}
+                        </p>
+                      </div>
+                      {isOpen ? (
+                        <ChevronUp className="h-4 w-4 shrink-0 text-slate-400 mt-1" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 mt-1" />
+                      )}
+                    </button>
+
+                    {isOpen && (
+                      <div className="px-3.5 pb-3.5 pt-1 text-xs leading-relaxed text-slate-300 border-t border-slate-800/80">
+                        {item.summary}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 미래 인프라 추진 현황 */}
+          <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <Train className="h-4 w-4 text-sky-400" />
+              <h3 className="text-sm font-bold text-white">핵심 인프라 추진 현황</h3>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3">
+              {data.tab1Infra.infraItems.map((infra, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3.5 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="shrink-0 rounded-md bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                        {infra.category}
+                      </span>
+                      <span className="text-xs sm:text-sm font-bold text-slate-100 truncate">
+                        {infra.name}
+                      </span>
+                    </div>
+                    <span className="shrink-0 text-xs font-bold text-emerald-400 tabular-nums">
+                      {infra.progressPercent}%
+                    </span>
+                  </div>
+
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-400"
+                      style={{ width: `${Math.min(100, Math.max(0, infra.progressPercent))}%` }}
+                    />
+                  </div>
+
+                  <p className="text-[11px] font-medium text-amber-300/90">
+                    일정: {infra.timeline}
+                  </p>
+                  <p className="text-xs text-slate-300 leading-relaxed">{infra.description}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 탭 2: 부동산 시장 데이터 & 수급 비교 */}
+      {activeTab === 'market' && (
+        <div className="space-y-4">
+          {/* 인근 비교 단지 분양가/실거래가 */}
+          <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 space-y-3">
+            <div>
+              <h3 className="text-sm font-bold text-white">
+                인근 비교 단지 분양가 · 실거래가 &amp; 청약 경쟁률
+              </h3>
+              <p className="mt-1 text-xs text-slate-400 leading-relaxed">
+                {data.tab2Market.recentCompetitionSummary}
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              {data.tab2Market.nearbyComplexes.map((cx, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3.5 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-xs sm:text-sm font-bold text-slate-100">{cx.name}</p>
+                      <p className="text-[11px] text-slate-400">{cx.location}</p>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-slate-600 bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+                      {cx.status}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-800 text-xs">
+                    <div>
+                      <span className="block text-[10px] text-slate-400">전용 84㎡</span>
+                      <span className="font-bold text-emerald-400 tabular-nums">
+                        {formatKoreanPrice(cx.price84)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-slate-400">전용 59㎡</span>
+                      <span className="font-semibold text-slate-200 tabular-nums">
+                        {formatKoreanPrice(cx.price59)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-slate-400">경쟁률/동향</span>
+                      <span className="font-medium text-amber-300">{cx.competitionRate}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 향후 3년 입주 물량 vs 적정 수요 차트 */}
+          <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 space-y-3">
+            <h3 className="text-sm font-bold text-white">향후 3년 연도별 입주 물량 vs 적정 수요</h3>
+            <div className="h-56 w-full rounded-xl border border-[#334155] bg-[#0F172A]/70 p-2.5">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={data.tab2Market.supplyForecast}
+                  margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
+                  <XAxis dataKey="year" tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                  <YAxis tick={{ fill: '#94A3B8', fontSize: 10 }} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#0F172A',
+                      borderColor: '#334155',
+                      borderRadius: '10px',
+                      fontSize: '12px',
+                      color: '#F8FAFC',
+                    }}
+                    formatter={(value) => [`${Number(value).toLocaleString('ko-KR')}세대`]}
+                  />
+                  <Legend wrapperStyle={{ fontSize: '11px' }} />
+                  <Bar
+                    dataKey="households"
+                    name="입주 예정(세대)"
+                    fill="#F59E0B"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="appropriateDemand"
+                    name="적정 수요(세대)"
+                    fill="#10B981"
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* 시/군 단위 미분양 물량 추이 차트 */}
+          <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 space-y-3">
+            <h3 className="text-sm font-bold text-white">시·군 단위 미분양 물량 추이</h3>
+            <div className="h-48 w-full rounded-xl border border-[#334155] bg-[#0F172A]/70 p-2.5">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={data.tab2Market.unsoldStats}
+                  margin={{ top: 8, right: 12, left: -12, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="unsoldGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#F43F5E" stopOpacity={0.45} />
+                      <stop offset="95%" stopColor="#F43F5E" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
+                  <XAxis dataKey="period" tick={{ fill: '#94A3B8', fontSize: 10 }} />
+                  <YAxis tick={{ fill: '#94A3B8', fontSize: 10 }} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#0F172A',
+                      borderColor: '#334155',
+                      borderRadius: '10px',
+                      fontSize: '12px',
+                      color: '#F8FAFC',
+                    }}
+                    formatter={(value) => [`${Number(value).toLocaleString('ko-KR')}세대`, '미분양']}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="count"
+                    stroke="#F43F5E"
+                    strokeWidth={2}
+                    fill="url(#unsoldGrad)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 탭 3: 시장 심리 & 사업성 전략 제언 */}
+      {activeTab === 'strategy' && (
+        <div className="space-y-4">
+          {/* 심리 분포 도넛 차트 & 키워드 태그 */}
+          <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 space-y-4">
+            <h3 className="text-sm font-bold text-white">실시간 뉴스·커뮤니티 시장 심리 분석</h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+              <div className="h-44 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={sentimentData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={44}
+                      outerRadius={68}
+                      paddingAngle={3}
+                    >
+                      {sentimentData.map((entry, idx) => (
+                        <Cell key={entry.name} fill={SENTIMENT_COLORS[idx % SENTIMENT_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#0F172A',
+                        borderColor: '#334155',
+                        borderRadius: '10px',
+                        fontSize: '12px',
+                        color: '#F8FAFC',
+                      }}
+                      formatter={(value) => [`${value}%`]}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '11px' }} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="space-y-2">
+                <span className="text-xs font-semibold text-slate-300">핵심 여론 키워드</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {data.tab3Strategy.keywords.map((kw, idx) => {
+                    const toneStyle =
+                      kw.tone === 'positive'
+                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                        : kw.tone === 'negative'
+                        ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+                        : 'border-slate-600 bg-slate-800 text-slate-300';
+                    return (
+                      <span
+                        key={idx}
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${toneStyle}`}
+                      >
+                        #{kw.text}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 핵심 기회 요인 vs 리스크 요인 2단 비교 */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-2xl border border-emerald-500/30 bg-[#1E293B] p-4 space-y-2.5">
+              <div className="flex items-center gap-2 text-emerald-400">
+                <CheckCircle2 className="h-4 w-4" />
+                <h4 className="text-xs font-bold">핵심 기회 요인 (Opportunity)</h4>
+              </div>
+              <ul className="space-y-2 text-xs text-slate-300 leading-relaxed">
+                {data.tab3Strategy.opportunities.map((op, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                    <span>{op}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-2xl border border-rose-500/30 bg-[#1E293B] p-4 space-y-2.5">
+              <div className="flex items-center gap-2 text-rose-400">
+                <ShieldAlert className="h-4 w-4" />
+                <h4 className="text-xs font-bold">핵심 리스크 요인 (Risk)</h4>
+              </div>
+              <ul className="space-y-2 text-xs text-slate-300 leading-relaxed">
+                {data.tab3Strategy.risks.map((rk, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
+                    <span>{rk}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* 사업성 제언 박스 */}
+          <div className="rounded-2xl border border-amber-500/40 bg-gradient-to-br from-[#1E293B] to-[#0F172A] p-4 sm:p-5 space-y-3">
+            <div className="flex items-center gap-2 text-amber-400">
+              <Lightbulb className="h-4 w-4" />
+              <h3 className="text-sm font-bold">AI 사업성 · 분양 전략 제언</h3>
+            </div>
+
+            <div className="space-y-2.5 text-xs">
+              <div className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3">
+                <span className="block font-bold text-emerald-400 mb-1">1. 권장 분양가 밴드</span>
+                <p className="text-slate-200 leading-relaxed">
+                  {data.tab3Strategy.strategy.recommendedPriceBand}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3">
+                <span className="block font-bold text-sky-400 mb-1">2. 최적 분양 타이밍</span>
+                <p className="text-slate-200 leading-relaxed">
+                  {data.tab3Strategy.strategy.optimalTiming}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3">
+                <span className="block font-bold text-amber-400 mb-1">
+                  3. 금융 · 상품 특화 조건
+                </span>
+                <p className="text-slate-200 leading-relaxed">
+                  {data.tab3Strategy.strategy.productAndFinance}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

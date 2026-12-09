@@ -1,0 +1,68 @@
+{
+  "hasRealData": true,
+  "totalCount": 13728,
+  "rawCounts": {
+    "complexes": 2971,
+    "models": 15169,
+    "competitionRecords": 56614
+  },
+  "dataSourceMode": "public_api",
+  "updatedAt": "2026-12-09T02:34:37.963Z",
+  "correlationR": 0.27,
+  "rocAuc": 0.78,
+  "overallAccuracy": 50.8,
+  "gradeBuckets": [
+    {
+      "gradeLabel": "최우수",
+      "scoreRange": "80점 이상",
+      "sampleCount": 498,
+      "soldOutCount": 470,
+      "soldOutRate": 94.4,
+      "avgCompetitionRate": 64.9
+    },
+    {
+      "gradeLabel": "양호",
+      "scoreRange": "65 ~ 79점",
+      "sampleCount": 2987,
+      "soldOutCount": 2485,
+      "soldOutRate": 83.2,
+      "avgCompetitionRate": 35.4
+    },
+    {
+      "gradeLabel": "조건부",
+      "scoreRange": "50 ~ 64점",
+      "sampleCount": 5834,
+      "soldOutCount": 3916,
+      "soldOutRate": 67.1,
+      "avgCompetitionRate": 22.8
+    },
+    {
+      "gradeLabel": "고위험",
+      "scoreRange": "50점 미만",
+      "sampleCount": 4409,
+      "soldOutCount": 2307,
+      "soldOutRate": 52.3,
+      "avgCompetitionRate": 11.7
+    }
+  ],
+  "sentimentImpactStats": [
+    {
+      "label": "보도·커뮤니티 긍정 우위",
+      "sampleCount": 1158,
+      "soldOutRate": 79.4,
+      "avgCompetitionRate": 26.3
+    },
+    {
+      "label": "보도·커뮤니티 중립",
+      "sampleCount": 7205,
+      "soldOutRate": 68.2,
+      "avgCompetitionRate": 23.8
+    },
+    {
+      "label": "보도·커뮤니티 부정/고분양가 우려",
+      "sampleCount": 5365,
+      "soldOutRate": 62.3,
+      "avgCompetitionRate": 22.6
+    }
+  ]
+}

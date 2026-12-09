@@ -1,0 +1,284 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { GoogleGenAI } from '@google/genai';
+import {
+  getCachedRegionAnalysis,
+  getRegionHistory,
+  normalizeRegionKey,
+  setCachedRegionAnalysis,
+} from '@/lib/cache';
+import { REGION_ANALYSIS_JSON_SCHEMA } from '@/lib/geminiSchema';
+import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
+import { getScoreGradeInfo } from '@/lib/scoring';
+import { GroundingSource, RegionAnalysisResult } from '@/types/analysis';
+
+/**
+ * Gemini Interactions 응답에서 JSON 객체 안전 파싱
+ */
+function parseJsonSafely<T>(rawText: string): T {
+  const trimmed = rawText.trim();
+  const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fencedMatch ? fencedMatch[1].trim() : trimmed;
+  return JSON.parse(candidate) as T;
+}
+
+/**
+ * Google Search 그라운딩 출처 추출
+ */
+function extractSourcesFromInteraction(interaction: unknown): GroundingSource[] {
+  const sources: GroundingSource[] = [];
+  const seen = new Set<string>();
+
+  try {
+    const raw = JSON.stringify(interaction);
+    const urlRegex = /"url"\s*:\s*"(https?:\/\/[^"]+)"/g;
+    let match: RegExpExecArray | null;
+    while ((match = urlRegex.exec(raw)) !== null && sources.length < 8) {
+      const url = match[1];
+      if (!seen.has(url) && !url.includes('vertexaisearch.cloud.google.com')) {
+        seen.add(url);
+        let title = url;
+        try {
+          title = new URL(url).hostname.replace(/^www\./, '');
+        } catch {
+          title = url;
+        }
+        sources.push({ title, url });
+      }
+    }
+  } catch {
+    // 출처 파싱 실패 시 빈 배열 반환
+  }
+
+  return sources;
+}
+
+/**
+ * AI 응답 점수 정합성 보정 (합계, 등급 자동 일치)
+ */
+function sanitizeAnalysisResult(
+  raw: RegionAnalysisResult,
+  requestedRegion: string
+): RegionAnalysisResult {
+  const loc = Math.min(30, Math.max(0, Math.round(raw.scores?.locationInfra?.score ?? 18)));
+  const price = Math.min(30, Math.max(0, Math.round(raw.scores?.priceSupply?.score ?? 18)));
+  const policy = Math.min(20, Math.max(0, Math.round(raw.scores?.policyDev?.score ?? 12)));
+  const sent = Math.min(20, Math.max(0, Math.round(raw.scores?.sentimentMomentum?.score ?? 12)));
+
+  const totalScore = loc + price + policy + sent;
+  const gradeInfo = getScoreGradeInfo(totalScore);
+
+  return {
+    ...raw,
+    region: raw.region || requestedRegion,
+    analyzedAt: new Date().toISOString(),
+    scores: {
+      locationInfra: {
+        ...raw.scores.locationInfra,
+        score: loc,
+        maxScore: 30,
+      },
+      priceSupply: {
+        ...raw.scores.priceSupply,
+        score: price,
+        maxScore: 30,
+      },
+      policyDev: {
+        ...raw.scores.policyDev,
+        score: policy,
+        maxScore: 20,
+      },
+      sentimentMomentum: {
+        ...raw.scores.sentimentMomentum,
+        score: sent,
+        maxScore: 20,
+      },
+      totalScore,
+      grade: gradeInfo.grade,
+      gradeDescription: gradeInfo.description,
+    },
+    isCached: false,
+    isSampleData: false,
+  };
+}
+
+export async function GET(request: NextRequest) {
+  const region = request.nextUrl.searchParams.get('region');
+  if (!region) {
+    return NextResponse.json({ error: '지역명을 입력해 주세요.' }, { status: 400 });
+  }
+
+  const normalized = normalizeRegionKey(region);
+  const cached = getCachedRegionAnalysis(normalized);
+  const history = getRegionHistory(normalized);
+
+  return NextResponse.json({
+    cached,
+    history,
+  });
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = (await request.json()) as {
+      region?: string;
+      lotAddress?: string;
+      targetPrice84?: number;
+      forceRefresh?: boolean;
+    };
+
+    const rawRegion = body.region?.trim();
+    if (!rawRegion) {
+      return NextResponse.json(
+        { error: '분석할 지역명(예: 경기도 안성시 원곡면)을 입력해 주세요.' },
+        { status: 400 }
+      );
+    }
+
+    const region = normalizeRegionKey(rawRegion);
+    const lotAddress = body.lotAddress?.trim() || '';
+    const cacheKey = lotAddress ? `${region} (${lotAddress})` : region;
+    const forceRefresh = Boolean(body.forceRefresh);
+
+    // 1. 24시간 캐시 확인 (재분석 요청이 아닐 때)
+    if (!forceRefresh) {
+      const cached = getCachedRegionAnalysis(cacheKey);
+      if (cached) {
+        const history = getRegionHistory(region);
+        return NextResponse.json({
+          result: cached,
+          history,
+        });
+      }
+    }
+
+    // 2. API 키 확인
+    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+    if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+      return NextResponse.json(
+        {
+          error:
+            'GEMINI_API_KEY 환경변수가 설정되지 않았습니다. 프로젝트 루트의 .env.local 파일에 Gemini API 키를 등록한 뒤 서버를 재시작해 주세요.',
+          code: 'MISSING_API_KEY',
+        },
+        { status: 503 }
+      );
+    }
+
+    const ai = new GoogleGenAI({ apiKey });
+    const targetPriceNote = body.targetPrice84
+      ? `사용자가 입력한 목표 분양가(전용 84㎡ 기준)는 ${body.targetPrice84.toLocaleString('ko-KR')}만 원입니다. 인근 시세 대비 가격 경쟁력을 엄격히 평가하세요.`
+      : '목표 분양가가 별도 지정되지 않았으므로 인근 신축·분양가 평균을 기준으로 합리적 목표 분양가(defaultTargetPrice84)를 제안하고 평가하세요.';
+
+    const lotInstruction = lotAddress
+      ? `상세 지번/위치: "${region} ${lotAddress}"
+이 정확한 지번을 기준으로 반경 500m~2km 내 환경기초·기피시설(하수종말처리시설, 쓰레기소각장, 변전소, 대형 물류창고, 축사, 묘지 등)과의 이격 거리, 그리고 초등학교·역세권·고속도로 IC 접근성을 정밀 검색하여 입지 점수(30점)에 직접 가감 반영하세요.`
+      : `상세 지번이 입력되지 않았습니다. "${region}" 읍·면·동 전체 평균 기준으로 평가하되, 하수종말처리시설·변전소 등 기피시설이나 역세권 이격 거리에 따라 실제 단지별 입지 점수 편차가 발생할 수 있음을 근거 텍스트(rationale)에 1줄 안내하세요.`;
+
+    const researchPrompt = `당신은 대한민국 부동산 개발·청약·분양성 전문 애널리스트입니다.
+대상 지역: "${region}"
+${lotInstruction}
+${targetPriceNote}
+
+${getCurrentPolicyPromptBlock()}
+
+반드시 Google Search 도구를 사용하여 최신 공공·시장·뉴스 데이터를 실시간으로 검색한 뒤, 아래 4단계 파이프라인을 수행하세요:
+
+[Step 1: 정책/공고] 국토교통부, 광역·기초지자체 고시/공고 및 보도자료 (도시개발구역 고시, 주택건설사업계획승인, 특화단지 지정 등)
+[Step 2: 시장/수급] 한국부동산원 청약홈 최근 경쟁률, 국토부 시/군/구 미분양 통계, 호갱노노/부동산R114 기준 인근 분양가(84㎡/59㎡)·구축 실거래가·향후 3년 입주 물량
+[Step 3: 인프라] 철도(GTX, 국가철도망), 고속도로, 산업단지, 대학·병원·대형상권 등 핵심 앵커 시설 착공/준공 일정
+[Step 4: 언론 보도자료 & 커뮤니티 여론] 최근 3개월 부동산 뉴스·지자체 보도자료(긍정/부정 논조) 및 수요자 커뮤니티(호갱노노, 네이버 부동산 카페, 아실 등) 핵심 이슈·고분양가 비판/흥행 기대 여론 추출
+
+[13,728건 실데이터 검증 기반 스코어링 루브릭 (총 100점)]
+1. 입지·인프라 (30점): 직주근접성, 광역교통망(철도/고속도로), 학군, 기존 생활권 연계성. (비역세권·생활인프라 미성숙·기피시설 인접 시 엄격 감점)
+2. 가격 경쟁력·수급 (30점): 인근 신축/기축 시세 대비 가격 메리트, 시/군 미분양 적체 수준, 향후 2~3년 입주 물량 부담. (미분양 급증, 대규모 입주장, 고분양가 시 대폭 감점)
+3. 정책·개발 환경 (20점): 현행 국토부 부동산 정책(DSR/규제/지원책), 도시개발/택지 인허가 속도, 국가산단·철도망 등 공식 고시 수혜 여부.
+4. 시장 심리·모멘텀 (20점): 최근 3개월 언론 보도자료 논조와 커뮤니티 실수요자 반응(긍정 우위 시 +3~5점 가점, 고분양가/미분양 비판 여론 우위 시 -3~5점 감점) 및 청약 경쟁률 추이. sentimentMomentum의 rationale에 반드시 보도자료와 커뮤니티 반응이 점수에 미친 구체적 영향을 명시하세요.
+
+가격 단위(nearbyNewAvg84, nearbyOldAvg84, nearbyAvg59, defaultTargetPrice84, price84, price59)는 반드시 "만원 단위 정수"로 작성하세요 (예: 4억 8,500만원 -> 48500).
+모든 텍스트는 자연스러운 한국어로 작성하고, 근거가 불확실한 수치는 추정치임을 명시하되 최신 검색 결과를 최대한 반영하세요.`;
+
+    let parsedResult: RegionAnalysisResult | null = null;
+    let sources: GroundingSource[] = [];
+
+    // 1차 시도: Google Search 그라운딩 + Strict JSON Schema 동시 호출
+    try {
+      const interaction = await ai.interactions.create({
+        model: 'gemini-4-hydrogen',
+        input: researchPrompt,
+        tools: [{ type: 'google_search' }],
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: REGION_ANALYSIS_JSON_SCHEMA,
+        },
+        store: false,
+      });
+
+      sources = extractSourcesFromInteraction(interaction);
+      if (interaction.output_text) {
+        parsedResult = parseJsonSafely<RegionAnalysisResult>(interaction.output_text);
+      }
+    } catch {
+      // 동시 사용이 제한된 경우 2단계 체이닝(1: 검색 리서치 -> 2: JSON 구조화)으로 자동 폴백
+      const researchInteraction = await ai.interactions.create({
+        model: 'gemini-4-hydrogen',
+        input: `${researchPrompt}\n\n위 4단계 검색 결과를 모든 수치, 단지명, 공고 날짜, 미분양 통계, 입주 물량, 출처와 함께 상세한 한국어 리서치 보고서로 정리해 주세요.`,
+        tools: [{ type: 'google_search' }],
+        store: false,
+      });
+
+      sources = extractSourcesFromInteraction(researchInteraction);
+      const researchText = researchInteraction.output_text || '';
+
+      const structuredInteraction = await ai.interactions.create({
+        model: 'gemini-4-hydrogen',
+        input: `다음은 "${region}"에 대한 실시간 부동산 리서치 결과입니다. 이 내용을 바탕으로 정확히 JSON 스키마에 맞춰 구조화해 주세요. 모든 가격(price84, price59, nearbyNewAvg84 등)은 만원 단위 정수로 변환하세요.\n\n${researchText}`,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: REGION_ANALYSIS_JSON_SCHEMA,
+        },
+        store: false,
+      });
+
+      if (structuredInteraction.output_text) {
+        parsedResult = parseJsonSafely<RegionAnalysisResult>(structuredInteraction.output_text);
+      }
+    }
+
+    if (!parsedResult) {
+      throw new Error('AI 분석 결과를 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    }
+
+    const sanitized = sanitizeAnalysisResult(parsedResult, region);
+    sanitized.lotAddress = lotAddress || undefined;
+    sanitized.precisionLevel = lotAddress ? 'lot' : 'dong';
+    sanitized.sources = sources.length > 0 ? sources : sanitized.sources;
+
+    // 3. 24시간 캐시 및 시계열 히스토리 저장
+    setCachedRegionAnalysis(cacheKey, sanitized);
+    const history =
+      cacheKey === region
+        ? getRegionHistory(region)
+        : setCachedRegionAnalysis(region, sanitized);
+
+    return NextResponse.json({
+      result: sanitized,
+      history,
+    });
+  } catch (error) {
+    console.error('[analyze-region] error:', error);
+    const message =
+      error instanceof Error
+        ? error.message
+        : '지역 분석 중 예기치 않은 오류가 발생했습니다.';
+
+    return NextResponse.json(
+      {
+        error: message,
+        code: 'ANALYSIS_FAILED',
+      },
+      { status: 500 }
+    );
+  }
+}

@@ -1,103 +1,427 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  CalendarClock,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  RefreshCw,
+  Sliders,
+} from 'lucide-react';
+import DashboardSkeleton from '@/components/DashboardSkeleton';
+import DetailTabs from '@/components/DetailTabs';
+import HistoryTrendChart from '@/components/HistoryTrendChart';
+import InteractiveSimulator from '@/components/InteractiveSimulator';
+import MonitoringReportModal from '@/components/MonitoringReportModal';
+import RegionSearchBar from '@/components/RegionSearchBar';
+import ReliabilityModal from '@/components/ReliabilityModal';
+import ScoreOverviewCard from '@/components/ScoreOverviewCard';
+import TimelineAndForecast from '@/components/TimelineAndForecast';
+import {
+  ANSEONG_WONGOK_HISTORY,
+  ANSEONG_WONGOK_SAMPLE,
+  DEFAULT_PINNED_REGIONS,
+} from '@/data/sampleRegions';
+import { buildBaselineDailySnapshots, createTodaySnapshot } from '@/lib/reportGenerator';
+import { DEFAULT_WEIGHTS, simulateScores } from '@/lib/scoring';
+import {
+  DailySnapshot,
+  HistoryPoint,
+  RegionAnalysisResult,
+  WeightConfig,
+} from '@/types/analysis';
+
+const PINNED_STORAGE_KEY = 'ai_realestate_pinned_regions_v1';
+const HISTORY_STORAGE_KEY = 'ai_realestate_history_v1';
+const DAILY_SNAPSHOTS_KEY = 'ai_realestate_daily_snapshots_v1';
+
+export default function HomePage() {
+  const [currentData, setCurrentData] = useState<RegionAnalysisResult>(ANSEONG_WONGOK_SAMPLE);
+  const [pinnedRegions, setPinnedRegions] = useState<string[]>(DEFAULT_PINNED_REGIONS);
+  const [historyMap, setHistoryMap] = useState<Record<string, HistoryPoint[]>>({
+    [ANSEONG_WONGOK_SAMPLE.region]: ANSEONG_WONGOK_HISTORY,
+  });
+  const [dailySnapshotsMap, setDailySnapshotsMap] = useState<
+    Record<string, DailySnapshot[]>
+  >(() => ({
+    [ANSEONG_WONGOK_SAMPLE.region]: buildBaselineDailySnapshots(ANSEONG_WONGOK_SAMPLE),
+  }));
+
+  const [targetPrice84, setTargetPrice84] = useState<number>(
+    ANSEONG_WONGOK_SAMPLE.priceBenchmark.defaultTargetPrice84
+  );
+  const [weights, setWeights] = useState<WeightConfig>(DEFAULT_WEIGHTS);
+
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [loadingStep, setLoadingStep] = useState<number>(0);
+  const [isReliabilityOpen, setIsReliabilityOpen] = useState<boolean>(false);
+  const [isReportOpen, setIsReportOpen] = useState<boolean>(false);
+  const [showSimulator, setShowSimulator] = useState<boolean>(false);
+  const [showTimeline, setShowTimeline] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [lastFailedQuery, setLastFailedQuery] = useState<{
+    region: string;
+    forceRefresh: boolean;
+  } | null>(null);
+
+  // 초기 마운트 시 localStorage에서 즐겨찾기, 히스토리, 일일 스냅샷 복원
+  useEffect(() => {
+    try {
+      const savedPins = localStorage.getItem(PINNED_STORAGE_KEY);
+      if (savedPins) {
+        const parsed = JSON.parse(savedPins) as string[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setPinnedRegions(parsed);
+        }
+      }
+
+      const savedHistory = localStorage.getItem(HISTORY_STORAGE_KEY);
+      if (savedHistory) {
+        const parsedHist = JSON.parse(savedHistory) as Record<string, HistoryPoint[]>;
+        if (parsedHist && typeof parsedHist === 'object') {
+          setHistoryMap((prev) => ({ ...prev, ...parsedHist }));
+        }
+      }
+
+      const savedDaily = localStorage.getItem(DAILY_SNAPSHOTS_KEY);
+      if (savedDaily) {
+        const parsedDaily = JSON.parse(savedDaily) as Record<string, DailySnapshot[]>;
+        if (parsedDaily && typeof parsedDaily === 'object') {
+          setDailySnapshotsMap((prev) => ({ ...prev, ...parsedDaily }));
+        }
+      }
+    } catch {
+      // localStorage 접근 실패 시 기본값 유지
+    }
+  }, []);
+
+  // 로딩 중 단계별 진행률 타이머
+  useEffect(() => {
+    if (!isLoading) {
+      setLoadingStep(0);
+      return;
+    }
+    const t1 = setTimeout(() => setLoadingStep(1), 1800);
+    const t2 = setTimeout(() => setLoadingStep(2), 4200);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [isLoading]);
+
+  const upsertDailySnapshot = useCallback((analysis: RegionAnalysisResult) => {
+    const todaySnap = createTodaySnapshot(analysis);
+    setDailySnapshotsMap((prev) => {
+      const existing = prev[analysis.region] || buildBaselineDailySnapshots(analysis);
+      const filtered = existing.filter((s) => s.dateKey !== todaySnap.dateKey);
+      const nextList = [...filtered, todaySnap].slice(-400);
+      const nextMap = { ...prev, [analysis.region]: nextList };
+      try {
+        localStorage.setItem(DAILY_SNAPSHOTS_KEY, JSON.stringify(nextMap));
+      } catch {
+        // 무시
+      }
+      return nextMap;
+    });
+  }, []);
+
+  const handleTogglePin = useCallback((region: string) => {
+    setPinnedRegions((prev) => {
+      const exists = prev.includes(region);
+      const next = exists ? prev.filter((r) => r !== region) : [region, ...prev];
+      try {
+        localStorage.setItem(PINNED_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // 무시
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSearch = useCallback(
+    async (region: string, forceRefresh = false, lotAddress = '') => {
+      const cleanRegion = region.trim();
+      if (!cleanRegion) return;
+
+      setIsLoading(true);
+      setLoadingStep(0);
+      setErrorMessage(null);
+      setLastFailedQuery(null);
+
+      try {
+        const res = await fetch('/api/analyze-region', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            region: cleanRegion,
+            lotAddress: lotAddress.trim() || undefined,
+            forceRefresh,
+          }),
+        });
+
+        const payload = (await res.json()) as {
+          result?: RegionAnalysisResult;
+          history?: HistoryPoint[];
+          error?: string;
+        };
+
+        if (!res.ok || !payload.result) {
+          throw new Error(
+            payload.error || '지역 데이터를 불러오는 데 실패했습니다. 잠시 후 다시 시도해 주세요.'
+          );
+        }
+
+        const result = payload.result;
+        setCurrentData(result);
+        setTargetPrice84(result.priceBenchmark.defaultTargetPrice84);
+        setWeights(DEFAULT_WEIGHTS);
+
+        // 일일 스냅샷 자동 누적
+        upsertDailySnapshot(result);
+
+        // 시계열 히스토리 누적 저장 (서버 + localStorage)
+        setHistoryMap((prev) => {
+          const prevList = prev[result.region] || [];
+          const now = new Date();
+          const dateLabel = `${String(now.getMonth() + 1).padStart(2, '0')}/${String(
+            now.getDate()
+          ).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(
+            now.getMinutes()
+          ).padStart(2, '0')}`;
+
+          const newPoint: HistoryPoint = {
+            date: dateLabel,
+            timestamp: Date.now(),
+            totalScore: result.scores.totalScore,
+            locationInfra: result.scores.locationInfra.score,
+            priceSupply: result.scores.priceSupply.score,
+            policyDev: result.scores.policyDev.score,
+            sentimentMomentum: result.scores.sentimentMomentum.score,
+          };
+
+          const merged =
+            payload.history && payload.history.length > prevList.length
+              ? payload.history
+              : [...prevList, newPoint].slice(-20);
+
+          const nextMap = { ...prev, [result.region]: merged };
+          try {
+            localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(nextMap));
+          } catch {
+            // 무시
+          }
+          return nextMap;
+        });
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다.';
+        setErrorMessage(msg);
+        setLastFailedQuery({ region: cleanRegion, forceRefresh });
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [upsertDailySnapshot]
+  );
+
+  const handleRecordTodaySnapshot = useCallback(
+    (region: string) => {
+      if (region === currentData.region) {
+        upsertDailySnapshot(currentData);
+      } else {
+        handleSearch(region, false);
+      }
+    },
+    [currentData, handleSearch, upsertDailySnapshot]
+  );
+
+  const handleResetSimulation = useCallback(() => {
+    setTargetPrice84(currentData.priceBenchmark.defaultTargetPrice84);
+    setWeights(DEFAULT_WEIGHTS);
+  }, [currentData]);
+
+  // 실시간 시뮬레이션 점수 계산
+  const simulation = useMemo(
+    () => simulateScores(currentData, targetPrice84, weights),
+    [currentData, targetPrice84, weights]
+  );
+
+  const isSimulated =
+    targetPrice84 !== currentData.priceBenchmark.defaultTargetPrice84 ||
+    weights.locationInfra !== DEFAULT_WEIGHTS.locationInfra ||
+    weights.priceSupply !== DEFAULT_WEIGHTS.priceSupply ||
+    weights.policyDev !== DEFAULT_WEIGHTS.policyDev ||
+    weights.sentimentMomentum !== DEFAULT_WEIGHTS.sentimentMomentum;
+
+  const currentHistory = historyMap[currentData.region] || [];
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
+    <main className="min-h-screen bg-[#0F172A] text-slate-100 overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
+      <div className="mx-auto max-w-3xl p-4 space-y-4">
+        {/* ① 상단 지역 검색 & 즐겨찾기 바 */}
+        <RegionSearchBar
+          currentRegion={currentData.region}
+          currentLotAddress={currentData.lotAddress}
+          pinnedRegions={pinnedRegions}
+          isLoading={isLoading}
+          isCached={currentData.isCached}
+          isSampleData={currentData.isSampleData}
+          analyzedAt={currentData.analyzedAt}
+          onSearch={handleSearch}
+          onTogglePin={handleTogglePin}
+          onOpenReliability={() => setIsReliabilityOpen(true)}
+          onOpenReport={() => setIsReportOpen(true)}
         />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
+        {/* 에러 알림 배너 + 재시도 버튼 */}
+        {errorMessage && (
+          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-semibold text-rose-300">실시간 분석 요청 오류</p>
+                <p className="leading-relaxed">{errorMessage}</p>
+              </div>
+            </div>
+            {lastFailedQuery && (
+              <button
+                type="button"
+                onClick={() =>
+                  handleSearch(lastFailedQuery.region, lastFailedQuery.forceRefresh)
+                }
+                className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-400"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                재시도
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* 로딩 중 스켈레톤 또는 대시보드 본문 */}
+        {isLoading ? (
+          <DashboardSkeleton stepIndex={loadingStep} />
+        ) : (
+          <>
+            {/* ② 종합 분양성 점수 카드 */}
+            <ScoreOverviewCard
+              data={currentData}
+              simulatedTotal={simulation.totalScore}
+              adjustedPriceSupplyScore={simulation.adjustedPriceSupplyScore}
+              weightedBreakdown={simulation.weightedBreakdown}
+              isSimulated={isSimulated}
+              onResetSimulation={handleResetSimulation}
             />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+
+            {/* 어르신 맞춤: 고급 기능(시뮬레이터 · 5년 타임머신)은 필요할 때만 펼쳐보기 */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setShowSimulator((v) => !v)}
+                className={`min-h-[54px] flex items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-base font-bold transition ${
+                  showSimulator
+                    ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                    : 'border-[#475569] bg-[#1E293B] text-slate-100 hover:border-slate-400'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <Sliders className="h-5 w-5 text-sky-400" />
+                  분양가 직접 바꿔보기
+                </span>
+                {showSimulator ? (
+                  <ChevronUp className="h-5 w-5" />
+                ) : (
+                  <ChevronDown className="h-5 w-5" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowTimeline((v) => !v)}
+                className={`min-h-[54px] flex items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-base font-bold transition ${
+                  showTimeline
+                    ? 'border-violet-400 bg-violet-500/20 text-violet-200'
+                    : 'border-[#475569] bg-[#1E293B] text-slate-100 hover:border-slate-400'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <CalendarClock className="h-5 w-5 text-violet-400" />
+                  과거 5년 · 미래 점수 보기
+                </span>
+                {showTimeline ? (
+                  <ChevronUp className="h-5 w-5" />
+                ) : (
+                  <ChevronDown className="h-5 w-5" />
+                )}
+              </button>
+            </div>
+
+            {showSimulator && (
+              <InteractiveSimulator
+                data={currentData}
+                targetPrice84={targetPrice84}
+                priceGapPercent={simulation.priceGapPercent}
+                weights={weights}
+                onChangeTargetPrice={setTargetPrice84}
+                onChangeWeights={setWeights}
+                onReset={handleResetSimulation}
+              />
+            )}
+
+            {showTimeline && (
+              <>
+                <TimelineAndForecast data={currentData} />
+                <HistoryTrendChart region={currentData.region} history={currentHistory} />
+              </>
+            )}
+
+            {/* ③ 상세 분석 탭 (공고·인프라 / 시장·수급 / 심리·전략) */}
+            <DetailTabs data={currentData} />
+
+            {/* 검색 그라운딩 출처 푸터 */}
+            {currentData.sources && currentData.sources.length > 0 && (
+              <footer className="rounded-2xl border border-[#334155] bg-[#1E293B]/60 p-4 space-y-2">
+                <span className="block text-[11px] font-semibold text-slate-400">
+                  데이터 출처 및 참고 링크
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {currentData.sources.map((src, idx) => (
+                    <a
+                      key={idx}
+                      href={src.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#334155] bg-[#0F172A] px-2.5 py-1 text-[11px] text-slate-300 hover:border-emerald-500/50 hover:text-emerald-400"
+                    >
+                      <span className="truncate max-w-[180px]">{src.title}</span>
+                      <ExternalLink className="h-3 w-3 shrink-0" />
+                    </a>
+                  ))}
+                </div>
+              </footer>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* 1,200건 백테스팅 신뢰도 검증 & 점수 산정 기준 모달 */}
+      <ReliabilityModal
+        isOpen={isReliabilityOpen}
+        onClose={() => setIsReliabilityOpen(false)}
+      />
+
+      {/* 즐겨찾기 일일 누적 & 월간/분기/반기/년간 보고서 모달 */}
+      <MonitoringReportModal
+        isOpen={isReportOpen}
+        onClose={() => setIsReportOpen(false)}
+        pinnedRegions={pinnedRegions}
+        currentRegion={currentData.region}
+        currentAnalysis={currentData}
+        dailySnapshotsMap={dailySnapshotsMap}
+        onRecordTodaySnapshot={handleRecordTodaySnapshot}
+      />
+    </main>
   );
 }
