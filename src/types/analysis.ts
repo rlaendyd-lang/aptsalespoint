@@ -369,6 +369,8 @@ export interface DailySnapshot {
   sentimentMomentum: number;
   grade: ScoreGrade;
   note: string;
+  /** 해당 시점 점수 변동 주요 원인 요약 */
+  reasons?: string[];
 }
 
 export type ReportPeriod = 'monthly' | 'quarterly' | 'semiannual' | 'annual';
@@ -389,6 +391,22 @@ export interface MonitoringReport {
   currentGrade: ScoreGrade;
   executiveSummary: string;
   keyChanges: string[];
+  /** 항목별 상승/하락 구체적 원인 분석 */
+  detailedDrivers: Array<{
+    category: string;
+    deltaText: string;
+    reason: string;
+  }>;
+  /** 기간 내 주요 변화 이벤트 로그 */
+  timelineEvents: Array<{
+    date: string;
+    score: number;
+    description: string;
+  }>;
+  /** 가점 인프라 및 기피시설 요약 */
+  infraAndNimbySummary: string[];
+  opportunities: string[];
+  risks: string[];
   actionRecommendation: string;
   markdownContent: string;
 }

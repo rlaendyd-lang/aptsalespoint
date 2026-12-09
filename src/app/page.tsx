@@ -51,6 +51,11 @@ export default function HomePage() {
   >(() => ({
     [ANSEONG_WONGOK_SAMPLE.region]: buildBaselineDailySnapshots(ANSEONG_WONGOK_SAMPLE),
   }));
+  const [analysisCacheMap, setAnalysisCacheMap] = useState<
+    Record<string, RegionAnalysisResult>
+  >({
+    [ANSEONG_WONGOK_SAMPLE.region]: ANSEONG_WONGOK_SAMPLE,
+  });
 
   const [targetPrice84, setTargetPrice84] = useState<number>(
     ANSEONG_WONGOK_SAMPLE.priceBenchmark.defaultTargetPrice84
@@ -95,6 +100,21 @@ export default function HomePage() {
         if (parsedDaily && typeof parsedDaily === 'object') {
           setDailySnapshotsMap((prev) => ({ ...prev, ...parsedDaily }));
         }
+      }
+
+      const rawClientCache = localStorage.getItem(CLIENT_REGION_CACHE_KEY);
+      if (rawClientCache) {
+        const parsedCache = JSON.parse(rawClientCache) as Record<
+          string,
+          { cachedAt: number; data: RegionAnalysisResult }
+        >;
+        const mapped: Record<string, RegionAnalysisResult> = {};
+        for (const entry of Object.values(parsedCache)) {
+          if (entry?.data?.region) {
+            mapped[entry.data.region] = entry.data;
+          }
+        }
+        setAnalysisCacheMap((prev) => ({ ...prev, ...mapped }));
       }
     } catch {
       // localStorage 접근 실패 시 기본값 유지
@@ -206,6 +226,7 @@ export default function HomePage() {
 
         const result = payload.result;
         setCurrentData(result);
+        setAnalysisCacheMap((prev) => ({ ...prev, [result.region]: result }));
         setTargetPrice84(result.priceBenchmark.defaultTargetPrice84);
         setWeights(DEFAULT_WEIGHTS);
 
@@ -466,8 +487,10 @@ export default function HomePage() {
         pinnedRegions={pinnedRegions}
         currentRegion={currentData.region}
         currentAnalysis={currentData}
+        analysisCacheMap={analysisCacheMap}
         dailySnapshotsMap={dailySnapshotsMap}
         onRecordTodaySnapshot={handleRecordTodaySnapshot}
+        onRemovePin={handleTogglePin}
       />
 
       {/* 유망 개발 후보지 추천 & 토지이음 연동 모달 */}
