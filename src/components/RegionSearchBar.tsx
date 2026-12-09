@@ -60,7 +60,7 @@ export default function RegionSearchBar({
 
   const suggestions = useMemo(() => {
     if (!query.trim()) return [];
-    return searchKoreaRegions(query, 6);
+    return searchKoreaRegions(query, 25);
   }, [query]);
 
   const handleSubmit = (e: React.FormEvent) => {
