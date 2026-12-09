@@ -17,6 +17,7 @@ import {
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
 import { fetchOfficialPublicData } from '@/lib/publicDataApi';
 import { getScoreGradeInfo } from '@/lib/scoring';
+import { getRegionCacheFromDb, upsertRegionCacheToDb } from '@/lib/supabaseStore';
 import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
 import { GroundingSource, RegionAnalysisResult } from '@/types/analysis';
 
@@ -165,7 +166,7 @@ export async function POST(request: NextRequest) {
     const cacheKey = lotAddress ? `${region} (${lotAddress})` : region;
     const forceRefresh = Boolean(body.forceRefresh);
 
-    // 1. 24시간 캐시 확인 (재분석 요청이 아닐 때)
+    // 1. 24시간 캐시 확인 (메모리//tmp -> Supabase DB 순차 조회)
     if (!forceRefresh) {
       const cached = getCachedRegionAnalysis(cacheKey);
       if (cached) {
@@ -173,6 +174,15 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({
           result: cached,
           history,
+        });
+      }
+
+      const dbCached = await getRegionCacheFromDb(cacheKey);
+      if (dbCached) {
+        setCachedRegionAnalysis(cacheKey, dbCached.data);
+        return NextResponse.json({
+          result: dbCached.data,
+          history: dbCached.history,
         });
       }
     }
@@ -393,12 +403,13 @@ ${histPromptBlock}
     }
     sanitized.sources = sources.length > 0 ? sources : sanitized.sources;
 
-    // 3. 24시간 캐시 및 시계열 히스토리 저장
+    // 3. 24시간 캐시 및 시계열 히스토리 저장 (로컬 + Supabase 영구 DB)
     setCachedRegionAnalysis(cacheKey, sanitized);
     const history =
       cacheKey === region
         ? getRegionHistory(region)
         : setCachedRegionAnalysis(region, sanitized);
+    await upsertRegionCacheToDb(cacheKey, region, sanitized, history);
 
     return NextResponse.json({
       result: sanitized,

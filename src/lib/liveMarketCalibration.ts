@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import realBacktestStats from '@/data/realBacktestStats.json';
+import { saveLiveStatsToDb } from '@/lib/supabaseStore';
 import { BacktestAggregateStats } from '@/types/analysis';
 
 const LIVE_STATS_CACHE_PATH = path.join('/tmp', 'ai-realestate-live-backtest.json');
@@ -202,6 +203,7 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
     };
 
     saveLiveBacktestPayload(updated);
+    await saveLiveStatsToDb(updated);
     return updated;
   } catch {
     return current;

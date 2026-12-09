@@ -99,6 +99,16 @@ export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
 export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
   {
     date: '2026-12-09',
+    version: 'v2.7',
+    title: 'Supabase 영구 DB 저장소 어댑터 연동',
+    impactBadge: '데이터 영구 보존',
+    items: [
+      '지역별 분석 결과·시계열 히스토리 영구 저장소(region_analysis_cache) 연동',
+      '매일 새벽 3시 청약홈 증분 수집 통계(live_backtest_snapshots) 재배포 후에도 영구 유지',
+    ],
+  },
+  {
+    date: '2026-12-09',
     version: 'v2.6',
     title: '국토부 브이월드(V-World) 공간정보 API 직접 연동',
     impactBadge: '지번 실측 연동',
