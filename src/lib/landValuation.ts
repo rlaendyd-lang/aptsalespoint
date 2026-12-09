@@ -1,5 +1,5 @@
 /**
- * 시행사 토지 매입 협상용 적정 땅값(대지 평당 상한선) 역산 계산기 (잔여법 기반)
+ * 시행사 토지 매입 협상용 적정 땅값(대지 평당 상한선) 역산 및 다필지 탄력 단가 계산기
  */
 
 export interface LandValuationInput {
@@ -26,27 +26,17 @@ export interface LandValuationResult {
   persuasionScript: string;
 }
 
-/**
- * 전용 84㎡(공급 약 34평) 분양가와 용적률을 바탕으로
- * 표준 건축비·간접비·금융비·시행이윤을 제외한 대지 평당 매입 상한선을 계산합니다.
- */
 export function calculateMaxLandPrice(
   regionName: string,
   input: LandValuationInput
 ): LandValuationResult {
-  const supplyPyeong = 34; // 전용 84㎡ 기준 평균 공급면적 34평
+  const supplyPyeong = 34;
   const salePricePerPyeong = Math.round(input.targetPrice84Manwon / supplyPyeong);
-
-  // 표준 도급 건축비 + 간접비·금융비·마케팅·시행 최소이윤 (연면적 평당 약 920만원 + 분양가의 약 22%)
   const buildAndIndirectPerFloorPyeong = 920 + salePricePerPyeong * 0.22;
-
-  // 연면적 평당 남는 토지 가용액 (분양가 - 공사/사업비)
   const residualPerFloorPyeong = Math.max(
     0,
     salePricePerPyeong - buildAndIndirectPerFloorPyeong
   );
-
-  // 대지 평당 상한선 = 연면적 가용액 * (용적률 / 100) * 전용률 보정(1.22)
   const effectiveFarRatio = Math.max(0.8, input.farPercent / 100);
   const maxLandPricePerPyeong = Math.max(
     50,
@@ -86,11 +76,127 @@ export function calculateMaxLandPrice(
   };
 }
 
+export type ParcelStatus = '미접촉' | '협의중' | '약정' | '계약완료' | '매각거부';
+export type ParcelImportance = '핵심(필수)' | '외곽(제척가능)';
+
 export interface LandParcelItem {
   id: string;
   region: string;
   lotNumber: string;
   areaPyeong: number;
   pricePerPyeong: number;
-  status: '미접촉' | '협의중' | '약정' | '계약완료';
+  status: ParcelStatus;
+  importance?: ParcelImportance;
+  ownerMemo?: string;
 }
+
+export interface MultiParcelSummary {
+  totalArea: number;
+  securedArea: number;
+  securedRate: number;
+  avgPrice: number;
+  securedAvgPrice: number;
+  /** 외곽 매각거부 필지를 제척했을 때의 유효 확보율 (%) */
+  effectiveRateAfterExclusion: number;
+  excludedRefusalArea: number;
+  coreRefusalCount: number;
+  /** 기확보 단가 반영 후 남은 필지에 줄 수 있는 평당 탄력 상한가 (만원) */
+  remainingFlexibleMaxPrice: number;
+  remainingArea: number;
+}
+
+/**
+ * 다필지 매입 현황 집계 + 외곽 제척 시뮬레이션 + 잔여 필지 탄력 상한가 계산
+ */
+export function summarizeMultiParcels(
+  parcels: LandParcelItem[],
+  targetMaxPerPyeong: number
+): MultiParcelSummary {
+  const totalArea = parcels.reduce((s, p) => s + p.areaPyeong, 0);
+  const securedParcels = parcels.filter(
+    (p) => p.status === '약정' || p.status === '계약완료'
+  );
+  const securedArea = securedParcels.reduce((s, p) => s + p.areaPyeong, 0);
+  const securedCost = securedParcels.reduce(
+    (s, p) => s + p.areaPyeong * p.pricePerPyeong,
+    0
+  );
+  const totalCost = parcels.reduce((s, p) => s + p.areaPyeong * p.pricePerPyeong, 0);
+
+  const securedRate =
+    totalArea > 0 ? Math.round((securedArea / totalArea) * 1000) / 10 : 0;
+  const avgPrice = totalArea > 0 ? Math.round(totalCost / totalArea) : 0;
+  const securedAvgPrice = securedArea > 0 ? Math.round(securedCost / securedArea) : 0;
+
+  // 외곽(제척가능)이면서 매각거부인 필지는 사업부지에서 빼고 계산 가능
+  const excludedRefusalArea = parcels
+    .filter(
+      (p) =>
+        p.status === '매각거부' &&
+        (p.importance === '외곽(제척가능)' || !p.importance)
+    )
+    .reduce((s, p) => s + p.areaPyeong, 0);
+
+  const coreRefusalCount = parcels.filter(
+    (p) => p.status === '매각거부' && p.importance === '핵심(필수)'
+  ).length;
+
+  const effectiveTotalArea = Math.max(0, totalArea - excludedRefusalArea);
+  const effectiveRateAfterExclusion =
+    effectiveTotalArea > 0
+      ? Math.round((securedArea / effectiveTotalArea) * 1000) / 10
+      : securedRate;
+
+  // 잔여 필지 탄력 상한가 계산:
+  // (유효 전체 면적 * 목표 상한 단가 - 기확보 총액) / 남은 미확보 면적
+  const remainingArea = Math.max(0, effectiveTotalArea - securedArea);
+  const totalBudget = effectiveTotalArea * targetMaxPerPyeong;
+  const remainingBudget = Math.max(0, totalBudget - securedCost);
+  const remainingFlexibleMaxPrice =
+    remainingArea > 0
+      ? Math.round(remainingBudget / remainingArea)
+      : targetMaxPerPyeong;
+
+  return {
+    totalArea,
+    securedArea,
+    securedRate,
+    avgPrice,
+    securedAvgPrice,
+    effectiveRateAfterExclusion,
+    excludedRefusalArea,
+    coreRefusalCount,
+    remainingFlexibleMaxPrice,
+    remainingArea,
+  };
+}
+
+/**
+ * 안 판다는 지주 설득용 우회 협상 카드 4종
+ */
+export const NEGOTIATION_ALTERNATIVES = [
+  {
+    title: '1. 계약금 소액 + 인허가 조건부 약정서(MOU)',
+    desc: '지금 당장 다 팔지 않더라도, 사업승인 조건부 약정서만 먼저 써주시면 잔금은 인허가 완료 시 지급해 세금과 매도 시점을 조율할 수 있습니다.',
+    copyText:
+      '지금 당장 잔금을 치르는 일반 매매가 아니라, 인허가 완료 시점에 잔금을 드리는 조건부 매매 약정으로 진행하면 양도 시점과 세금 부담을 훨씬 유리하게 맞추실 수 있습니다.',
+  },
+  {
+    title: '2. 현금 대신 신축 상가·아파트 대물변제(대토)',
+    desc: '월세나 임대소득이 끊기는 걸 걱정하는 지주에게 매각 대금 일부를 준공 후 상가·아파트 분양권으로 돌려드리는 방식입니다.',
+    copyText:
+      '땅값 전액을 현금으로 받으시는 대신 일부는 준공 후 새 아파트나 1층 상가로 대물변제 받으시면, 앞으로도 안정적인 월세·임대 수익을 계속 이어가실 수 있습니다.',
+  },
+  {
+    title: '3. 지주 공동사업(지분 참여) 전환',
+    desc: '토지를 현물 출자해 시행 이익을 함께 나누는 방식으로, 양도소득세 즉시 부담을 줄이고 개발 수익을 공유할 수 있습니다.',
+    copyText:
+      '단순 매각이 부담스러우시면 토지를 현물 출자 형태로 공동사업에 참여하셔서, 향후 분양 수익을 지분대로 함께 나누시는 방법도 검토 가능합니다.',
+  },
+  {
+    title: '4. 외곽 제척 설계 또는 95% 매도청구 안내',
+    desc: '외곽 필지라면 빼고 설계(제척)가 가능하며, 사업부지 95% 이상 확보 시 법적으로 매도청구(감정가 매수)가 진행됨을 정중히 안내합니다.',
+    copyText:
+      '주변 필지 대부분이 이미 약정에 참여하고 있어 95% 이상 확보 시 법적 매도청구 절차(감정평가 금액 기준)로 넘어가게 됩니다. 그 전에 원만한 협의 조건으로 매도하시는 편이 유리합니다.',
+  },
+];
