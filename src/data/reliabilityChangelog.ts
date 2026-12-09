@@ -76,13 +76,13 @@ export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
   },
   {
     id: 'nimby-infra-distance',
-    title: '5. 지번 기준 반경 2km 기피·가점 인프라 거리 채점',
-    sourceOrg: '상세 지번 정밀 스캔',
-    syncCycle: '조회 시 즉시 산출',
-    weightRole: '입지·인프라(30점) 가감 내역 투명 공개',
+    title: '5. 브이월드(V-World) 지번 GPS 좌표·용도지역 & 시설 직선거리 실측',
+    sourceOrg: '국토교통부 브이월드 공간정보 Open API',
+    syncCycle: '조회 시 지오코더 + 2D데이터 + 검색 API 실시간 호출',
+    weightRole: '입지·인프라(30점) 용도지역·기피/가점 거리 실측 반영',
     description:
-      '상업·문화·역세권·학군·산단 가점(+1~+5점)과 하수처리장·소각장·송전탑 등 기피시설 이격거리 감점(-1~-4점)을 항목별로 공개합니다.',
-    reliabilityLevel: '계량 보정',
+      '입력한 주소/지번을 GPS 위경도로 변환해 실제 용도지역(주거·녹지·관리지역)을 확인하고, 반경 내 학교·역·기피시설 직선거리(m)를 직접 계산합니다.',
+    reliabilityLevel: '공식 확정치',
   },
   {
     id: 'future-milestone-supply',
@@ -97,6 +97,17 @@ export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
 ];
 
 export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
+  {
+    date: '2026-12-09',
+    version: 'v2.6',
+    title: '국토부 브이월드(V-World) 공간정보 API 직접 연동',
+    impactBadge: '지번 실측 연동',
+    items: [
+      '지오코더 API를 통해 입력 주소·지번의 정확한 GPS 위·경도 좌표 자동 변환',
+      '2D데이터 API(LT_C_UQ111)로 해당 필지/중심지의 실제 용도지역 직접 조회',
+      '검색 API + Haversine 공식으로 주변 학교·역·마트·기피시설 실제 직선거리(m) 실측 반영',
+    ],
+  },
   {
     date: '2026-12-09',
     version: 'v2.5',

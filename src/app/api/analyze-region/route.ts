@@ -17,6 +17,7 @@ import {
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
 import { fetchOfficialPublicData } from '@/lib/publicDataApi';
 import { getScoreGradeInfo } from '@/lib/scoring';
+import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
 import { GroundingSource, RegionAnalysisResult } from '@/types/analysis';
 
 /**
@@ -199,14 +200,30 @@ export async function POST(request: NextRequest) {
 이 정확한 지번을 기준으로 반경 500m~2km 내 환경기초·기피시설(하수종말처리시설, 쓰레기소각장, 변전소, 대형 물류창고, 축사, 묘지 등)과의 이격 거리, 그리고 초등학교·역세권·고속도로 IC 접근성을 정밀 검색하여 입지 점수(30점)에 직접 가감 반영하세요.`
       : `상세 지번이 입력되지 않았습니다. "${region}" 읍·면·동 전체 평균 기준으로 평가하되, 하수종말처리시설·변전소 등 기피시설이나 역세권 이격 거리에 따라 실제 단지별 입지 점수 편차가 발생할 수 있음을 근거 텍스트(rationale)에 1줄 안내하세요.`;
 
-    // 권역별 최신 청약홈 실데이터 온도 + 시/군/구 과거 2020~2026 실제 청약 이력 + 국토부 실거래가 API 직접 조회
-    const [officialData] = await Promise.all([fetchOfficialPublicData(region)]);
+    // 권역별 최신 청약홈 실데이터 온도 + 시/군/구 과거 2020~2026 실제 청약 이력 + 국토부 실거래가 & 브이월드 공간정보 API 병렬 조회
+    const [officialData, vworldLandInfo] = await Promise.all([
+      fetchOfficialPublicData(region),
+      fetchVWorldLandSnapshot(region, lotAddress || undefined),
+    ]);
     const regionalPulse = getRegionalPulseForRegion(region);
     const histRecord = findHistoricalRegionStats(region);
     const histAdj = histRecord ? getHistoricalScoreAdjustment(histRecord) : null;
 
     const officialPromptBlock = officialData?.aptTradeAvg84
       ? `[국토부 아파트 매매 실거래가 Open API 직접 조회 확정치 (${officialData.dealYmd})]\n최근 실거래 ${officialData.aptTradeCount}건 기준 전용 84㎡ 환산 평균 실거래가는 ${officialData.aptTradeAvg84.toLocaleString('ko-KR')}만 원입니다. 인근 구축 시세(nearbyOldAvg84)와 가격 경쟁력 판단 시 이 확정 실거래가를 핵심 기준으로 삼으세요.`
+      : '';
+    const vworldPromptBlock = vworldLandInfo
+      ? `[브이월드 국토부 공간정보 API 직접 실측 데이터]\n- 기준 주소/좌표: ${vworldLandInfo.address} (${vworldLandInfo.lat}, ${vworldLandInfo.lng})\n- 확인된 용도지역: ${
+          vworldLandInfo.landUseZones.length > 0
+            ? vworldLandInfo.landUseZones.join(', ')
+            : '미확인'
+        }\n- GPS 직선거리(m) 실측 시설: ${
+          vworldLandInfo.nearbyMeasuredFacilities.length > 0
+            ? vworldLandInfo.nearbyMeasuredFacilities
+                .map((f) => `${f.name}(${f.category}, ${f.distanceMeters}m)`)
+                .join(', ')
+            : '반경 내 검색 결과 없음'
+        }\n위 실측 거리(m)와 용도지역을 positiveInfraFactors, nimbyFactors 및 입지 점수에 정확히 반영하세요.`
       : '';
     const pulsePromptBlock = regionalPulse
       ? `[최신 청약홈 실데이터 권역 온도 (${regionalPulse.sido})]\n최근 ${regionalPulse.sampleCount}개 주택형 기준 1순위 마감률 ${regionalPulse.rank1CloseRate}%, 평균 경쟁률 ${regionalPulse.avgCompetitionRate}:1입니다.`
@@ -222,6 +239,7 @@ ${targetPriceNote}
 
 ${getCurrentPolicyPromptBlock()}
 ${officialPromptBlock}
+${vworldPromptBlock}
 ${pulsePromptBlock}
 ${histPromptBlock}
 
@@ -356,14 +374,15 @@ ${histPromptBlock}
 
     sanitized.lotAddress = lotAddress || undefined;
     sanitized.precisionLevel = lotAddress ? 'lot' : 'dong';
-    if (officialData) {
+    if (officialData || vworldLandInfo) {
       sanitized.officialData = {
-        lawdCd: officialData.lawdCd,
-        dealYmd: officialData.dealYmd,
-        aptTradeAvg84: officialData.aptTradeAvg84,
-        aptTradeCount: officialData.aptTradeCount,
-        sourceLabel: officialData.sourceLabel,
-        yearlyTradeAvg84: officialData.yearlyTradeAvg84,
+        lawdCd: officialData?.lawdCd || '',
+        dealYmd: officialData?.dealYmd || '',
+        aptTradeAvg84: officialData?.aptTradeAvg84 ?? null,
+        aptTradeCount: officialData?.aptTradeCount ?? 0,
+        sourceLabel: officialData?.sourceLabel || '브이월드 공간정보 API',
+        yearlyTradeAvg84: officialData?.yearlyTradeAvg84,
+        vworldLandInfo: vworldLandInfo || undefined,
       };
     }
     if (sanitized.forecast5Y) {

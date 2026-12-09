@@ -241,6 +241,18 @@ export interface RegionAnalysisResult {
     sourceLabel: string;
     /** 과거 5년 연도별 국토부 실거래 84㎡ 환산 평균가 */
     yearlyTradeAvg84?: Array<{ year: number; avg84: number; count: number }>;
+    /** 브이월드 공간정보 API 실측 용도지역 및 시설 직선거리 */
+    vworldLandInfo?: {
+      address: string;
+      lat: number;
+      lng: number;
+      landUseZones: string[];
+      nearbyMeasuredFacilities: Array<{
+        name: string;
+        category: '학교' | '교통' | '상업·생활' | '기피시설';
+        distanceMeters: number;
+      }>;
+    };
   };
   /** 서버 캐시 응답 여부 */
   isCached?: boolean;

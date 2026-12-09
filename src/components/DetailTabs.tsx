@@ -88,6 +88,55 @@ export default function DetailTabs({ data }: DetailTabsProps) {
       {/* 탭 1: 정부·지자체 공고 & 미래 인프라 */}
       {activeTab === 'infra' && (
         <div className="space-y-4">
+          {/* 브이월드 공간정보 API 실측 용도지역 & 시설 직선거리 */}
+          {data.officialData?.vworldLandInfo && (
+            <div className="rounded-2xl border border-sky-500/40 bg-sky-500/10 p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-sky-300">
+                  국토부 브이월드(V-World) 공간정보 API 직접 실측 결과
+                </span>
+                <span className="text-[11px] text-slate-300 tabular-nums">
+                  {data.officialData.vworldLandInfo.address} ({data.officialData.vworldLandInfo.lat},{' '}
+                  {data.officialData.vworldLandInfo.lng})
+                </span>
+              </div>
+
+              {data.officialData.vworldLandInfo.landUseZones.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-slate-300">확인된 용도지역:</span>
+                  {data.officialData.vworldLandInfo.landUseZones.map((zone, i) => (
+                    <span
+                      key={i}
+                      className="rounded-lg border border-sky-400/40 bg-[#0F172A]/80 px-2 py-0.5 text-[11px] font-bold text-sky-200"
+                    >
+                      {zone}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {data.officialData.vworldLandInfo.nearbyMeasuredFacilities.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {data.officialData.vworldLandInfo.nearbyMeasuredFacilities.map((fac, idx) => (
+                    <span
+                      key={idx}
+                      className={`rounded-lg border px-2 py-1 text-[11px] font-semibold tabular-nums ${
+                        fac.category === '기피시설'
+                          ? 'border-rose-500/40 bg-rose-500/15 text-rose-200'
+                          : 'border-emerald-500/30 bg-[#0F172A]/80 text-emerald-200'
+                      }`}
+                    >
+                      {fac.name} ·{' '}
+                      {fac.distanceMeters >= 1000
+                        ? `${(fac.distanceMeters / 1000).toFixed(2)}km`
+                        : `${fac.distanceMeters}m`}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* 지자체 공고 타임라인 아코디언 */}
           <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 space-y-3">
             <div className="flex items-center gap-2">
