@@ -683,10 +683,10 @@ export default function RecommendSitesModal({
             </div>
             <div>
               <h2 className="text-lg font-extrabold text-white">
-                유망 개발 후보지 추천
+                유망 개발 후보지 추천 (5년 미래가치)
               </h2>
               <p className="text-xs sm:text-sm text-slate-300">
-                1,000세대+ 대단지 후보지 탐색 · 땅값 계산 · 토지 매입 도우미
+                지금은 낮지만 5년 뒤 80점+ 도약이 유력한 1,000세대+ 입지
               </p>
             </div>
           </div>
@@ -780,7 +780,9 @@ export default function RecommendSitesModal({
           {sites.length > 0 && (
             <div className="space-y-4">
               {sites.map((site, idx) => {
-                const grade = getScoreGradeInfo(site.expectedScore);
+                const curGrade = getScoreGradeInfo(site.currentScore);
+                const futGrade = getScoreGradeInfo(site.futureScore5Y);
+                const scoreDiff = site.futureScore5Y - site.currentScore;
                 const isRegOpen = expandedPublicIdx === idx;
                 const isHelperOpen = expandedHelperIdx === idx;
                 const fullQuery = site.representativeLot
@@ -813,11 +815,28 @@ export default function RecommendSitesModal({
                         </p>
                       </div>
 
-                      <span
-                        className={`rounded-xl border px-3 py-1.5 text-sm font-extrabold tabular-nums ${grade.bgClass} ${grade.borderClass} ${grade.colorClass}`}
-                      >
-                        예상 {site.expectedScore}점 ({grade.grade})
-                      </span>
+                      {/* 현재 점수 -> 5년 뒤 점수 변화 배지 */}
+                      <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                        <span
+                          className={`rounded-xl border px-2.5 py-1 text-xs font-bold ${curGrade.bgClass} ${curGrade.borderClass} ${curGrade.colorClass}`}
+                        >
+                          현재 {site.currentScore}점
+                        </span>
+                        <span className="text-slate-400 font-bold">→</span>
+                        <span
+                          className={`rounded-xl border px-3 py-1 text-sm font-extrabold ${futGrade.bgClass} ${futGrade.borderClass} ${futGrade.colorClass}`}
+                        >
+                          5년 뒤 {site.futureScore5Y}점 ({scoreDiff >= 0 ? `+${scoreDiff}` : scoreDiff}▲)
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* 왜 5년 뒤 80점 이상으로 오르는가? 핵심 개발 가치 박스 */}
+                    <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 p-3 text-sm leading-relaxed text-emerald-100">
+                      <strong className="text-emerald-300 block mb-0.5">
+                        📈 왜 5년 뒤 {site.futureScore5Y}점이 되나요? (개발 가치 근거)
+                      </strong>
+                      {site.scoreJumpReason}
                     </div>
 
                     <div className="space-y-2 rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3.5 text-sm leading-relaxed text-slate-200">

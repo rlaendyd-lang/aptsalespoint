@@ -367,7 +367,12 @@ export interface RecommendedSite {
   sampleAreaHint: string;
   /** 토지이음 조회용 구역 중심 대표 지번 (예: 칠곡리 285) */
   representativeLot?: string;
-  expectedScore: number;
+  /** 현재 시점 엄격 루브릭 기준 점수 (예: 55) */
+  currentScore: number;
+  /** 5년 뒤 정부 공시·인프라 반영 예상 점수 (예: 83) */
+  futureScore5Y: number;
+  /** 현재 점수가 낮지만 5년 뒤 80점+로 오르는 핵심 근거 */
+  scoreJumpReason: string;
   recommendedPrice84: string;
   catalystSummary: string;
   supplyGapReason: string;
