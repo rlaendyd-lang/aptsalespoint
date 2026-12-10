@@ -72,7 +72,13 @@ export default function PrintableSummarySheet({
               • 국토부 실거래가:{' '}
               {official.landAvgPerPyeongManwon
                 ? `평당 ${official.landAvgPerPyeongManwon.toLocaleString('ko-KR')}만 원`
-                : `84㎡ 환산 ${formatKoreanPrice(official.aptTradeAvg84)}`}
+                : `${
+                    data.propertyType === 'villa'
+                      ? '59㎡ 환산'
+                      : data.propertyType === 'officetel'
+                      ? '오피스텔'
+                      : '84㎡ 환산'
+                  } ${formatKoreanPrice(official.aptTradeAvg84)}`}
               {official.jeonseRatioPercent != null
                 ? ` (전세가율 ${official.jeonseRatioPercent}%)`
                 : ''}

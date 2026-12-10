@@ -564,6 +564,7 @@ ${histPromptBlock}
       vworldLandInfo: vworldLandInfo || undefined,
       deterministicNotes: deterministic.notes,
       populationTrend: deterministic.populationTrend,
+      futureIndicators: futureIndicators || undefined,
     };
     if (sanitized.forecast5Y) {
       sanitized.forecast5Y = {

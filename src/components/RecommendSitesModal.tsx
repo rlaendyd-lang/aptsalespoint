@@ -101,6 +101,7 @@ function parsePriceFromText(text: string): number {
 
 interface SiteLandHelperProps {
   site: RecommendedSite;
+  propertyType: PropertyType;
   parcels: LandParcelItem[];
   onSaveParcels: (next: LandParcelItem[]) => void;
   onToast: (msg: string) => void;
@@ -111,6 +112,7 @@ interface SiteLandHelperProps {
  */
 function SiteLandHelper({
   site,
+  propertyType,
   parcels,
   onSaveParcels,
   onToast,
@@ -245,7 +247,7 @@ function SiteLandHelper({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div className="space-y-1">
             <label className="block text-xs font-bold text-slate-300">
-              예상 분양가 (84㎡, 만원)
+              예상 {getPropertyTypeMeta(propertyType).recommendedPriceTitle} (만원)
             </label>
             <input
               type="text"
@@ -1183,6 +1185,7 @@ export default function RecommendSitesModal({
                     {isHelperOpen && (
                       <SiteLandHelper
                         site={site}
+                        propertyType={selectedPropertyType}
                         parcels={parcels}
                         onSaveParcels={saveParcels}
                         onToast={showToast}

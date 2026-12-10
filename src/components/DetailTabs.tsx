@@ -317,7 +317,13 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                     <p className="text-xs text-slate-200 mt-0.5">
                       {data.officialData.sourceLabel} · 최근 거래 {data.officialData.aptTradeCount}건
                       {data.officialData.aptJeonseAvg84
-                        ? ` · 전세 84㎡ ${formatKoreanPrice(data.officialData.aptJeonseAvg84)}`
+                        ? ` · 전세 ${
+                            data.propertyType === 'villa'
+                              ? '59㎡'
+                              : data.propertyType === 'officetel'
+                              ? '오피스텔'
+                              : '84㎡'
+                          } ${formatKoreanPrice(data.officialData.aptJeonseAvg84)}`
                         : ''}
                     </p>
                   </div>
@@ -367,6 +373,41 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                   <span className="text-[11px] text-slate-300">
                     {data.officialData.populationTrend.note}
                   </span>
+                </div>
+              )}
+
+              {(data.officialData.futureIndicators ||
+                data.officialData.vworldLandInfo?.urbanPlanSummary) && (
+                <div className="rounded-xl bg-[#0F172A]/75 border border-sky-500/30 p-2.5 space-y-1.5">
+                  <span className="block text-[11px] font-bold text-sky-300">
+                    5대 미래가치 선행지표 공식 API 실측 현황
+                  </span>
+                  <div className="flex flex-wrap gap-1.5 text-[11px]">
+                    {data.officialData.vworldLandInfo?.urbanPlanSummary && (
+                      <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-emerald-200 font-semibold">
+                        도시계획 고시:{' '}
+                        {data.officialData.vworldLandInfo.urbanPlanSummary.highlights
+                          .slice(0, 2)
+                          .join(', ')}
+                      </span>
+                    )}
+                    {data.officialData.futureIndicators?.recentPermitCount != null && (
+                      <span className="rounded-md border border-cyan-400/40 bg-cyan-500/15 px-2 py-0.5 text-cyan-200 font-semibold">
+                        건축HUB 인허가 {data.officialData.futureIndicators.recentPermitCount}건 (
+                        {data.officialData.futureIndicators.supplyPressureStatus || '보통'})
+                      </span>
+                    )}
+                    {data.officialData.futureIndicators?.unsoldHousingNote && (
+                      <span className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-amber-200 font-semibold">
+                        {data.officialData.futureIndicators.unsoldHousingNote}
+                      </span>
+                    )}
+                    {data.officialData.futureIndicators?.factoryRegistryNote && (
+                      <span className="rounded-md border border-violet-400/40 bg-violet-500/15 px-2 py-0.5 text-violet-200 font-semibold">
+                        {data.officialData.futureIndicators.factoryRegistryNote}
+                      </span>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -452,7 +493,17 @@ export default function DetailTabs({ data }: DetailTabsProps) {
 
                   <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-800 text-xs">
                     <div>
-                      <span className="block text-[10px] text-slate-400">전용 84㎡</span>
+                      <span className="block text-[10px] text-slate-400">
+                        {data.propertyType === 'villa'
+                          ? '전용 59㎡ 기준'
+                          : data.propertyType === 'officetel'
+                          ? '오피스텔 기준'
+                          : !data.propertyType ||
+                            data.propertyType === 'apt_large' ||
+                            data.propertyType === 'apt_small'
+                          ? '전용 84㎡'
+                          : '기준 매각·분양가'}
+                      </span>
                       <span className="font-bold text-emerald-400 tabular-nums">
                         {formatKoreanPrice(cx.price84)}
                       </span>

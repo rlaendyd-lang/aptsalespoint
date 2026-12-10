@@ -291,7 +291,7 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
               <button
                 type="button"
                 onClick={togglePlay}
-                className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/55 hover:bg-slate-950/45 transition group"
+                className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/20 hover:bg-slate-950/10 transition group"
               >
                 <span className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-slate-950 shadow-xl group-hover:scale-105 transition">
                   <Play className="h-8 w-8 ml-1 fill-current" />

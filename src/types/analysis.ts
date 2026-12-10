@@ -292,6 +292,14 @@ export interface RegionAnalysisResult {
         category: '학교' | '교통' | '상업·생활' | '기피시설';
         distanceMeters: number;
       }>;
+      /** 국토부 도시계획시설·지구단위계획 고시 요약 */
+      urbanPlanSummary?: {
+        districtUnitPlanCount: number;
+        unexecutedRoadCount: number;
+        unexecutedSchoolPublicCount: number;
+        unexecutedParkCount: number;
+        highlights: string[];
+      };
     };
     /** 공식 API 수치 기반 고정 채점 보정 메모 */
     deterministicNotes?: string[];
@@ -299,6 +307,18 @@ export interface RegionAnalysisResult {
     populationTrend?: {
       status: '유입' | '정체' | '유출';
       note: string;
+    };
+    /** 5대 미래가치 선행지표 실측 요약 (건축HUB·행안부·산단공·KOSIS) */
+    futureIndicators?: {
+      recentPermitCount?: number | null;
+      recentPermitTotalAreaSqm?: number | null;
+      populationStatNote?: string | null;
+      populationChangePercent?: number | null;
+      supplyPressureStatus?: '공급과잉경고' | '적정공급' | '공급공백수혜' | null;
+      factoryRegistryNote?: string | null;
+      unsoldHousingCount?: number | null;
+      unsoldHousingNote?: string | null;
+      activeSources: string[];
     };
   };
   /** 서버 캐시 응답 여부 */
