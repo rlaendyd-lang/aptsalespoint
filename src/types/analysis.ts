@@ -233,6 +233,8 @@ export interface RegionAnalysisResult {
     targetScore: number;
     catalyst: string;
   };
+  /** 지난 10년간(2016~2026) 해당 지역 핵심 고시·보도자료·커뮤니티 변곡점 */
+  historicalEvents10Y?: HistoricalEvent10Y[];
   /** 행정구역 경계 밖 실질 경쟁 생활권 비교 */
   crossBorderCompetitors?: CrossBorderCompetitor[];
   /** 초등학교 신설·배정 및 학군 수용 진단 */
@@ -360,6 +362,18 @@ export interface ScoringRubricItem {
   coreQuestion: string;
   plusFactors: string[];
   minusFactors: string[];
+}
+
+/** 지난 10년(2016~2026) 지역 핵심 고시·보도자료·커뮤니티 변곡점 */
+export interface HistoricalEvent10Y {
+  /** 발생 연도 (2016 ~ 2026) */
+  year: number;
+  /** 이벤트 구분 */
+  eventType: '고시·공고' | '보도자료' | '커뮤니티' | '인프라';
+  /** 핵심 내용 요약 */
+  title: string;
+  /** 당시 분양성 점수에 미친 영향 (-5 ~ +5점) */
+  scoreImpact: number;
 }
 
 /** 10년 전 ~ 현재 ~ 미래 10년 6개월 단위 시계열 포인트 */

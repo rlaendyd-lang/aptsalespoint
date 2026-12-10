@@ -1,4 +1,5 @@
 import { findHistoricalRegionStats } from '@/lib/historicalLookup';
+import { getPolicyContextForYear } from '@/lib/policyTimeline';
 import { getScoreGradeInfo } from '@/lib/scoring';
 import { HalfYearTrajectoryPoint, RegionAnalysisResult, ScoreGrade } from '@/types/analysis';
 
@@ -241,6 +242,8 @@ export function buildFiveYearTimelineAndForecast(
     tradeByYear.set(pt.year, { avg84: pt.avg84, count: pt.count });
   }
   const latestTradeAvg84 = data.officialData?.aptTradeAvg84 || 0;
+  const isMetro = /서울|경기|인천/.test(data.region);
+  const events10Y = data.historicalEvents10Y || [];
 
   for (let offset = -120; offset <= 120; offset += 6) {
     const yearMonth = formatYearMonth(baseDate, offset);
@@ -248,14 +251,30 @@ export function buildFiveYearTimelineAndForecast(
     const label = formatOffsetLabel(offset);
 
     if (offset < 0) {
-      // 과거 10년: 실제 청약홈 연도별 데이터 + 국토부 10년 연도별 실거래가 추이 합산 반영
+      // 과거 10년: 국토부 실거래가 + 청약홈 이력 + 연도별 부동산 정책 + 지역별 10년 고시·보도·커뮤니티 변곡점 합산
       const stepsBack = Math.abs(offset) / 6; // 1 ~ 20
       const locDelta = Math.min(11, Math.round(stepsBack * (avgInfraProgress > 60 ? 0.45 : 0.28)));
-      const policyDelta = Math.min(7, Math.round(stepsBack * (curPolicy >= 14 ? 0.32 : 0.2)));
+      let policyDelta = Math.min(7, Math.round(stepsBack * (curPolicy >= 14 ? 0.32 : 0.2)));
       let priceDelta = unsoldDecreasing
         ? Math.min(6, Math.round(stepsBack * 0.2))
         : -Math.min(5, Math.round(stepsBack * 0.16));
       let sentDelta = Math.min(6, Math.round(stepsBack * 0.22));
+
+      // 1) 해당 연도 실제 대한민국 부동산 정책(규제/완화/대출) 반영
+      const policyCtx = getPolicyContextForYear(pointYear, isMetro);
+      policyDelta -= Math.round(policyCtx.policyScoreDelta * 0.6);
+      sentDelta -= Math.round(policyCtx.macroSentimentDelta * 0.5);
+
+      // 2) 해당 연도 지역별 실제 고시·공고·보도자료·커뮤니티 변곡점 반영
+      const matchedEvent = events10Y.find((ev) => ev.year === pointYear);
+      if (matchedEvent) {
+        const impact = Math.max(-5, Math.min(5, Math.round(matchedEvent.scoreImpact)));
+        if (matchedEvent.eventType === '고시·공고' || matchedEvent.eventType === '인프라') {
+          policyDelta -= impact;
+        } else {
+          sentDelta -= impact;
+        }
+      }
 
       const realTradeYear = tradeByYear.get(pointYear);
       if (realTradeYear && latestTradeAvg84 > 0) {
@@ -292,6 +311,9 @@ export function buildFiveYearTimelineAndForecast(
       };
 
       const parts: string[] = [];
+      if (matchedEvent) {
+        parts.push(`[${matchedEvent.eventType} ${pointYear}년] ${matchedEvent.title}`);
+      }
       if (realTradeYear) {
         parts.push(
           `[국토부 실거래 ${pointYear}년] 84㎡ ${formatManwon(realTradeYear.avg84)} (${realTradeYear.count}건)`
@@ -302,6 +324,7 @@ export function buildFiveYearTimelineAndForecast(
           `[청약홈 ${pointYear}년] ${realYearStat.complexes}개 단지 · 1순위 마감 ${realYearStat.closeRate}% (${realYearStat.avgComp}:1)`
         );
       }
+      parts.push(`[정책] ${policyCtx.label}`);
 
       let catalyst = parts.join(' · ');
       if (!catalyst) {

@@ -99,6 +99,16 @@ export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
 export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
   {
     date: '2026-12-10',
+    version: 'v3.1',
+    title: '10년 부동산 정책 연표 & 지역별 10년 고시·보도·커뮤니티 변곡점 통합',
+    impactBadge: '10년 풀데이터 완성',
+    items: [
+      '2016~2026년 대한민국 연도별 부동산 정책(11·3/8·2/9·13/12·16/6·17/1·3/DSR) 과거 점수 직접 가감',
+      '지역별 지난 10년(2016~2026) 실제 고시·보도자료·커뮤니티 변곡점(historicalEvents10Y) 검색·반영',
+    ],
+  },
+  {
+    date: '2026-12-10',
     version: 'v3.0',
     title: '과거 10년 실거래 사이클 & 미래 10년 장기 예측 전면 개편',
     impactBadge: '20년 장기 체계',

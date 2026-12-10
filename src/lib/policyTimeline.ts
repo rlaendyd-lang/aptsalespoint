@@ -1,6 +1,6 @@
 /**
- * 대한민국 연도별 국토교통부 공시 및 핵심 부동산 정책 컨텍스트 (2020 ~ 2026)
- * - 과거 백테스팅 시 해당 공고 연도의 정책 환경 반영
+ * 대한민국 10년 연도별 국토교통부 공시 및 핵심 부동산 정책 연표 (2016 ~ 2026)
+ * - 과거 10년(-120개월) 시계열 채점 시 해당 연도의 실제 정책·금리·규제 환경 직접 반영
  * - 현재(2026년 12월) 실시간 지역 분석 시 현행 정책 반영
  */
 
@@ -15,16 +15,75 @@ export interface PolicyContext {
 }
 
 export function getPolicyContextForYear(year: number, isMetro: boolean): PolicyContext {
-  if (year <= 2021) {
+  if (year <= 2016) {
     return {
       year,
-      label: '규제지역 확대 및 초저금리 유동성기 (6·17/7·10 대책, 분상제)',
+      label: '11·3 부동산 대책 (조정대상지역 도입 · 저금리 분양 활황)',
       keyPolicies: [
-        '수도권 대부분 및 지방 주요 지역 조정대상·투기과열지구 지정',
-        '민간택지 분양가상한제 및 전매제한·실거주의무 강화',
-        '초저금리 유동성 및 생애최초/신혼부부 특별공급 확대',
+        '11·3 대책: 서울·과천·경기 일부 및 부산·세종 조정대상지역 지정 및 전매제한 강화',
+        '1%대 초저금리 기조 속 청약 1순위 자격 완화 효과 지속',
       ],
-      policyScoreDelta: isMetro ? 2 : 1,
+      policyScoreDelta: isMetro ? 1 : 2,
+      macroSentimentDelta: 3,
+    };
+  }
+  if (year === 2017) {
+    return {
+      year,
+      label: '8·2 부동산 대책 (투기과열지구 부활 · LTV/DTI 40% 규제)',
+      keyPolicies: [
+        '8·2 대책: 서울 전역·과천·세종 투기과열지구 지정 및 재건축 조합원 지위 양도 제한',
+        '다주택자 양도세 중과 예고 및 LTV·DTI 40% 강화',
+      ],
+      policyScoreDelta: isMetro ? -1 : 1,
+      macroSentimentDelta: isMetro ? 2 : 1,
+    };
+  }
+  if (year === 2018) {
+    return {
+      year,
+      label: '9·13 부동산 대책 (종부세 강화 · 3기 신도시 발표)',
+      keyPolicies: [
+        '9·13 대책: 규제지역 내 유주택자 주담대 제한 및 종부세율 인상',
+        '수도권 3기 신도시(남양주 왕숙·하남 교산·인천 계양·과천) 1·2차 입지 발표',
+      ],
+      policyScoreDelta: isMetro ? 0 : 1,
+      macroSentimentDelta: 1,
+    };
+  }
+  if (year === 2019) {
+    return {
+      year,
+      label: '12·16 부동산 대책 (15억 초과 주담대 금지 · 민간 분상제)',
+      keyPolicies: [
+        '12·16 대책: 시가 15억 초과 아파트 주담대 금지 및 민간택지 분양가상한제 확대',
+        'GTX-A 착공 및 신도시 광역교통 개선대책 발표',
+      ],
+      policyScoreDelta: isMetro ? 1 : 0,
+      macroSentimentDelta: isMetro ? 2 : 0,
+    };
+  }
+  if (year === 2020) {
+    return {
+      year,
+      label: '6·17 / 7·10 대책 · 임대차 3법 (전국 규제지역 확대)',
+      keyPolicies: [
+        '수도권 대부분 및 지방 주요 도심 조정대상·투기과열지구 대거 지정',
+        '임대차 3법 시행 및 초저금리(0.5%) 속 비규제·지방 풍선효과 확산',
+      ],
+      policyScoreDelta: isMetro ? 1 : 2,
+      macroSentimentDelta: 4,
+    };
+  }
+  if (year === 2021) {
+    return {
+      year,
+      label: '2·4 공급대책 · 가계부채 총량관리 (역대 분양 흥행 정점)',
+      keyPolicies: [
+        '2·4 대책: 도심 공공주택 복합사업 및 3기 신도시 사전청약 개시',
+        '하반기 가계부채 총량규제 및 기준금리 인상 시작 전 청약 열기 최고조',
+      ],
+      policyScoreDelta: 2,
       macroSentimentDelta: 5,
     };
   }

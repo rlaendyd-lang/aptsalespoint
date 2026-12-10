@@ -10,6 +10,7 @@ export const REGION_ANALYSIS_JSON_SCHEMA = {
     'scores',
     'forecast5Y',
     'forecast10Y',
+    'historicalEvents10Y',
     'crossBorderCompetitors',
     'schoolCapacity',
     'positiveInfraFactors',
@@ -108,6 +109,20 @@ export const REGION_ANALYSIS_JSON_SCHEMA = {
         catalyst: {
           type: 'string',
           description: '10년 뒤 장기 도시계획·광역교통·인구구조 반영 핵심 근거 1~2문장',
+        },
+      },
+    },
+    historicalEvents10Y: {
+      type: 'array',
+      description: '지난 10년(2016~2026) 동안 이 지역 분양성에 큰 영향을 준 실제 고시·공고, 보도자료, 커뮤니티 여론 변곡점 4~6건',
+      items: {
+        type: 'object',
+        required: ['year', 'eventType', 'title', 'scoreImpact'],
+        properties: {
+          year: { type: 'number', description: '발생 연도 (2016~2026 정수)' },
+          eventType: { type: 'string', enum: ['고시·공고', '보도자료', '커뮤니티', '인프라'] },
+          title: { type: 'string', description: '당시 실제 사건·고시·보도·여론 요약' },
+          scoreImpact: { type: 'number', description: '당시 점수 영향 (-5 ~ +5)' },
         },
       },
     },
