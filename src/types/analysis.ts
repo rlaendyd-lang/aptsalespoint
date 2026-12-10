@@ -4,8 +4,14 @@
 
 export type ScoreGrade = '최우수' | '양호' | '조건부' | '고위험';
 
-/** 분석 대상 부동산 유형 (5종) */
-export type PropertyType = 'apt_large' | 'apt_small' | 'villa' | 'house' | 'land';
+/** 분석 대상 부동산 유형 (6종) */
+export type PropertyType =
+  | 'apt_large'
+  | 'apt_small'
+  | 'villa'
+  | 'house'
+  | 'land'
+  | 'factory_warehouse';
 
 export interface CategoryScore {
   /** 항목별 획득 점수 */

@@ -55,7 +55,7 @@ function extractXmlItems(
     const block = m[1];
     const amtMatch = block.match(/<dealAmount>\s*([^<]+?)\s*<\/dealAmount>/);
     const areaMatch =
-      propertyType === 'land'
+      propertyType === 'land' || propertyType === 'factory_warehouse'
         ? block.match(/<dealArea>\s*([^<]+?)\s*<\/dealArea>/)
         : propertyType === 'house'
         ? block.match(/<totalFloorAr>\s*([^<]+?)\s*<\/totalFloorAr>/) ||
@@ -90,6 +90,11 @@ function getTradeEndpoint(propertyType: PropertyType): { url: string; label: str
         url: 'https://apis.data.go.kr/1613000/RTMSDataSvcSHTrade/getRTMSDataSvcSHTrade',
         label: '단독·다가구 실거래가',
       };
+    case 'factory_warehouse':
+      return {
+        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade',
+        label: '공장·물류 부지(토지) 실거래가',
+      };
     case 'land':
       return {
         url: 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade',
@@ -110,6 +115,7 @@ function getRentEndpoint(propertyType: PropertyType): string | null {
     case 'house':
       return 'https://apis.data.go.kr/1613000/RTMSDataSvcSHRent/getRTMSDataSvcSHRent';
     case 'land':
+    case 'factory_warehouse':
       return null;
     default:
       return 'https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent';
@@ -143,10 +149,11 @@ async function fetchSingleMonthTradeAvg(
     const trades = extractXmlItems(xmlText, propertyType);
     if (trades.length === 0) return null;
 
-    if (propertyType === 'land') {
-      // 토지는 1평(3.3058㎡)당 가격(만원) 계산
+    if (propertyType === 'land' || propertyType === 'factory_warehouse') {
+      // 토지 및 공장·물류창고 부지는 1평(3.3058㎡)당 가격(만원) 계산
+      const minArea = propertyType === 'factory_warehouse' ? 150 : 30;
       const perPyeongList = trades
-        .filter((t) => t.area >= 30 && t.area <= 10000)
+        .filter((t) => t.area >= minArea && t.area <= 50000)
         .map((t) => (t.dealAmount / t.area) * 3.3058);
       const list = perPyeongList.length > 0 ? perPyeongList : trades.map((t) => (t.dealAmount / t.area) * 3.3058);
       const avgPerPyeong = Math.round(list.reduce((a, b) => a + b, 0) / list.length);
@@ -329,7 +336,11 @@ export async function fetchOfficialPublicData(
   if (!tradeAvg84 && yearlyTradeAvg84.length === 0) return null;
 
   const jeonseRatioPercent =
-    propertyType !== 'land' && tradeAvg84 && jeonseAvg84 && tradeAvg84 > 0
+    propertyType !== 'land' &&
+    propertyType !== 'factory_warehouse' &&
+    tradeAvg84 &&
+    jeonseAvg84 &&
+    tradeAvg84 > 0
       ? Number(((jeonseAvg84 / tradeAvg84) * 100).toFixed(1))
       : null;
 

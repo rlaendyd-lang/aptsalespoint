@@ -84,7 +84,8 @@ export function applyDeterministicCalibration(
         notes.push(`[빌라] 전세가율 ${ratio}% (보통 수준 · 0점)`);
       }
     }
-  } else if (propertyType === 'land') {
+  } else if (propertyType === 'land' || propertyType === 'factory_warehouse') {
+    const tag = propertyType === 'factory_warehouse' ? '[공장·물류]' : '[토지]';
     if (
       officialData?.landAvgPerPyeongManwon &&
       vworldInfo?.officialLandPricePerPyeongManwon &&
@@ -99,15 +100,15 @@ export function applyDeterministicCalibration(
       if (multiple >= 5.0) {
         priceDelta -= 2;
         notes.push(
-          `[토지] 공시지가 대비 실거래가 ${multiple}배 (고평가 경계 · -2점)`
+          `${tag} 공시지가 대비 실거래가 ${multiple}배 (고평가 경계 · -2점)`
         );
       } else if (multiple <= 3.0) {
         priceDelta += 2;
         notes.push(
-          `[토지] 공시지가 대비 실거래가 ${multiple}배 (적정 매입 구간 · +2점)`
+          `${tag} 공시지가 대비 실거래가 ${multiple}배 (적정 매입 구간 · +2점)`
         );
       } else {
-        notes.push(`[토지] 공시지가 대비 실거래가 ${multiple}배 (보통 · 0점)`);
+        notes.push(`${tag} 공시지가 대비 실거래가 ${multiple}배 (보통 · 0점)`);
       }
     }
   } else if (officialData?.jeonseRatioPercent != null) {
@@ -167,7 +168,16 @@ export function applyDeterministicCalibration(
     }
 
     // 3. 브이월드 용도지역 & 인허가 규제지역 채점
-    if (propertyType === 'land' || propertyType === 'house') {
+    if (propertyType === 'factory_warehouse') {
+      const zoneText = vworldInfo.landUseZones.join(' ');
+      if (/공업|계획관리|유통/.test(zoneText)) {
+        policyDelta += 3;
+        notes.push(`[공장·물류 최적] 용도지역(${zoneText}) 인허가 유리 (+3점)`);
+      } else if (/전용주거|제1종일반주거|보전|농림|자연환경/.test(zoneText)) {
+        policyDelta -= 4;
+        notes.push(`[공장·물류 제한] 용도지역(${zoneText}) 입지 불가/매우 엄격 (-4점)`);
+      }
+    } else if (propertyType === 'land' || propertyType === 'house') {
       const zoneText = vworldInfo.landUseZones.join(' ');
       if (/주거|상업|계획관리/.test(zoneText)) {
         policyDelta += 2;
@@ -179,7 +189,8 @@ export function applyDeterministicCalibration(
     }
 
     if (vworldInfo.regulatoryAlerts && vworldInfo.regulatoryAlerts.length > 0) {
-      const penalty = propertyType === 'land' ? 4 : 2;
+      const penalty =
+        propertyType === 'land' || propertyType === 'factory_warehouse' ? 4 : 2;
       policyDelta -= penalty;
       notes.push(
         `브이월드 규제지역(${vworldInfo.regulatoryAlerts.join(', ')}) 확인 · 인허가 주의 (정책 -${penalty}점)`
@@ -202,7 +213,11 @@ export function applyDeterministicCalibration(
   }
 
   // 5. 준공 20년 이상 노후 비율 (아파트: 갈아타기 수요, 빌라: 정비·모아타운 기대감)
-  if (officialData?.aging20PlusRatioPercent != null && propertyType !== 'land') {
+  if (
+    officialData?.aging20PlusRatioPercent != null &&
+    propertyType !== 'land' &&
+    propertyType !== 'factory_warehouse'
+  ) {
     const aging = officialData.aging20PlusRatioPercent;
     if (propertyType === 'villa') {
       if (aging >= 60) {

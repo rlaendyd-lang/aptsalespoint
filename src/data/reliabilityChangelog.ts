@@ -99,6 +99,17 @@ export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
 export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
   {
     date: '2026-12-10',
+    version: 'v3.3',
+    title: '공장 및 물류창고 부지 전용 10년 실거래·용도지역 채점 추가',
+    impactBadge: '6대 전 유형 확장',
+    items: [
+      '공장·물류창고 부지 유형 추가 및 국토부 부지 실거래가(150㎡ 이상 중대형 필지) 10년 추이 연동',
+      '준공업·일반공업·계획관리지역 최적 가점(+3점) 및 주거전용·보전관리·농림·그린벨트·상수원 감점(-4점)',
+      '고속도로 IC 접근성, 대형 화물차 진입, 공시지가 대비 부지 매입 배수 평가 반영',
+    ],
+  },
+  {
+    date: '2026-12-10',
     version: 'v3.2',
     title: '5대 부동산 유형별 10년 실거래 API & 전용 채점 체계 구축',
     impactBadge: '전 유형 실데이터화',

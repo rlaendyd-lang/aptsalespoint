@@ -410,7 +410,7 @@ export default function HomePage() {
               {getPropertyTypeMeta(propertyType).description}
             </span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
             {PROPERTY_TYPES.map((pt) => {
               const active = propertyType === pt.id;
               return (
