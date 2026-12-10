@@ -2,7 +2,12 @@
 
 import { Sliders, RotateCcw } from 'lucide-react';
 import { DEFAULT_WEIGHTS, formatKoreanPrice } from '@/lib/scoring';
-import { ProjectOptionConfig, RegionAnalysisResult, WeightConfig } from '@/types/analysis';
+import {
+  ProjectOptionConfig,
+  PropertyType,
+  RegionAnalysisResult,
+  WeightConfig,
+} from '@/types/analysis';
 
 interface InteractiveSimulatorProps {
   data: RegionAnalysisResult;
@@ -16,8 +21,184 @@ interface InteractiveSimulatorProps {
   onReset: () => void;
 }
 
+interface SimulatorTypeProfile {
+  title: string;
+  priceTitle: string;
+  benchmarkPrefix: string;
+  secondaryPrefix: string;
+  isPerPyeong: boolean;
+  priceMultiplier: number;
+  weightLabels: Record<keyof WeightConfig, string>;
+  optionTitle: string;
+  opt1Label: string;
+  opt1Choices: [string, string];
+  opt2Label: string;
+  opt2Choices: [string, string, string];
+  opt3Label: string;
+  opt3Choices: [string, string];
+}
+
+function getSimulatorTypeProfile(propertyType: PropertyType = 'apt_large'): SimulatorTypeProfile {
+  switch (propertyType) {
+    case 'villa':
+      return {
+        title: '빌라·다세대 목표 분양가 & 가중치 시뮬레이터',
+        priceTitle: '목표 분양가 (전용 59㎡ · 투룸/쓰리룸 기준)',
+        benchmarkPrefix: '인근 신축 빌라 평균',
+        secondaryPrefix: '구축 빌라 평균',
+        isPerPyeong: false,
+        priceMultiplier: 0.62,
+        weightLabels: {
+          locationInfra: '역세권·생활편의',
+          priceSupply: '분양가·전세가율',
+          policyDev: '정비·도시계획',
+          sentimentMomentum: '환금성·임대수요',
+        },
+        optionTitle: '빌라 사업성 · 주차 · 입지 조건 (분양·임대 보정)',
+        opt1Label: '안심전세·보증한도',
+        opt1Choices: ['일반 분양', 'HUG 보증기준 (+4점)'],
+        opt2Label: '세대당 주차·규모',
+        opt2Choices: ['협소 (-4)', '1:1 주차', '자주식·다동 (+4)'],
+        opt3Label: '역세권 도보권',
+        opt3Choices: ['비역세권', '초역세권 (+3)'],
+      };
+    case 'house':
+      return {
+        title: '단독·다가구 목표 매각가 & 가중치 시뮬레이터',
+        priceTitle: '목표 매각가 (대지 60평 + 주택 기준)',
+        benchmarkPrefix: '인근 신축 단독 평균',
+        secondaryPrefix: '구축 단독 평균',
+        isPerPyeong: false,
+        priceMultiplier: 1.15,
+        weightLabels: {
+          locationInfra: '주거쾌적·도로접면',
+          priceSupply: '토지·건축 가성비',
+          policyDev: '지구단위·규제',
+          sentimentMomentum: '실거주·세컨 수요',
+        },
+        optionTitle: '단독주택 입지 · 도로 · 기반시설 조건',
+        opt1Label: '기반시설(상하수·가스)',
+        opt1Choices: ['미인입', '완비 (+4점)'],
+        opt2Label: '대지·도로 여건',
+        opt2Choices: ['협소도로 (-4)', '6m 도로', '코너·8m+ (+4)'],
+        opt3Label: '남향·조망권',
+        opt3Choices: ['일반', '정남향·조망 (+3)'],
+      };
+    case 'land':
+      return {
+        title: '소규모 토지 목표 매각가 & 가중치 시뮬레이터',
+        priceTitle: '목표 토지 매각가 (평당 만원 기준)',
+        benchmarkPrefix: '인근 토지 실거래 평균',
+        secondaryPrefix: '공시지가 환산 기준',
+        isPerPyeong: true,
+        priceMultiplier: 1,
+        weightLabels: {
+          locationInfra: '도로접면·용도지역',
+          priceSupply: '실거래·공시가 격차',
+          policyDev: '개발호재·인허가',
+          sentimentMomentum: '지가상승 모멘텀',
+        },
+        optionTitle: '토지 형상 · 도로 · 인허가 여건 (환금성 보정)',
+        opt1Label: '인허가·전용 용이성',
+        opt1Choices: ['규제·절차 보통', '즉시 건축가능 (+4점)'],
+        opt2Label: '도로 접면·필지규모',
+        opt2Choices: ['맹지·협소 (-4)', '4m 도로접', '2차선+·정형 (+4)'],
+        opt3Label: '토목·평탄지 여부',
+        opt3Choices: ['경사·성토', '완전 평탄지 (+3)'],
+      };
+    case 'factory_warehouse':
+      return {
+        title: '공장·물류창고 목표가 & 가중치 시뮬레이터',
+        priceTitle: '목표 개발·매각가 (연면적 평당 기준)',
+        benchmarkPrefix: '인근 물류·산단 평균',
+        secondaryPrefix: '유사 부지 평균',
+        isPerPyeong: true,
+        priceMultiplier: 1,
+        weightLabels: {
+          locationInfra: 'IC·물류 교통망',
+          priceSupply: '지가·건축원가',
+          policyDev: '산단·물류 인허가',
+          sentimentMomentum: '화주·임차 수요',
+        },
+        optionTitle: '물류·산업시설 교통 · 진입 · 설비 조건',
+        opt1Label: 'IC·고속도로 접근',
+        opt1Choices: ['15분 이상', 'IC 10분 내 (+4점)'],
+        opt2Label: '부지·물류센터 규모',
+        opt2Choices: ['소형 창고 (-4)', '중형 일반', '대형 복합물류 (+4)'],
+        opt3Label: '트레일러·층고 여건',
+        opt3Choices: ['일반 사양', '대형차·층고10m+ (+3)'],
+      };
+    case 'data_center':
+      return {
+        title: '데이터센터·AI시설 목표가 & 가중치 시뮬레이터',
+        priceTitle: '목표 개발·매각가 (연면적 평당 기준)',
+        benchmarkPrefix: '인근 첨단시설 기준가',
+        secondaryPrefix: '권역 벤치마크',
+        isPerPyeong: true,
+        priceMultiplier: 1,
+        weightLabels: {
+          locationInfra: '전력·변전소·용수',
+          priceSupply: '부지·전력단가',
+          policyDev: '분산에너지법·규제',
+          sentimentMomentum: 'AI·클라우드 수요',
+        },
+        optionTitle: '데이터센터 전력계통 · 수전용량 · 입지 조건',
+        opt1Label: '전력계통영향평가',
+        opt1Choices: ['협의 진행', '변전소 여유·통과 (+4점)'],
+        opt2Label: '수전 용량 규모',
+        opt2Choices: ['10MW 미만 (-4)', '20~40MW', '40MW+ 하이퍼 (+4)'],
+        opt3Label: '민원·비주거 격리',
+        opt3Choices: ['주거 인접', '산단·민원Zero (+3)'],
+      };
+    case 'apt_small':
+    case 'apt_large':
+    default:
+      return {
+        title: '목표 분양가 & 가중치 시뮬레이터',
+        priceTitle: '목표 분양가 (전용 84㎡ 기준)',
+        benchmarkPrefix: '인근 신축 평균',
+        secondaryPrefix: '구축 평균',
+        isPerPyeong: false,
+        priceMultiplier: 1,
+        weightLabels: {
+          locationInfra: '입지·인프라',
+          priceSupply: '가격·수급',
+          policyDev: '정책·개발',
+          sentimentMomentum: '심리·모멘텀',
+        },
+        optionTitle: '사업 방식 · 세대수 · 브랜드 조건 (청약 흥행 보정)',
+        opt1Label: '분양가 상한제',
+        opt1Choices: ['일반 민간', '분상제 (+4점)'],
+        opt2Label: '예상 세대수',
+        opt2Choices: ['500미만 (-4)', '500~999', '1,000+ (+4)'],
+        opt3Label: '시공사 브랜드',
+        opt3Choices: ['일반 중견', '1군 브랜드 (+3)'],
+      };
+  }
+}
+
+function formatTypePrice(
+  raw84PriceManwon: number,
+  propertyType: PropertyType,
+  profile: SimulatorTypeProfile,
+  officialLandPerPyeong?: number | null
+): string {
+  if (profile.isPerPyeong) {
+    // 토지·공장·데이터센터는 평당 만원 단위로 직관적 환산 표시
+    const basePerPyeong =
+      propertyType === 'land'
+        ? officialLandPerPyeong || Math.max(80, Math.round(raw84PriceManwon / 120))
+        : propertyType === 'factory_warehouse'
+        ? Math.max(350, Math.round(raw84PriceManwon / 75))
+        : Math.max(1200, Math.round(raw84PriceManwon / 28));
+    return `평당 ${basePerPyeong.toLocaleString('ko-KR')}만 원`;
+  }
+  const scaled = Math.round((raw84PriceManwon * profile.priceMultiplier) / 500) * 500;
+  return formatKoreanPrice(scaled);
+}
+
 /**
- * 인터랙티브 목표 분양가(84㎡) & 4대 항목 가중치 시뮬레이터
+ * 부동산 유형별 맞춤형 목표가 & 4대 항목 가중치 시뮬레이터
  */
 export default function InteractiveSimulator({
   data,
@@ -30,9 +211,43 @@ export default function InteractiveSimulator({
   onChangeProjectOptions,
   onReset,
 }: InteractiveSimulatorProps) {
+  const propertyType: PropertyType = data.propertyType || 'apt_large';
+  const profile = getSimulatorTypeProfile(propertyType);
+
   const benchmark = data.priceBenchmark.nearbyNewAvg84 || 50000;
-  const minPrice = Math.max(20000, Math.round((benchmark * 0.65) / 500) * 500);
+  const minPrice = Math.max(15000, Math.round((benchmark * 0.65) / 500) * 500);
   const maxPrice = Math.round((benchmark * 1.35) / 500) * 500;
+
+  const officialLandPyeong = data.officialData?.landAvgPerPyeongManwon;
+  const displayTarget = profile.isPerPyeong
+    ? formatTypePrice(
+        targetPrice84,
+        propertyType,
+        profile,
+        officialLandPyeong
+          ? Math.round(officialLandPyeong * (targetPrice84 / benchmark))
+          : null
+      )
+    : formatTypePrice(targetPrice84, propertyType, profile);
+
+  const displayBenchmark = formatTypePrice(benchmark, propertyType, profile, officialLandPyeong);
+  const displaySecondary = profile.isPerPyeong
+    ? propertyType === 'land' && data.officialData?.vworldLandInfo?.officialLandPricePerPyeongManwon
+      ? `평당 ${data.officialData.vworldLandInfo.officialLandPricePerPyeongManwon.toLocaleString('ko-KR')}만 원`
+      : formatTypePrice(data.priceBenchmark.nearbyOldAvg84 || benchmark * 0.75, propertyType, profile)
+    : formatTypePrice(data.priceBenchmark.nearbyOldAvg84, propertyType, profile);
+  const displayMin = formatTypePrice(
+    minPrice,
+    propertyType,
+    profile,
+    officialLandPyeong ? Math.round(officialLandPyeong * 0.65) : null
+  );
+  const displayMax = formatTypePrice(
+    maxPrice,
+    propertyType,
+    profile,
+    officialLandPyeong ? Math.round(officialLandPyeong * 1.35) : null
+  );
 
   const weightSum =
     weights.locationInfra +
@@ -55,10 +270,30 @@ export default function InteractiveSimulator({
     defaultVal: number;
     accent: string;
   }> = [
-    { key: 'locationInfra', label: '입지·인프라', defaultVal: DEFAULT_WEIGHTS.locationInfra, accent: 'accent-emerald-500' },
-    { key: 'priceSupply', label: '가격·수급', defaultVal: DEFAULT_WEIGHTS.priceSupply, accent: 'accent-sky-500' },
-    { key: 'policyDev', label: '정책·개발', defaultVal: DEFAULT_WEIGHTS.policyDev, accent: 'accent-violet-500' },
-    { key: 'sentimentMomentum', label: '심리·모멘텀', defaultVal: DEFAULT_WEIGHTS.sentimentMomentum, accent: 'accent-amber-500' },
+    {
+      key: 'locationInfra',
+      label: profile.weightLabels.locationInfra,
+      defaultVal: DEFAULT_WEIGHTS.locationInfra,
+      accent: 'accent-emerald-500',
+    },
+    {
+      key: 'priceSupply',
+      label: profile.weightLabels.priceSupply,
+      defaultVal: DEFAULT_WEIGHTS.priceSupply,
+      accent: 'accent-sky-500',
+    },
+    {
+      key: 'policyDev',
+      label: profile.weightLabels.policyDev,
+      defaultVal: DEFAULT_WEIGHTS.policyDev,
+      accent: 'accent-violet-500',
+    },
+    {
+      key: 'sentimentMomentum',
+      label: profile.weightLabels.sentimentMomentum,
+      defaultVal: DEFAULT_WEIGHTS.sentimentMomentum,
+      accent: 'accent-amber-500',
+    },
   ];
 
   return (
@@ -69,9 +304,7 @@ export default function InteractiveSimulator({
             <Sliders className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white">
-              목표 분양가 &amp; 가중치 시뮬레이터
-            </h3>
+            <h3 className="text-sm font-bold text-white">{profile.title}</h3>
             <p className="text-[11px] text-slate-400">
               슬라이더 조정 시 종합 점수와 등급이 실시간 변동됩니다
             </p>
@@ -88,22 +321,22 @@ export default function InteractiveSimulator({
         </button>
       </div>
 
-      {/* 1. 목표 분양가 슬라이더 (전용 84㎡ 기준) */}
+      {/* 1. 목표가 슬라이더 (유형별 맞춤 단위) */}
       <div className="rounded-xl border border-[#334155] bg-[#0F172A]/70 p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="text-xs font-semibold text-slate-200">
-              목표 분양가 (전용 84㎡ 기준)
+              {profile.priceTitle}
             </span>
             <p className="text-[11px] text-slate-400 tabular-nums">
-              인근 신축 평균 {formatKoreanPrice(benchmark)} · 구축 평균{' '}
-              {formatKoreanPrice(data.priceBenchmark.nearbyOldAvg84)}
+              {profile.benchmarkPrefix} {displayBenchmark} · {profile.secondaryPrefix}{' '}
+              {displaySecondary}
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <span className="text-base font-extrabold text-white tabular-nums">
-              {formatKoreanPrice(targetPrice84)}
+              {displayTarget}
             </span>
             <span
               className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
@@ -128,11 +361,11 @@ export default function InteractiveSimulator({
         />
 
         <div className="flex justify-between text-[10px] text-slate-500 tabular-nums">
-          <span>{formatKoreanPrice(minPrice)}</span>
+          <span>{displayMin}</span>
           <span className="text-slate-400">
-            인근 신축 평균: {formatKoreanPrice(benchmark)}
+            {profile.benchmarkPrefix}: {displayBenchmark}
           </span>
-          <span>{formatKoreanPrice(maxPrice)}</span>
+          <span>{displayMax}</span>
         </div>
       </div>
 
@@ -174,19 +407,19 @@ export default function InteractiveSimulator({
         </div>
       </div>
 
-      {/* 3. 사업 조건 설정 (분양가 상한제 · 예상 세대수 · 시공사 브랜드) */}
+      {/* 3. 유형별 사업 조건 설정 */}
       <div className="rounded-xl border border-[#334155] bg-[#0F172A]/70 p-3.5 space-y-3">
         <span className="block text-xs font-semibold text-slate-200">
-          사업 방식 · 세대수 · 브랜드 조건 (청약 흥행 보정)
+          {profile.optionTitle}
         </span>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div className="space-y-1">
-            <span className="block text-[11px] text-slate-400">분양가 상한제</span>
+            <span className="block text-[11px] text-slate-400">{profile.opt1Label}</span>
             <div className="flex gap-1">
               {[
-                { label: '일반 민간', val: false },
-                { label: '분상제 (+4점)', val: true },
+                { label: profile.opt1Choices[0], val: false },
+                { label: profile.opt1Choices[1], val: true },
               ].map((opt) => (
                 <button
                   key={opt.label}
@@ -207,12 +440,12 @@ export default function InteractiveSimulator({
           </div>
 
           <div className="space-y-1">
-            <span className="block text-[11px] text-slate-400">예상 세대수</span>
+            <span className="block text-[11px] text-slate-400">{profile.opt2Label}</span>
             <div className="flex gap-1">
               {[
-                { label: '500미만 (-4)', val: 'small' as const },
-                { label: '500~999', val: 'medium' as const },
-                { label: '1,000+ (+4)', val: 'large' as const },
+                { label: profile.opt2Choices[0], val: 'small' as const },
+                { label: profile.opt2Choices[1], val: 'medium' as const },
+                { label: profile.opt2Choices[2], val: 'large' as const },
               ].map((opt) => (
                 <button
                   key={opt.val}
@@ -233,11 +466,11 @@ export default function InteractiveSimulator({
           </div>
 
           <div className="space-y-1">
-            <span className="block text-[11px] text-slate-400">시공사 브랜드</span>
+            <span className="block text-[11px] text-slate-400">{profile.opt3Label}</span>
             <div className="flex gap-1">
               {[
-                { label: '일반 중견', val: 'standard' as const },
-                { label: '1군 브랜드 (+3)', val: 'major' as const },
+                { label: profile.opt3Choices[0], val: 'standard' as const },
+                { label: profile.opt3Choices[1], val: 'major' as const },
               ].map((opt) => (
                 <button
                   key={opt.val}
