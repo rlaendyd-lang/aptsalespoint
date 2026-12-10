@@ -260,7 +260,10 @@ export async function POST(request: NextRequest) {
       fetchOfficialPublicData(region, true, propertyType),
       fetchVWorldLandSnapshot(region, lotAddress || undefined),
     ]);
-    const futureIndicators = await fetchFutureLeadingIndicators(officialData?.lawdCd);
+    const futureIndicators = await fetchFutureLeadingIndicators(
+      officialData?.lawdCd,
+      vworldLandInfo?.bjdongCd
+    );
     const regionalPulse = getRegionalPulseForRegion(region);
     const histRecord = findHistoricalRegionStats(region);
     const histAdj = histRecord ? getHistoricalScoreAdjustment(histRecord) : null;

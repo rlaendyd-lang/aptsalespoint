@@ -23,10 +23,12 @@ export interface FutureLeadingIndicators {
  */
 async function fetchBuildingPermitSummary(
   encodedKey: string,
-  sigunguCd: string
+  sigunguCd: string,
+  bjdongCd?: string
 ): Promise<{ count: number; totalAreaSqm: number } | null> {
+  if (!bjdongCd) return null;
   try {
-    const url = `https://apis.data.go.kr/1613000/ArchPmsHubService/getApBasisOulnInfo?serviceKey=${encodedKey}&sigunguCd=${sigunguCd}&numOfRows=50&pageNo=1&_type=json`;
+    const url = `https://apis.data.go.kr/1613000/ArchPmsHubService/getApBasisOulnInfo?serviceKey=${encodedKey}&sigunguCd=${sigunguCd}&bjdongCd=${bjdongCd}&numOfRows=50&pageNo=1&_type=json`;
     const res = await fetch(url, {
       signal: AbortSignal.timeout(3500),
       cache: 'no-store',
@@ -66,7 +68,8 @@ async function fetchBuildingPermitSummary(
  * 시군구 단위 미래가치 선행지표 일괄 조회
  */
 export async function fetchFutureLeadingIndicators(
-  lawdCd?: string
+  lawdCd?: string,
+  bjdongCd?: string
 ): Promise<FutureLeadingIndicators | null> {
   const serviceKey = process.env.DATA_GO_KR_API_KEY;
   if (!serviceKey || serviceKey === 'your_data_go_kr_key_here' || !lawdCd) {
@@ -76,14 +79,14 @@ export async function fetchFutureLeadingIndicators(
   const encodedKey = serviceKey.includes('%') ? serviceKey : encodeURIComponent(serviceKey);
   const activeSources: string[] = [];
 
-  const permit = await fetchBuildingPermitSummary(encodedKey, lawdCd);
+  const permit = await fetchBuildingPermitSummary(encodedKey, lawdCd, bjdongCd);
   let supplyPressureStatus: FutureLeadingIndicators['supplyPressureStatus'] = null;
 
   if (permit) {
     activeSources.push('국토부 건축HUB 인허가 API');
-    if (permit.count >= 1200 || permit.totalAreaSqm >= 300000) {
+    if (permit.count >= 450 || permit.totalAreaSqm >= 180000) {
       supplyPressureStatus = '공급과잉경고';
-    } else if (permit.count <= 250) {
+    } else if (permit.count <= 80) {
       supplyPressureStatus = '공급공백수혜';
     } else {
       supplyPressureStatus = '적정공급';

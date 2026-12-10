@@ -47,6 +47,8 @@ export interface VWorldLandSnapshot {
   parcelAreaSqm?: number | null;
   /** 실제 GPS 직선거리(m) 측정 주요 시설 */
   nearbyMeasuredFacilities: MeasuredFacility[];
+  /** 브이월드 법정동 5자리 코드 (건축HUB 인허가 조회용) */
+  bjdongCd?: string;
   /** 정부 도시계획시설(도로·학교·공원) 및 지구단위계획구역 고시 실측 요약 */
   urbanPlanSummary?: UrbanPlanSummary;
 }
@@ -70,7 +72,7 @@ function calcDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: numb
 async function geocodeWithVWorld(
   apiKey: string,
   fullAddress: string
-): Promise<{ lat: number; lng: number; refinedAddress: string } | null> {
+): Promise<{ lat: number; lng: number; refinedAddress: string; bjdongCd?: string } | null> {
   for (const type of ['PARCEL', 'ROAD'] as const) {
     try {
       const params = new URLSearchParams({
@@ -96,7 +98,10 @@ async function geocodeWithVWorld(
       const json = (await res.json()) as {
         response?: {
           status?: string;
-          refined?: { text?: string };
+          refined?: {
+            text?: string;
+            structure?: { level4LC?: string };
+          };
           result?: { point?: { x?: string; y?: string } };
         };
       };
@@ -104,11 +109,14 @@ async function geocodeWithVWorld(
       if (json.response?.status === 'OK' && json.response.result?.point) {
         const lng = Number(json.response.result.point.x);
         const lat = Number(json.response.result.point.y);
+        const lc = json.response.refined?.structure?.level4LC || '';
+        const bjdongCd = lc.length >= 10 ? lc.slice(5, 10) : undefined;
         if (Number.isFinite(lat) && Number.isFinite(lng)) {
           return {
             lat,
             lng,
             refinedAddress: json.response.refined?.text || fullAddress,
+            bjdongCd,
           };
         }
       }
@@ -561,6 +569,7 @@ export async function fetchVWorldLandSnapshot(
     parcelPolygonsMeters: allPolygons.length > 0 ? allPolygons : undefined,
     parcelAreaSqm: totalAreaSqm > 0 ? totalAreaSqm : null,
     nearbyMeasuredFacilities,
+    bjdongCd: geo.bjdongCd,
     urbanPlanSummary,
   };
 }
