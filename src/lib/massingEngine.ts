@@ -170,6 +170,113 @@ function isRectInsidePolygon(
 /**
  * 실제 지적도 폴리곤(또는 표준 대지) 위에 법정 건폐율·용적률 기반 건물 블록 자동 배치
  */
+export type UnitMixPreset = 'balanced' | 'small_heavy' | 'large_heavy';
+
+export interface AutoParkingSpec {
+  /** 주거: 세대당 대수(소수점 2자리), 비주거: 1대당 ㎡ */
+  value: number;
+  /** 산출 근거 요약 (예: "법정 0.99 × 경기 남부 조례·교평(+19%)") */
+  formulaLabel: string;
+}
+
+/**
+ * 지역별 지자체 주차장 조례·교통영향평가(심의) 계수 + 단지 평형 구성 기반
+ * 사업계획승인 수준의 자동 주차 기준 산출
+ */
+export function calculateAutoParkingSpec(
+  region: string,
+  propertyType: PropertyType = 'apt_large',
+  unitMix: UnitMixPreset = 'balanced'
+): AutoParkingSpec {
+  const r = region || '';
+  const isSeoul = r.includes('서울');
+  const isCoreGyeonggi = /성남|수원|용인|화성|평택|과천|하남|안양|광명|부천|고양|남양주/.test(r);
+  const isOuterMetro = /경기|인천|부산|대구|대전|광주|울산|세종/.test(r);
+
+  if (
+    propertyType === 'factory_warehouse' ||
+    propertyType === 'data_center' ||
+    propertyType === 'commercial' ||
+    propertyType === 'land'
+  ) {
+    // 비주거: 지자체 조례 및 교평 심의 시 1대당 면적(㎡) 강화 반영
+    if (propertyType === 'factory_warehouse') {
+      const sqm = isCoreGyeonggi || isSeoul ? 350 : isOuterMetro ? 375 : 400;
+      return {
+        value: sqm,
+        formulaLabel: `공장350·창고400 법정 × 지역 교평심의(${sqm}㎡/대)`,
+      };
+    }
+    if (propertyType === 'data_center') {
+      const sqm = isSeoul || isCoreGyeonggi ? 150 : 200;
+      return {
+        value: sqm,
+        formulaLabel: `방송통신 법정 150㎡ × 지자체 심의(${sqm}㎡/대)`,
+      };
+    }
+    // 상가·근린생활·소규모 토지
+    const sqm = isSeoul || isCoreGyeonggi ? 120 : 134;
+    return {
+      value: sqm,
+      formulaLabel: `근생 법정 134㎡ × 지역 조례·교평(${sqm}㎡/대)`,
+    };
+  }
+
+  // 주거(아파트·오피스텔·빌라·단독): 단지 전용면적 구성별 국가 법정 가중 평균
+  let baseLegal = 1.0;
+  let mixDesc = '84㎡ 중심';
+  if (propertyType === 'officetel') {
+    baseLegal = unitMix === 'large_heavy' ? 0.92 : unitMix === 'small_heavy' ? 0.72 : 0.82;
+    mixDesc = unitMix === 'large_heavy' ? '중형 59㎡↑ 위주' : unitMix === 'small_heavy' ? '원룸/1.5룸 위주' : '소·중형 혼합';
+  } else if (propertyType === 'villa') {
+    baseLegal = unitMix === 'large_heavy' ? 1.0 : unitMix === 'small_heavy' ? 0.85 : 0.92;
+    mixDesc = '투·쓰리룸 혼합';
+  } else if (propertyType === 'house') {
+    baseLegal = 1.0;
+    mixDesc = '단독·다가구';
+  } else {
+    // 아파트 (59㎡ 0.7대, 84㎡ 1.0대, 101㎡+ 1.3대 국가 법정 가중)
+    if (unitMix === 'small_heavy') {
+      baseLegal = 0.7 * 0.6 + 1.0 * 0.4; // 0.82대
+      mixDesc = '59㎡ 60% · 84㎡ 40%';
+    } else if (unitMix === 'large_heavy') {
+      baseLegal = 0.7 * 0.1 + 1.0 * 0.55 + 1.3 * 0.35; // 1.075대
+      mixDesc = '84㎡ 55% · 101㎡+ 35%';
+    } else {
+      baseLegal = 0.7 * 0.25 + 1.0 * 0.6 + 1.3 * 0.15; // 0.97대
+      mixDesc = '59㎡ 25% · 84㎡ 60% · 101㎡+ 15%';
+    }
+  }
+
+  // 지자체 주차장 조례 + 교통영향평가(심의) 가산율
+  const ordinanceMultiplier = isCoreGyeonggi
+    ? 1.24 // 경기 남·북부 주요 시 교평 심의 (+24%)
+    : isSeoul
+    ? 1.18 // 서울 조례·교평 (+18%)
+    : isOuterMetro
+    ? 1.22 // 경기 외곽(안성 등)·인천·광역시 (+22% -> 0.97 * 1.22 ≈ 1.18대)
+    : 1.12; // 지방 중소도시 (+12%)
+
+  const finalRatio = Math.max(
+    0.7,
+    Number((baseLegal * ordinanceMultiplier).toFixed(2))
+  );
+  const regionTag = isCoreGyeonggi
+    ? '수도권 핵심 교평'
+    : isSeoul
+    ? '서울 조례·교평'
+    : isOuterMetro
+    ? '광역·도 조례·교평'
+    : '지방 조례';
+
+  return {
+    value: finalRatio,
+    formulaLabel: `법정(${baseLegal.toFixed(2)}) × ${regionTag}(+${Math.round(
+      (ordinanceMultiplier - 1) * 100
+    )}%) [${mixDesc}]`,
+  };
+}
+
 export function getDefaultParkingParamByType(propertyType: PropertyType = 'apt_large'): number {
   switch (propertyType) {
     case 'factory_warehouse':

@@ -20,8 +20,10 @@ import {
 } from '@/lib/feasibilityEngine';
 import {
   buildMassingSimulation,
+  calculateAutoParkingSpec,
   getDefaultLandPyeongByType,
   getDefaultParkingParamByType,
+  UnitMixPreset,
 } from '@/lib/massingEngine';
 import { RegionAnalysisResult } from '@/types/analysis';
 
@@ -209,12 +211,19 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
   const [donationRate, setDonationRate] = useState<number>(() =>
     getDefaultDonationRate(propertyType)
   );
+  const [unitMix, setUnitMix] = useState<UnitMixPreset>('balanced');
+  const autoParkingSpec = useMemo(
+    () => calculateAutoParkingSpec(data.region, propertyType, unitMix),
+    [data.region, propertyType, unitMix]
+  );
+
   const [customPyeong, setCustomPyeong] = useState<number>(() =>
     getDefaultLandPyeongByType(propertyType)
   );
-  const [parkingParam, setParkingParam] = useState<number>(() =>
-    getDefaultParkingParamByType(propertyType)
+  const [parkingParam, setParkingParam] = useState<number>(
+    () => calculateAutoParkingSpec(data.region, propertyType, 'balanced').value
   );
+  const [isManualParking, setIsManualParking] = useState<boolean>(false);
 
   // 주변 인접 필지 목록 & 터치 합필 선택 상태
   const [nearbyParcels, setNearbyParcels] = useState<NearbyParcelItem[]>([]);
@@ -264,7 +273,9 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         : 0
     );
     setCustomPyeong(getDefaultLandPyeongByType(propertyType));
-    setParkingParam(getDefaultParkingParamByType(propertyType));
+    setUnitMix('balanced');
+    setIsManualParking(false);
+    setParkingParam(calculateAutoParkingSpec(data.region, propertyType, 'balanced').value);
     setLandPerPyeong(defaultLandPerPyeong);
     setSalePerPyeong(defaultSalePerPyeong);
     setBuildCostPerPyeong(getDefaultBuildCostPerPyeong(propertyType));
@@ -777,60 +788,100 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         </div>
       </div>
 
-      {/* 법정 최소 ↔ 계획 주차 변수 조절 */}
-      <div className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="space-y-0.5">
-          <span className="block text-xs font-bold text-slate-200">
-            {sim.estimatedHouseholds > 0
-              ? '주차 기준 변수 (세대당 대수 · 법정 최소 1.0대)'
-              : '주차 기준 변수 (1대당 시설면적 ㎡ · 지자체 조례 조절)'}
-          </span>
-          <span className="block text-[11px] text-slate-400">
-            {sim.estimatedHouseholds > 0
-              ? '버튼을 누르거나 숫자를 직접 입력해 법정 최소(1.0대)와 심의 기준을 비교하세요'
-              : '공장 350㎡ · 창고 400㎡ · 데이터센터 150㎡ · 근생 134㎡ 기준을 자유롭게 조절하세요'}
-          </span>
+      {/* 법정·지자체 조례·교통영향평가 자동 주차 산정 & 변수 조절 */}
+      <div className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-0.5">
+            <span className="block text-xs font-bold text-slate-200">
+              {sim.estimatedHouseholds > 0
+                ? '주차 자동 산정 (법정 × 지자체 조례 · 교통영향평가 · 평형구성)'
+                : '주차 자동 산정 (법정 × 지자체 조례 · 교통영향평가)'}
+            </span>
+            <span className="block text-[11px] text-amber-300/90 font-medium">
+              {isManualParking
+                ? '수동 변수 적용 중 (자동 심의 계산으로 돌아가려면 "자동심의" 클릭)'
+                : `자동 산정: ${autoParkingSpec.formulaLabel} = ${autoParkingSpec.value}${
+                    sim.estimatedHouseholds > 0 ? '대/세대' : '㎡/대'
+                  }`}
+            </span>
+          </div>
+
+          {sim.estimatedHouseholds > 0 && (
+            <div className="flex items-center gap-1">
+              {[
+                { id: 'small_heavy' as const, label: '59㎡ 위주' },
+                { id: 'balanced' as const, label: '84㎡ 혼합' },
+                { id: 'large_heavy' as const, label: '중대형 위주' },
+              ].map((mix) => (
+                <button
+                  key={mix.id}
+                  type="button"
+                  onClick={() => {
+                    setUnitMix(mix.id);
+                    setIsManualParking(false);
+                    setParkingParam(
+                      calculateAutoParkingSpec(data.region, propertyType, mix.id).value
+                    );
+                  }}
+                  className={`min-h-[30px] rounded-lg border px-2 py-0.5 text-[11px] font-bold transition ${
+                    unitMix === mix.id && !isManualParking
+                      ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
+                      : 'border-[#334155] bg-[#1E293B] text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {mix.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(sim.estimatedHouseholds > 0
-            ? [
-                { label: '1.0대(법정)', val: 1.0 },
-                { label: '1.2대', val: 1.2 },
-                { label: '1.4대', val: 1.4 },
-                { label: '1.6대', val: 1.6 },
-              ]
-            : propertyType === 'factory_warehouse'
-            ? [
-                { label: '350㎡(공장)', val: 350 },
-                { label: '375㎡(평균)', val: 375 },
-                { label: '400㎡(창고)', val: 400 },
-              ]
-            : propertyType === 'data_center'
-            ? [
-                { label: '150㎡(법정)', val: 150 },
-                { label: '200㎡(완화)', val: 200 },
-                { label: '300㎡(특례)', val: 300 },
-              ]
-            : [
-                { label: '134㎡(법정)', val: 134 },
-                { label: '150㎡', val: 150 },
-                { label: '200㎡', val: 200 },
-              ]
-          ).map((preset) => (
-            <button
-              key={preset.val}
-              type="button"
-              onClick={() => setParkingParam(preset.val)}
-              className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-[11px] font-bold tabular-nums transition ${
-                Math.abs(parkingParam - preset.val) < 0.01
-                  ? 'border-amber-400 bg-amber-500 text-slate-950 font-extrabold'
-                  : 'border-[#334155] bg-[#1E293B] text-slate-300 hover:border-slate-500'
-              }`}
-            >
-              {preset.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(sim.estimatedHouseholds > 0
+              ? [
+                  { label: `자동심의 (${autoParkingSpec.value}대)`, val: autoParkingSpec.value, manual: false },
+                  { label: '1.0대(법정최소)', val: 1.0, manual: true },
+                  { label: '1.2대', val: 1.2, manual: true },
+                  { label: '1.4대', val: 1.4, manual: true },
+                ]
+              : propertyType === 'factory_warehouse'
+              ? [
+                  { label: `자동심의 (${autoParkingSpec.value}㎡)`, val: autoParkingSpec.value, manual: false },
+                  { label: '350㎡(공장)', val: 350, manual: true },
+                  { label: '400㎡(창고)', val: 400, manual: true },
+                ]
+              : propertyType === 'data_center'
+              ? [
+                  { label: `자동심의 (${autoParkingSpec.value}㎡)`, val: autoParkingSpec.value, manual: false },
+                  { label: '150㎡(법정)', val: 150, manual: true },
+                  { label: '200㎡(완화)', val: 200, manual: true },
+                  { label: '300㎡(특례)', val: 300, manual: true },
+                ]
+              : [
+                  { label: `자동심의 (${autoParkingSpec.value}㎡)`, val: autoParkingSpec.value, manual: false },
+                  { label: '134㎡(법정)', val: 134, manual: true },
+                  { label: '150㎡', val: 150, manual: true },
+                ]
+            ).map((preset, pIdx) => (
+              <button
+                key={`${preset.label}-${pIdx}`}
+                type="button"
+                onClick={() => {
+                  setIsManualParking(preset.manual);
+                  setParkingParam(preset.val);
+                }}
+                className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-[11px] font-bold tabular-nums transition ${
+                  Math.abs(parkingParam - preset.val) < 0.01 &&
+                  isManualParking === preset.manual
+                    ? 'border-amber-400 bg-amber-500 text-slate-950 font-extrabold'
+                    : 'border-[#334155] bg-[#1E293B] text-slate-300 hover:border-slate-500'
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
 
           <div className="flex items-center gap-1">
             <input
@@ -841,6 +892,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
               onChange={(e) => {
                 const cleaned = e.target.value.replace(/[^0-9.]/g, '');
                 const num = Number(cleaned);
+                setIsManualParking(true);
                 setParkingParam(Number.isFinite(num) ? num : 0);
               }}
               className="w-16 min-h-[34px] rounded-lg border border-[#475569] bg-[#1E293B] px-2 py-1 text-xs font-bold text-white text-right tabular-nums"
