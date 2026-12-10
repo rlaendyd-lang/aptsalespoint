@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  Building2,
   CalendarClock,
   ChevronDown,
   ChevronUp,
@@ -14,6 +15,7 @@ import DashboardSkeleton from '@/components/DashboardSkeleton';
 import DetailTabs from '@/components/DetailTabs';
 import HistoryTrendChart from '@/components/HistoryTrendChart';
 import InteractiveSimulator from '@/components/InteractiveSimulator';
+import MassingPlanner from '@/components/MassingPlanner';
 import MonitoringReportModal from '@/components/MonitoringReportModal';
 import RecommendSitesModal from '@/components/RecommendSitesModal';
 import RegionSearchBar from '@/components/RegionSearchBar';
@@ -79,6 +81,7 @@ export default function HomePage() {
   const [isRecommendOpen, setIsRecommendOpen] = useState<boolean>(false);
   const [showSimulator, setShowSimulator] = useState<boolean>(false);
   const [showTimeline, setShowTimeline] = useState<boolean>(false);
+  const [showMassing, setShowMassing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lastFailedQuery, setLastFailedQuery] = useState<{
     region: string;
@@ -481,8 +484,8 @@ export default function HomePage() {
               onResetSimulation={handleResetSimulation}
             />
 
-            {/* 어르신 맞춤: 고급 기능(시뮬레이터 · 5년 타임머신)은 필요할 때만 펼쳐보기 */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* 어르신 맞춤: 고급 기능(시뮬레이터 · 20년 타임머신 · 자동 가설계)은 필요할 때만 펼쳐보기 */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <button
                 type="button"
                 onClick={() => setShowSimulator((v) => !v)}
@@ -522,7 +525,29 @@ export default function HomePage() {
                   <ChevronDown className="h-5 w-5" />
                 )}
               </button>
+
+              <button
+                type="button"
+                onClick={() => setShowMassing((v) => !v)}
+                className={`min-h-[54px] flex items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-base font-bold transition ${
+                  showMassing
+                    ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
+                    : 'border-[#475569] bg-[#1E293B] text-slate-100 hover:border-slate-400'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <Building2 className="h-5 w-5 text-cyan-400" />
+                  지적도 자동 가설계
+                </span>
+                {showMassing ? (
+                  <ChevronUp className="h-5 w-5" />
+                ) : (
+                  <ChevronDown className="h-5 w-5" />
+                )}
+              </button>
             </div>
+
+            {showMassing && <MassingPlanner data={currentData} />}
 
             {showSimulator && (
               <InteractiveSimulator

@@ -279,6 +279,10 @@ export interface RegionAnalysisResult {
       regulatoryAlerts?: string[];
       officialLandPricePerSqm?: number | null;
       officialLandPricePerPyeongManwon?: number | null;
+      /** 브이월드 연속지적도 실제 필지 경계 좌표 (미터 단위 상대 좌표) */
+      parcelPolygonMeters?: Array<{ x: number; y: number }>;
+      /** 지적도 폴리곤 계산 면적 (㎡) */
+      parcelAreaSqm?: number | null;
       nearbyMeasuredFacilities: Array<{
         name: string;
         category: '학교' | '교통' | '상업·생활' | '기피시설';

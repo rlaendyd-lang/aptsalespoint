@@ -99,6 +99,17 @@ export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
 export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
   {
     date: '2026-12-10',
+    version: 'v3.5',
+    title: '브이월드 지적도 폴리곤 기반 AI 자동 가설계 도면·규모 산출 추가',
+    impactBadge: '사전 가설계 탑재',
+    items: [
+      '브이월드 연속지적도(LP_PA_CBND_BUBUN) 실제 땅 모양 다각형 좌표 및 실면적(㎡) 자동 추출',
+      '용도지역별 국토계획법 건폐율·용적률·동간 일조 이격을 반영한 건물 주동 자동 배치 SVG 도면',
+      '기부채납 비율(0~25%) 반영 후 예상 세대수·총 연면적·최고 층수·법정 주차대수 즉시 산출',
+    ],
+  },
+  {
+    date: '2026-12-10',
     version: 'v3.4',
     title: '데이터센터·AI시설 전용 법령 준수 & 전력·민원 채점 추가',
     impactBadge: '7대 유형 · 법령 필터',

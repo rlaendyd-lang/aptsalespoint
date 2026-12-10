@@ -1,0 +1,339 @@
+import { PropertyType } from '@/types/analysis';
+
+export interface Point2D {
+  x: number;
+  y: number;
+}
+
+export interface BuildingBlock {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  floors: number;
+}
+
+export interface ZoningRuleSpec {
+  zoneName: string;
+  coverageLimitPercent: number;
+  farLimitPercent: number;
+  typicalFloors: number;
+}
+
+export interface MassingSimulationResult {
+  isRealPolygon: boolean;
+  zoningRule: ZoningRuleSpec;
+  grossLandSqm: number;
+  grossLandPyeong: number;
+  usableLandSqm: number;
+  usableLandPyeong: number;
+  maxBuildingAreaSqm: number;
+  maxTotalFloorAreaSqm: number;
+  maxTotalFloorAreaPyeong: number;
+  estimatedFloors: number;
+  estimatedHouseholds: number;
+  requiredParkingSpaces: number;
+  polygon: Point2D[];
+  buildings: BuildingBlock[];
+}
+
+/** 용도지역명 기반 국토계획법 표준 건폐율·용적률·층수 매핑 */
+export function resolveZoningRule(
+  landUseZones: string[],
+  propertyType: PropertyType = 'apt_large'
+): ZoningRuleSpec {
+  const joined = landUseZones.join(' ');
+  if (joined.includes('제1종전용주거')) {
+    return { zoneName: '제1종전용주거지역', coverageLimitPercent: 50, farLimitPercent: 100, typicalFloors: 2 };
+  }
+  if (joined.includes('제2종전용주거')) {
+    return { zoneName: '제2종전용주거지역', coverageLimitPercent: 50, farLimitPercent: 150, typicalFloors: 4 };
+  }
+  if (joined.includes('제1종일반주거')) {
+    return { zoneName: '제1종일반주거지역', coverageLimitPercent: 60, farLimitPercent: 200, typicalFloors: 4 };
+  }
+  if (joined.includes('제2종일반주거')) {
+    return { zoneName: '제2종일반주거지역', coverageLimitPercent: 60, farLimitPercent: 250, typicalFloors: 20 };
+  }
+  if (joined.includes('제3종일반주거')) {
+    return { zoneName: '제3종일반주거지역', coverageLimitPercent: 50, farLimitPercent: 300, typicalFloors: 29 };
+  }
+  if (joined.includes('준주거')) {
+    return { zoneName: '준주거지역', coverageLimitPercent: 70, farLimitPercent: 400, typicalFloors: 35 };
+  }
+  if (joined.includes('일반상업') || joined.includes('중심상업')) {
+    return { zoneName: '상업지역', coverageLimitPercent: 80, farLimitPercent: 800, typicalFloors: 40 };
+  }
+  if (joined.includes('준공업')) {
+    return { zoneName: '준공업지역', coverageLimitPercent: 60, farLimitPercent: 400, typicalFloors: 25 };
+  }
+  if (joined.includes('일반공업') || joined.includes('전용공업')) {
+    return { zoneName: '공업지역', coverageLimitPercent: 70, farLimitPercent: 350, typicalFloors: 8 };
+  }
+  if (joined.includes('계획관리')) {
+    return { zoneName: '계획관리지역', coverageLimitPercent: 40, farLimitPercent: 100, typicalFloors: 4 };
+  }
+  if (joined.includes('생산관리') || joined.includes('보전관리')) {
+    return { zoneName: '생산·보전관리지역', coverageLimitPercent: 20, farLimitPercent: 80, typicalFloors: 3 };
+  }
+  if (joined.includes('자연녹지')) {
+    return { zoneName: '자연녹지지역', coverageLimitPercent: 20, farLimitPercent: 100, typicalFloors: 4 };
+  }
+  if (joined.includes('농림') || joined.includes('자연환경')) {
+    return { zoneName: '농림·자연환경보전', coverageLimitPercent: 20, farLimitPercent: 80, typicalFloors: 3 };
+  }
+
+  // 용도지역 미조회 시 유형별 표준 가정
+  switch (propertyType) {
+    case 'villa':
+      return { zoneName: '제2종일반주거(표준가정)', coverageLimitPercent: 60, farLimitPercent: 200, typicalFloors: 5 };
+    case 'house':
+      return { zoneName: '제1종일반주거(표준가정)', coverageLimitPercent: 60, farLimitPercent: 150, typicalFloors: 3 };
+    case 'factory_warehouse':
+      return { zoneName: '계획관리/공업(표준가정)', coverageLimitPercent: 40, farLimitPercent: 100, typicalFloors: 3 };
+    case 'data_center':
+      return { zoneName: '준공업/상업(표준가정)', coverageLimitPercent: 60, farLimitPercent: 400, typicalFloors: 10 };
+    case 'land':
+      return { zoneName: '계획관리(표준가정)', coverageLimitPercent: 40, farLimitPercent: 100, typicalFloors: 4 };
+    default:
+      return { zoneName: '제2종일반주거(표준가정)', coverageLimitPercent: 60, farLimitPercent: 230, typicalFloors: 22 };
+  }
+}
+
+export function getDefaultLandPyeongByType(propertyType: PropertyType = 'apt_large'): number {
+  switch (propertyType) {
+    case 'apt_large':
+      return 12000;
+    case 'apt_small':
+      return 2500;
+    case 'villa':
+      return 200;
+    case 'house':
+      return 90;
+    case 'land':
+      return 300;
+    case 'factory_warehouse':
+      return 3000;
+    case 'data_center':
+      return 4500;
+    default:
+      return 5000;
+  }
+}
+
+/** Ray-casting 알고리즘으로 점이 다각형 내부에 있는지 판별 */
+function isPointInPolygon(px: number, py: number, poly: Point2D[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i].x;
+    const yi = poly[i].y;
+    const xj = poly[j].x;
+    const yj = poly[j].y;
+
+    const intersect =
+      yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-9) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+/** 사각형의 4개 모서리와 중심이 모두 다각형 내부에 있는지 검사 */
+function isRectInsidePolygon(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  poly: Point2D[]
+): boolean {
+  const margin = 1.5;
+  return (
+    isPointInPolygon(x + margin, y + margin, poly) &&
+    isPointInPolygon(x + w - margin, y + margin, poly) &&
+    isPointInPolygon(x + margin, y + h - margin, poly) &&
+    isPointInPolygon(x + w - margin, y + h - margin, poly) &&
+    isPointInPolygon(x + w / 2, y + h / 2, poly)
+  );
+}
+
+/**
+ * 실제 지적도 폴리곤(또는 표준 대지) 위에 법정 건폐율·용적률 기반 건물 블록 자동 배치
+ */
+export function buildMassingSimulation(params: {
+  propertyType?: PropertyType;
+  landUseZones?: string[];
+  realPolygon?: Point2D[];
+  realAreaSqm?: number | null;
+  customAreaPyeong?: number | null;
+  donationRatePercent?: number;
+}): MassingSimulationResult {
+  const propertyType = params.propertyType || 'apt_large';
+  const zoningRule = resolveZoningRule(params.landUseZones || [], propertyType);
+
+  const hasRealPolygon =
+    Array.isArray(params.realPolygon) &&
+    params.realPolygon.length >= 3 &&
+    Boolean(params.realAreaSqm && params.realAreaSqm > 20);
+
+  let polygon: Point2D[];
+  let grossLandSqm: number;
+
+  if (hasRealPolygon && params.realPolygon && params.realAreaSqm) {
+    polygon = params.realPolygon;
+    grossLandSqm = params.realAreaSqm;
+  } else {
+    const pyeong =
+      params.customAreaPyeong && params.customAreaPyeong > 10
+        ? params.customAreaPyeong
+        : getDefaultLandPyeongByType(propertyType);
+    grossLandSqm = Math.round(pyeong * 3.3058);
+    // 표준 직사각형 필지(약 1.4 : 1 비율) 생성
+    const w = Math.round(Math.sqrt(grossLandSqm * 1.4));
+    const h = Math.round(grossLandSqm / w);
+    polygon = [
+      { x: -w / 2, y: -h / 2 },
+      { x: w / 2, y: -h / 2 },
+      { x: w / 2, y: h / 2 },
+      { x: -w / 2, y: h / 2 },
+    ];
+  }
+
+  const donationRate = Math.min(40, Math.max(0, params.donationRatePercent ?? 15));
+  const usableLandSqm = Math.round(grossLandSqm * ((100 - donationRate) / 100));
+  const grossLandPyeong = Math.round(grossLandSqm / 3.3058);
+  const usableLandPyeong = Math.round(usableLandSqm / 3.3058);
+
+  const maxBuildingAreaSqm = Math.round(
+    usableLandSqm * (zoningRule.coverageLimitPercent / 100)
+  );
+  const maxTotalFloorAreaSqm = Math.round(
+    usableLandSqm * (zoningRule.farLimitPercent / 100)
+  );
+  const maxTotalFloorAreaPyeong = Math.round(maxTotalFloorAreaSqm / 3.3058);
+
+  // 예상 층수: 용적률 / 건폐율 기반 또는 용도지역 상한 중 현실적 값
+  const impliedFloors = Math.max(
+    1,
+    Math.round(zoningRule.farLimitPercent / Math.max(15, zoningRule.coverageLimitPercent * 0.45))
+  );
+  const estimatedFloors = Math.min(zoningRule.typicalFloors, Math.max(2, impliedFloors));
+
+  // 예상 세대수 (아파트 84㎡ 공급 112㎡ 기준, 빌라 60㎡ 기준, 단독 1~4가구)
+  const unitSupplySqm =
+    propertyType === 'villa' ? 62 : propertyType === 'house' ? 95 : 112;
+  const estimatedHouseholds =
+    propertyType === 'land' ||
+    propertyType === 'factory_warehouse' ||
+    propertyType === 'data_center'
+      ? 0
+      : Math.max(1, Math.round((maxTotalFloorAreaSqm * 0.78) / unitSupplySqm));
+
+  const requiredParkingSpaces =
+    estimatedHouseholds > 0
+      ? Math.round(estimatedHouseholds * (propertyType === 'apt_large' ? 1.35 : 1.1))
+      : Math.max(2, Math.round(maxTotalFloorAreaSqm / 150));
+
+  // 폴리곤 경계 박스 계산
+  const xs = polygon.map((p) => p.x);
+  const ys = polygon.map((p) => p.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const spanX = maxX - minX;
+  const spanY = maxY - minY;
+
+  // 유형별 건물 블록 크기(m) 결정
+  let blockW = Math.max(12, Math.min(38, spanX * 0.24));
+  let blockH = Math.max(10, Math.min(18, spanY * 0.14));
+  let gapX = Math.max(6, blockW * 0.35);
+  let gapY = Math.max(10, blockH * 0.9); // 일조권 동간거리 반영
+
+  if (propertyType === 'factory_warehouse' || propertyType === 'data_center') {
+    blockW = Math.max(18, spanX * 0.48);
+    blockH = Math.max(16, spanY * 0.38);
+    gapX = Math.max(8, spanX * 0.08);
+    gapY = Math.max(8, spanY * 0.1);
+  } else if (propertyType === 'villa' || propertyType === 'house' || propertyType === 'land') {
+    blockW = Math.max(8, spanX * 0.45);
+    blockH = Math.max(7, spanY * 0.38);
+    gapX = 4;
+    gapY = 5;
+  }
+
+  const buildings: BuildingBlock[] = [];
+  const maxBuildings =
+    propertyType === 'apt_large'
+      ? 14
+      : propertyType === 'apt_small'
+      ? 6
+      : propertyType === 'factory_warehouse' || propertyType === 'data_center'
+      ? 3
+      : 2;
+
+  let dongIdx = 1;
+  for (let y = minY + gapY * 0.4; y + blockH <= maxY - gapY * 0.2; y += blockH + gapY) {
+    for (let x = minX + gapX * 0.4; x + blockW <= maxX - gapX * 0.2; x += blockW + gapX) {
+      if (buildings.length >= maxBuildings) break;
+      if (isRectInsidePolygon(x, y, blockW, blockH, polygon)) {
+        const prefix =
+          propertyType === 'factory_warehouse'
+            ? '창고/공장'
+            : propertyType === 'data_center'
+            ? '서버동'
+            : propertyType === 'house' || propertyType === 'land'
+            ? '건축물'
+            : `${100 + dongIdx}동`;
+        buildings.push({
+          id: `b_${dongIdx}`,
+          label:
+            propertyType === 'factory_warehouse' || propertyType === 'data_center'
+              ? `${prefix} ${dongIdx}`
+              : prefix,
+          x: Number(x.toFixed(1)),
+          y: Number(y.toFixed(1)),
+          width: Number(blockW.toFixed(1)),
+          height: Number(blockH.toFixed(1)),
+          floors: estimatedFloors,
+        });
+        dongIdx++;
+      }
+    }
+    if (buildings.length >= maxBuildings) break;
+  }
+
+  // 폴리곤이 매우 좁거나 특수 형태여서 0개가 배치된 경우 중심에 1개 축소 배치
+  if (buildings.length === 0) {
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const w = Math.max(6, spanX * 0.35);
+    const h = Math.max(6, spanY * 0.35);
+    buildings.push({
+      id: 'b_1',
+      label: propertyType === 'data_center' ? '서버동 1' : '계획동 1',
+      x: Number((cx - w / 2).toFixed(1)),
+      y: Number((cy - h / 2).toFixed(1)),
+      width: Number(w.toFixed(1)),
+      height: Number(h.toFixed(1)),
+      floors: estimatedFloors,
+    });
+  }
+
+  return {
+    isRealPolygon: Boolean(hasRealPolygon),
+    zoningRule,
+    grossLandSqm,
+    grossLandPyeong,
+    usableLandSqm,
+    usableLandPyeong,
+    maxBuildingAreaSqm,
+    maxTotalFloorAreaSqm,
+    maxTotalFloorAreaPyeong,
+    estimatedFloors,
+    estimatedHouseholds,
+    requiredParkingSpaces,
+    polygon,
+    buildings,
+  };
+}
