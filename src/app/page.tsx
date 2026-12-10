@@ -722,9 +722,10 @@ export default function HomePage() {
       <RecommendSitesModal
         isOpen={isRecommendOpen}
         onClose={() => setIsRecommendOpen(false)}
-        onSelectRegion={(region, futureOverride) =>
-          handleSearch(region, false, '', futureOverride)
-        }
+        onSelectRegion={(region, futureOverride, selectedType) => {
+          if (selectedType) setPropertyType(selectedType);
+          handleSearch(region, false, '', futureOverride, selectedType);
+        }}
       />
     </main>
   );

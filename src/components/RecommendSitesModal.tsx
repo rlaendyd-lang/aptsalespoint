@@ -26,15 +26,17 @@ import {
   ParcelStatus,
   summarizeMultiParcels,
 } from '@/lib/landValuation';
+import { getPropertyTypeMeta, PROPERTY_TYPES } from '@/lib/propertyTypes';
 import { formatKoreanPrice, getScoreGradeInfo } from '@/lib/scoring';
-import { RecommendedSite } from '@/types/analysis';
+import { PropertyType, RecommendedSite } from '@/types/analysis';
 
 interface RecommendSitesModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectRegion: (
     region: string,
-    futureOverride?: { targetScore: number; catalyst: string; targetScore10Y?: number }
+    futureOverride?: { targetScore: number; catalyst: string; targetScore10Y?: number },
+    propertyType?: PropertyType
   ) => void;
 }
 
@@ -650,6 +652,8 @@ export default function RecommendSitesModal({
   onClose,
   onSelectRegion,
 }: RecommendSitesModalProps) {
+  const [selectedPropertyType, setSelectedPropertyType] =
+    useState<PropertyType>('apt_large');
   const [areaScope, setAreaScope] = useState(AREA_SCOPES[1]);
   const [focus, setFocus] = useState(STRATEGY_FOCUS[0]);
   const [isLoading, setIsLoading] = useState(false);
@@ -689,10 +693,10 @@ export default function RecommendSitesModal({
   };
 
   const handleRecommend = async (forceRefresh = false) => {
-    const cacheKey = `${areaScope}__${focus}`;
+    const cacheKey = `${selectedPropertyType}__${areaScope}__${focus}`;
     if (!forceRefresh) {
       try {
-        const raw = localStorage.getItem('ai_realestate_recommend_cache_v1');
+        const raw = localStorage.getItem('ai_realestate_recommend_cache_v2');
         if (raw) {
           const parsed = JSON.parse(raw) as Record<
             string,
@@ -717,7 +721,12 @@ export default function RecommendSitesModal({
       const res = await fetch('/api/recommend-sites', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ areaScope, focus, forceRefresh }),
+        body: JSON.stringify({
+          areaScope,
+          focus,
+          forceRefresh,
+          propertyType: selectedPropertyType,
+        }),
       });
       const json = (await res.json()) as {
         sites?: RecommendedSite[];
@@ -728,10 +737,10 @@ export default function RecommendSitesModal({
       }
       setSites(json.sites);
       try {
-        const raw = localStorage.getItem('ai_realestate_recommend_cache_v1');
+        const raw = localStorage.getItem('ai_realestate_recommend_cache_v2');
         const parsed = raw ? JSON.parse(raw) : {};
         parsed[cacheKey] = { cachedAt: Date.now(), sites: json.sites };
-        localStorage.setItem('ai_realestate_recommend_cache_v1', JSON.stringify(parsed));
+        localStorage.setItem('ai_realestate_recommend_cache_v2', JSON.stringify(parsed));
       } catch {
         // 무시
       }
@@ -772,7 +781,7 @@ export default function RecommendSitesModal({
                 유망 개발 후보지 추천 (5년 미래가치)
               </h2>
               <p className="text-xs sm:text-sm text-slate-300">
-                지금은 낮지만 5년 뒤 80점+ 도약이 유력한 1,000세대+ 입지
+                유형별 10년 실거래와 공시·법령을 분석해 5~10년 뒤 80점+ 도약 입지를 추천합니다
               </p>
             </div>
           </div>
@@ -798,6 +807,28 @@ export default function RecommendSitesModal({
           {/* 권역 및 조건 선택 */}
           <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 space-y-3.5">
             <div className="space-y-2">
+              <label className="block text-base font-bold text-white">
+                0. 어떤 부동산 유형을 찾으시나요?
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {PROPERTY_TYPES.map((pt) => (
+                  <button
+                    key={pt.id}
+                    type="button"
+                    onClick={() => setSelectedPropertyType(pt.id)}
+                    className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs sm:text-sm font-bold transition ${
+                      selectedPropertyType === pt.id
+                        ? 'border-amber-400 bg-amber-500 text-slate-950 font-extrabold'
+                        : 'border-[#475569] bg-[#0F172A] text-slate-200 hover:border-slate-400'
+                    }`}
+                  >
+                    {pt.shortLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-1">
               <label className="block text-base font-bold text-white">
                 1. 어느 지역을 찾아볼까요?
               </label>
@@ -893,7 +924,8 @@ export default function RecommendSitesModal({
                         <p className="mt-1 text-sm font-semibold text-sky-300 flex items-center gap-1">
                           <MapPin className="h-4 w-4 shrink-0" />
                           <span>
-                            1,000세대+ 가용 일대: {site.sampleAreaHint}
+                            {getPropertyTypeMeta(selectedPropertyType).shortLabel} 유망 일대:{' '}
+                            {site.sampleAreaHint}
                             {site.representativeLot
                               ? ` (중심 지번: ${site.representativeLot})`
                               : ''}
@@ -959,17 +991,21 @@ export default function RecommendSitesModal({
                       <button
                         type="button"
                         onClick={() => {
-                          onSelectRegion(site.region, {
-                            targetScore: site.futureScore5Y,
-                            catalyst: site.scoreJumpReason,
-                            targetScore10Y: site.futureScore10Y,
-                          });
+                          onSelectRegion(
+                            site.region,
+                            {
+                              targetScore: site.futureScore5Y,
+                              catalyst: site.scoreJumpReason,
+                              targetScore10Y: site.futureScore10Y,
+                            },
+                            selectedPropertyType
+                          );
                           onClose();
                         }}
                         className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400"
                       >
                         <Search className="h-4 w-4" />
-                        <span>이 동네 정밀 분양점수 보기</span>
+                        <span>이 동네 정밀 점수 보기</span>
                       </button>
 
                       <button

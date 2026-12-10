@@ -7,8 +7,9 @@ import {
 } from '@/lib/historicalLookup';
 import { getRegionalPulseForRegion } from '@/lib/liveMarketCalibration';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
+import { getPropertyTypeMeta } from '@/lib/propertyTypes';
 import { fetchOfficialPublicData } from '@/lib/publicDataApi';
-import { RecommendedSite } from '@/types/analysis';
+import { PropertyType, RecommendedSite } from '@/types/analysis';
 
 const RECOMMEND_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 const recommendMemoryCache = new Map<
@@ -101,11 +102,14 @@ export async function POST(request: NextRequest) {
       areaScope?: string;
       focus?: string;
       forceRefresh?: boolean;
+      propertyType?: PropertyType;
     };
 
+    const propertyType: PropertyType = body.propertyType || 'apt_large';
+    const propMeta = getPropertyTypeMeta(propertyType);
     const areaScope = body.areaScope || '전국';
     const focus = body.focus || '산단·교통망 수혜 및 공급 공백 저평가 지역';
-    const cacheKey = `${areaScope}__${focus}`;
+    const cacheKey = `${propertyType}__${areaScope}__${focus}`;
 
     if (!body.forceRefresh) {
       const cached = recommendMemoryCache.get(cacheKey);
@@ -134,7 +138,8 @@ export async function POST(request: NextRequest) {
       : '';
     const histBenchmarks = getHistoricalBenchmarksPrompt(areaScope);
 
-    const isDataCenterFocus = focus.includes('데이터센터') || focus.includes('AI');
+    const isDataCenterFocus =
+      propertyType === 'data_center' || focus.includes('데이터센터') || focus.includes('AI');
     const dataCenterRuleBlock = isDataCenterFocus
       ? `\n[데이터센터·AI시설 엄격 법령 준수 필터 (필수)]
 - 반드시 국토계획법·건축법상 데이터센터(방송통신시설) 설치가 법적으로 허용된 용도지역(준공업·일반공업·도시첨단산단·상업·허용 계획관리지역)만 추천하세요.
@@ -142,8 +147,15 @@ export async function POST(request: NextRequest) {
 - 분산에너지 특별법 전력계통영향평가 통과 가능성(변전소·송전망 여유, 비수도권 전력 특구 또는 산단)과 공업용수·통신망 확보가 검증된 곳만 선정하세요.`
       : '';
 
+    const scaleInstruction =
+      propertyType === 'apt_large'
+        ? '5. 반드시 1,000세대 이상 대단지(1.5만~2만평+) 가용지 일대 선정 + 토지이음 조회용 중심 대표 지번(representativeLot) 제시.'
+        : `5. 반드시 "${propMeta.label}" 개발·투자에 적합한 가용 입지 일대 선정 + 토지이음 조회용 중심 대표 지번(representativeLot) 제시.`;
+
     const ai = new GoogleGenAI({ apiKey });
     const prompt = `당신은 대한민국 부동산 개발·토지 투자·분양성 전문 애널리스트입니다.
+대상 부동산 유형: "${propMeta.label}"
+${propMeta.rubricPrompt}
 대상 권역: "${areaScope}"
 탐색 전략: "${focus}"
 ${pulseNote}
@@ -153,14 +165,14 @@ ${histBenchmarks}
 
 ${getCurrentPolicyPromptBlock()}
 
-Google Search와 위 [실제 청약홈 2020~2026 과거 이력 데이터]를 바탕으로, 지금은 남들 눈에 별 볼 일 없어 보이지만(현재 점수 45~68점 수준), 과거 유사 반등 지역 패턴과 정부 공시·부동산 정책·보도자료를 분석해 보면 5년 뒤에는 반드시 80점 이상으로 도약할 개발 유망 후보지 5곳을 추천하세요.
+Google Search와 위 [실제 청약홈 2020~2026 과거 이력 데이터]를 바탕으로, "${propMeta.label}" 관점에서 지금은 별 볼 일 없어 보이지만(현재 점수 45~68점 수준) 향후 5년~10년 뒤에는 80점 이상으로 도약할 개발 유망 후보지 5곳을 추천하세요.
 
 [핵심 기준]
-1. currentScore: 현재 엄격 루브릭(입지30+가격30+정책20+심리20) + 과거 실데이터 추이 합산 기준 현실 점수 (45~68점대).
+1. currentScore: 현재 "${propMeta.label}" 전용 루브릭(30/30/20/20) 기준 현실 점수 (45~68점대).
 2. futureScore5Y: 5년 뒤 공시·인프라·수급 개선 완료 시 예상 점수 (80~90점대).
 3. futureScore10Y: 10년 뒤 장기 도시기본계획·광역교통망·배후수요 정착 시 예상 점수 (85~95점대).
-4. scoreJumpReason: 현재는 낮지만 5~10년 뒤 80점 이상으로 오르는 구체적 공시·인프라 근거 및 과거 유사 반등 지역 비교 (2문장 이내 간결히).
-4. 반드시 1,000세대 이상 대단지(1.5만~2만평+) 가용지 일대 선정 + 토지이음 조회용 중심 대표 지번(representativeLot) 제시.`;
+4. scoreJumpReason: 현재는 낮지만 5~10년 뒤 80점 이상으로 오르는 구체적 공시·인프라·법령 근거 및 과거 유사 반등 지역 비교 (2문장 이내 간결히).
+${scaleInstruction}`;
 
     let sites: RecommendedSite[] = [];
 
@@ -208,18 +220,23 @@ Google Search와 위 [실제 청약홈 2020~2026 과거 이력 데이터]를 바
       sites.slice(0, 5).map(async (site) => {
         const histRecord = findHistoricalRegionStats(site.region);
         const histAdj = histRecord ? getHistoricalScoreAdjustment(histRecord) : null;
-        const official = await fetchOfficialPublicData(site.region, false);
+        const official = await fetchOfficialPublicData(site.region, false, propertyType);
 
-        const histDelta = histAdj
-          ? histAdj.priceSupplyDelta + histAdj.sentimentDelta
-          : 0;
+        const histDelta =
+          propertyType === 'apt_large' || propertyType === 'apt_small'
+            ? histAdj
+              ? histAdj.priceSupplyDelta + histAdj.sentimentDelta
+              : 0
+            : 0;
         const calibratedCurrent = Math.min(
           75,
           Math.max(35, Math.round(site.currentScore + histDelta))
         );
 
         let supplyNote = site.supplyGapReason;
-        if (official?.aptTradeAvg84) {
+        if (official?.landAvgPerPyeongManwon) {
+          supplyNote = `${site.supplyGapReason} [국토부 실거래 평당 ${official.landAvgPerPyeongManwon.toLocaleString('ko-KR')}만 원 · ${official.aptTradeCount}건]`;
+        } else if (official?.aptTradeAvg84) {
           const eok = Math.floor(official.aptTradeAvg84 / 10000);
           const man = official.aptTradeAvg84 % 10000;
           const label = man > 0 ? `${eok}억 ${man.toLocaleString('ko-KR')}만` : `${eok}억`;
