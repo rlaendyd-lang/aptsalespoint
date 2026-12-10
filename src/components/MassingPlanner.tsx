@@ -780,7 +780,15 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           <span className="text-lg font-extrabold text-amber-300 block mt-0.5">
             {sim.requiredParkingSpaces.toLocaleString('ko-KR')}대
           </span>
-          <span className="text-[10px] text-slate-400">지하/옥외 주차 확보 필요</span>
+          <span className="text-[10px] text-slate-400">
+            {propertyType === 'factory_warehouse'
+              ? '공장350·창고400㎡당 1대 기준'
+              : propertyType === 'data_center'
+              ? '방송통신 150㎡당 1대 기준'
+              : propertyType === 'land'
+              ? '근린생활 134㎡당 1대 기준'
+              : '지하/옥외 주차 확보 필요'}
+          </span>
         </div>
       </div>
 

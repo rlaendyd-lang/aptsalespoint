@@ -241,10 +241,26 @@ export function buildMassingSimulation(params: {
       ? 0
       : Math.max(1, Math.round((maxTotalFloorAreaSqm * 0.78) / unitSupplySqm));
 
-  const requiredParkingSpaces =
-    estimatedHouseholds > 0
-      ? Math.round(estimatedHouseholds * (propertyType === 'apt_large' ? 1.35 : 1.1))
-      : Math.max(2, Math.round(maxTotalFloorAreaSqm / 150));
+  // 주차장법 시행령 [별표 1] 시설별 법정 부설주차장 설치기준 반영
+  let requiredParkingSpaces: number;
+  if (estimatedHouseholds > 0) {
+    const ratioPerHousehold =
+      propertyType === 'apt_large'
+        ? 1.35
+        : propertyType === 'apt_small'
+        ? 1.15
+        : 1.0;
+    requiredParkingSpaces = Math.round(estimatedHouseholds * ratioPerHousehold);
+  } else if (propertyType === 'factory_warehouse') {
+    // 공장 350㎡당 1대 · 물류창고 400㎡당 1대 (평균 375㎡당 1대)
+    requiredParkingSpaces = Math.max(2, Math.round(maxTotalFloorAreaSqm / 375));
+  } else if (propertyType === 'data_center') {
+    // 방송통신시설 법정 기준 150㎡당 1대
+    requiredParkingSpaces = Math.max(2, Math.round(maxTotalFloorAreaSqm / 150));
+  } else {
+    // 근린생활시설 기준 134㎡당 1대
+    requiredParkingSpaces = Math.max(2, Math.round(maxTotalFloorAreaSqm / 134));
+  }
 
   // 폴리곤 경계 박스 계산
   const xs = polygon.map((p) => p.x);
