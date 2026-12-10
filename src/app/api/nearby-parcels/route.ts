@@ -6,6 +6,40 @@ export interface NearbyParcelItem {
   polygonMeters: Array<{ x: number; y: number }>;
   areaSqm: number;
   officialPricePerPyeongManwon: number | null;
+  /** 도로·하천·구거·공원·묘지 등 개발 불가 지목 제외 여부 */
+  isDevelopable: boolean;
+  /** 개발 불가 사유 (예: 도로, 하천, 공원 등) */
+  ineligibleReason?: string;
+}
+
+const INELIGIBLE_JIMOK_MAP: Record<string, string> = {
+  도: '도로',
+  천: '하천',
+  구: '구거(수로)',
+  제: '제방',
+  공: '공원',
+  학: '학교용지',
+  철: '철도용지',
+  수: '수도용지',
+  유: '유지·유원지',
+  묘: '묘지',
+  사: '사적지',
+  종: '종교용지',
+};
+
+function checkParcelDevelopability(jibun: string): {
+  isDevelopable: boolean;
+  ineligibleReason?: string;
+} {
+  const parts = jibun.trim().split(/\s+/);
+  const lastToken = parts[parts.length - 1] || '';
+  if (lastToken.length === 1 && INELIGIBLE_JIMOK_MAP[lastToken]) {
+    return {
+      isDevelopable: false,
+      ineligibleReason: INELIGIBLE_JIMOK_MAP[lastToken],
+    };
+  }
+  return { isDevelopable: true };
 }
 
 const DEFAULT_DOMAIN = 'https://aptsalespoint-fa.vercel.app';
@@ -121,12 +155,17 @@ export async function GET(request: NextRequest) {
           ? Math.round((rawPrice * 3.3058) / 10000)
           : null;
 
+      const jibunStr = String(props.jibun || `필지 ${idx + 1}`);
+      const devCheck = checkParcelDevelopability(jibunStr);
+
       parcels.push({
         pnu,
-        jibun: String(props.jibun || `필지 ${idx + 1}`),
+        jibun: jibunStr,
         polygonMeters: pts,
         areaSqm,
         officialPricePerPyeongManwon,
+        isDevelopable: devCheck.isDevelopable,
+        ineligibleReason: devCheck.ineligibleReason,
       });
     }
 

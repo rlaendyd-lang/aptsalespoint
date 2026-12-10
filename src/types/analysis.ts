@@ -555,4 +555,6 @@ export interface RecommendedSite {
   catalystSummary: string;
   supplyGapReason: string;
   landCheckTip: string;
+  /** 기개발·타인 개발예정·법령 개발불가 제외 검증 결과 */
+  developabilityCheck?: string;
 }

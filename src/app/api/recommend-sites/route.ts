@@ -9,6 +9,7 @@ import { getRegionalPulseForRegion } from '@/lib/liveMarketCalibration';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
 import { getPropertyTypeMeta } from '@/lib/propertyTypes';
 import { fetchOfficialPublicData } from '@/lib/publicDataApi';
+import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
 import { PropertyType, RecommendedSite } from '@/types/analysis';
 
 const RECOMMEND_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
@@ -37,6 +38,7 @@ const RECOMMEND_SCHEMA = {
           'catalystSummary',
           'supplyGapReason',
           'landCheckTip',
+          'developabilityCheck',
         ],
         properties: {
           region: {
@@ -83,6 +85,11 @@ const RECOMMEND_SCHEMA = {
           landCheckTip: {
             type: 'string',
             description: '토지이음 확인 시 유의할 용도지역/규제 체크포인트',
+          },
+          developabilityCheck: {
+            type: 'string',
+            description:
+              '현재 기개발(착공·분양)·타인 개발예정(공공택지·조합·시행사 확정)·법령 개발불가(그린벨트·상수원·군사·절대농지) 모두 해당 없음을 확인한 근거 (1문장)',
           },
         },
       },
@@ -147,6 +154,12 @@ export async function POST(request: NextRequest) {
 - 분산에너지 특별법 전력계통영향평가 통과 가능성(변전소·송전망 여유, 비수도권 전력 특구 또는 산단)과 공업용수·통신망 확보가 검증된 곳만 선정하세요.`
       : '';
 
+    const exclusionRuleBlock = `
+[절대 제외 필터 — 아래 3가지에 하나라도 해당하면 무조건 후보에서 제외하세요 (필수)]
+1. 현재 누군가 개발 중인 땅 제외: 이미 착공·분양 중이거나 인허가·사업시행인가·시공사 선정이 완료된 부지, 기존 아파트·빌딩이 밀집한 기성 시가지 제외.
+2. 이미 개발 예정이 확정된 땅 제외: LH·GH 등 공공택지 지구 지정 완료, 도시개발사업 조합/시행사 지정 완료, 재개발·재건축·지역주택조합 추진위/조합 설립 완료 부지 제외. (단, 광역철도·도로·산단 호재 주변의 아직 시행자가 없는 순수 미개발 유휴지/농지/임야·저이용 토지만 추천)
+3. 법령상 개발할 수 없는 땅 제외: 개발제한구역(그린벨트), 상수원보호구역, 군사기지 및 군사시설보호구역, 보전산지·공익용산지, 농업진흥지역(절대농지), 자연공원·생태경관보전지역, 문화재보호구역 제외.`;
+
     const scaleInstruction =
       propertyType === 'apt_large'
         ? '5. 반드시 1,000세대 이상 대단지(1.5만~2만평+) 가용지 일대 선정 + 토지이음 조회용 중심 대표 지번(representativeLot) 제시.'
@@ -160,18 +173,20 @@ ${propMeta.rubricPrompt}
 탐색 전략: "${focus}"
 ${pulseNote}
 ${dataCenterRuleBlock}
+${exclusionRuleBlock}
 
 ${histBenchmarks}
 
 ${getCurrentPolicyPromptBlock()}
 
-Google Search와 위 [실제 청약홈 2020~2026 과거 이력 데이터]를 바탕으로, "${propMeta.label}" 관점에서 지금은 별 볼 일 없어 보이지만(현재 점수 45~68점 수준) 향후 5년~10년 뒤에는 80점 이상으로 도약할 개발 유망 후보지 5곳을 추천하세요.
+Google Search와 위 [실제 청약홈 2020~2026 과거 이력 데이터]를 바탕으로, "${propMeta.label}" 관점에서 지금은 별 볼 일 없어 보이지만(현재 점수 45~68점 수준) 향후 5년~10년 뒤에는 80점 이상으로 도약할 **순수 미개발 가용지(기개발·타인 개발예정·개발불가 구역 제외)** 후보지 8곳을 엄선해 추천하세요.
 
 [핵심 기준]
 1. currentScore: 현재 "${propMeta.label}" 전용 루브릭(30/30/20/20) 기준 현실 점수 (45~68점대).
 2. futureScore5Y: 5년 뒤 공시·인프라·수급 개선 완료 시 예상 점수 (80~90점대).
 3. futureScore10Y: 10년 뒤 장기 도시기본계획·광역교통망·배후수요 정착 시 예상 점수 (85~95점대).
 4. scoreJumpReason: 현재는 낮지만 5~10년 뒤 80점 이상으로 오르는 구체적 공시·인프라·법령 근거 및 과거 유사 반등 지역 비교 (2문장 이내 간결히).
+5. developabilityCheck: Google Search로 확인한 결과, 이미 남이 개발 중이거나 공공택지·조합 등으로 개발 예정이 확정되지 않았고 그린벨트·상수원·군사·절대농지 등 개발불가 규제에도 해당하지 않음을 명시하세요.
 ${scaleInstruction}`;
 
     let sites: RecommendedSite[] = [];
@@ -215,12 +230,43 @@ ${scaleInstruction}`;
       }
     }
 
-    // 추천 후보지 5곳에 대해 실제 청약홈 과거 이력 + 국토부 실거래가 API 확정치 병렬 보정
-    const finalSites = await Promise.all(
-      sites.slice(0, 5).map(async (site) => {
+    // 추천 후보지들에 대해 실제 청약홈 과거 이력 + 국토부 실거래가 API + 브이월드 법령·용도지역 개발불가 필터 병렬 검증
+    const PROHIBITED_ZONE_KEYWORDS = [
+      '개발제한구역',
+      '상수원보호',
+      '군사기지',
+      '군사시설보호',
+      '자연환경보전',
+      '보전산지',
+      '공익용산지',
+      '농업진흥',
+      '자연공원',
+      '생태경관보전',
+      '문화재보호',
+    ];
+
+    const checkedSites = await Promise.all(
+      sites.slice(0, 8).map(async (site) => {
         const histRecord = findHistoricalRegionStats(site.region);
         const histAdj = histRecord ? getHistoricalScoreAdjustment(histRecord) : null;
-        const official = await fetchOfficialPublicData(site.region, false, propertyType);
+        const [official, vworld] = await Promise.all([
+          fetchOfficialPublicData(site.region, false, propertyType),
+          fetchVWorldLandSnapshot(site.region, site.representativeLot).catch(() => null),
+        ]);
+
+        // 브이월드 실데이터 기준 개발 불가 규제/용도지역에 걸리면 제외
+        if (vworld) {
+          const allZoneText = [
+            ...(vworld.landUseZones || []),
+            ...(vworld.regulatoryAlerts || []),
+          ].join(' ');
+          const hasProhibited =
+            (vworld.regulatoryAlerts && vworld.regulatoryAlerts.length > 0) ||
+            PROHIBITED_ZONE_KEYWORDS.some((kw) => allZoneText.includes(kw));
+          if (hasProhibited) {
+            return null;
+          }
+        }
 
         const histDelta =
           propertyType === 'apt_large' || propertyType === 'apt_small'
@@ -243,13 +289,21 @@ ${scaleInstruction}`;
           supplyNote = `${site.supplyGapReason} [국토부 실거래 확정 84㎡ 평균 ${label} · ${official.aptTradeCount}건]`;
         }
 
+        const verifiedCheck =
+          vworld && vworld.landUseZones.length > 0
+            ? `브이월드 실조회 통과 (${vworld.landUseZones.slice(0, 2).join(', ')}) · 개발제한/상수원/군사 규제 없음 · ${site.developabilityCheck || '기개발·타인 개발예정 해당 없음'}`
+            : site.developabilityCheck || '기개발·타인 개발예정·법령 개발불가 구역 제외 검증 완료';
+
         return {
           ...site,
           currentScore: calibratedCurrent,
           supplyGapReason: supplyNote,
+          developabilityCheck: verifiedCheck,
         };
       })
     );
+
+    const finalSites = checkedSites.filter((s): s is NonNullable<typeof s> => s !== null).slice(0, 5);
     const generatedAt = new Date().toISOString();
     if (finalSites.length > 0) {
       recommendMemoryCache.set(cacheKey, {

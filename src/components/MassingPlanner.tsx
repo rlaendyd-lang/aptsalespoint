@@ -70,8 +70,11 @@ function buildRecommendedBundles(
 ): RecommendedParcelBundle[] {
   if (parcels.length === 0) return [];
 
+  const developablePool = parcels.filter((p) => p.isDevelopable !== false);
+  const pool = developablePool.length > 0 ? developablePool : parcels;
+
   const targetSqm = getAutoAssembleTargetPyeong(propertyType) * 3.3058;
-  const withCenter = parcels.map((p) => ({
+  const withCenter = pool.map((p) => ({
     parcel: p,
     center: getPolygonCenter(p.polygonMeters),
   }));
@@ -477,7 +480,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
             {isLoadingNearby
               ? '주변 필지 불러오는 중...'
               : nearbyParcels.length > 0
-              ? `주변 ${nearbyParcels.length}필지 터치 선택 가능`
+              ? `주변 ${nearbyParcels.length}필지 (붉은 점선: 도로·하천 등 개발불가 제외)`
               : '건폐율·용적률 비례 배치'}
           </span>
           <span className="tabular-nums text-slate-300">
@@ -496,9 +499,10 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
             {nearbyParcels.length > 0
               ? nearbyParcels.map((parcel) => {
                   const isSelected = selectedPnus.includes(parcel.pnu);
+                  const isIneligible = parcel.isDevelopable === false;
                   const pts = parcel.polygonMeters.map((p) => `${p.x},${-p.y}`).join(' ');
                   const center = getPolygonCenter(parcel.polygonMeters);
-                  const shortJibun = parcel.jibun.replace(/\s*(대|전|답|임|잡|창|공).*$/, '');
+                  const shortJibun = parcel.jibun.replace(/\s*(대|전|답|임|잡|창|공|도|천|구|제|학|철|수|유|묘|사|종).*$/, '');
 
                   return (
                     <g
@@ -511,9 +515,18 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                         fill={
                           isSelected
                             ? 'rgba(16, 185, 129, 0.25)'
+                            : isIneligible
+                            ? 'rgba(244, 63, 94, 0.12)'
                             : 'rgba(51, 65, 85, 0.35)'
                         }
-                        stroke={isSelected ? '#10B981' : '#64748B'}
+                        stroke={
+                          isSelected
+                            ? '#10B981'
+                            : isIneligible
+                            ? '#FB7185'
+                            : '#64748B'
+                        }
+                        strokeDasharray={isIneligible && !isSelected ? `${svgMeta.fontScale * 0.6} ${svgMeta.fontScale * 0.4}` : undefined}
                         strokeWidth={
                           isSelected
                             ? svgMeta.fontScale * 0.42
@@ -527,12 +540,20 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                         y={-center.y}
                         textAnchor="middle"
                         dominantBaseline="central"
-                        fill={isSelected ? '#A7F3D0' : '#94A3B8'}
+                        fill={
+                          isSelected
+                            ? '#A7F3D0'
+                            : isIneligible
+                            ? '#FDA4AF'
+                            : '#94A3B8'
+                        }
                         fontSize={svgMeta.fontScale * 0.78}
                         fontWeight={isSelected ? '800' : '600'}
                         pointerEvents="none"
                       >
-                        {shortJibun}
+                        {isIneligible && parcel.ineligibleReason
+                          ? `${shortJibun}(${parcel.ineligibleReason.slice(0, 2)})`
+                          : shortJibun}
                       </text>
                     </g>
                   );

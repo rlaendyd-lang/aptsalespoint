@@ -985,6 +985,12 @@ export default function RecommendSitesModal({
                         <strong className="text-rose-300">• 땅 확인 포인트:</strong>{' '}
                         {site.landCheckTip}
                       </p>
+                      {site.developabilityCheck && (
+                        <p>
+                          <strong className="text-emerald-300">• 개발 가능 검증(기개발·예정·불가 제외):</strong>{' '}
+                          {site.developabilityCheck}
+                        </p>
+                      )}
                     </div>
 
                     {/* 후보지별 액션 버튼 */}
