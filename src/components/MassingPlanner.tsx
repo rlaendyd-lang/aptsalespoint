@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { NearbyParcelItem } from '@/app/api/nearby-parcels/route';
+import { parseEncryptedResponse } from '@/lib/payloadCipher';
 import {
   calculateProjectFeasibility,
   getDefaultBuildCostPerPyeong,
@@ -251,8 +252,10 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     fetch(
       `/api/nearby-parcels?lat=${vworld.lat}&lng=${vworld.lng}${needWide ? '&wide=1' : ''}`
     )
-      .then((res) => (res.ok ? res.json() : { parcels: [] }))
-      .then((json: { parcels?: NearbyParcelItem[] }) => {
+      .then((res) =>
+        res.ok ? parseEncryptedResponse<{ parcels?: NearbyParcelItem[] }>(res) : { parcels: [] }
+      )
+      .then((json) => {
         if (cancelled) return;
         const list = json.parcels || [];
         setNearbyParcels(list);

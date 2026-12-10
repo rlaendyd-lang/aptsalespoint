@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
+import { encryptPayload } from '@/lib/payloadCipher';
 import {
   getCachedRegionAnalysis,
   getRegionHistory,
@@ -140,10 +141,12 @@ export async function GET(request: NextRequest) {
   const cached = getCachedRegionAnalysis(normalized);
   const history = getRegionHistory(normalized);
 
-  return NextResponse.json({
-    cached,
-    history,
-  });
+  return NextResponse.json(
+    encryptPayload({
+      cached,
+      history,
+    })
+  );
 }
 
 export async function POST(request: NextRequest) {
@@ -177,19 +180,23 @@ export async function POST(request: NextRequest) {
       const cached = getCachedRegionAnalysis(cacheKey);
       if (cached) {
         const history = getRegionHistory(region);
-        return NextResponse.json({
-          result: cached,
-          history,
-        });
+        return NextResponse.json(
+          encryptPayload({
+            result: cached,
+            history,
+          })
+        );
       }
 
       const dbCached = await getRegionCacheFromDb(cacheKey);
       if (dbCached) {
         setCachedRegionAnalysis(cacheKey, dbCached.data);
-        return NextResponse.json({
-          result: dbCached.data,
-          history: dbCached.history,
-        });
+        return NextResponse.json(
+          encryptPayload({
+            result: dbCached.data,
+            history: dbCached.history,
+          })
+        );
       }
     }
 
@@ -452,10 +459,12 @@ ${histPromptBlock}
         : setCachedRegionAnalysis(region, sanitized);
     await upsertRegionCacheToDb(cacheKey, region, sanitized, history);
 
-    return NextResponse.json({
-      result: sanitized,
-      history,
-    });
+    return NextResponse.json(
+      encryptPayload({
+        result: sanitized,
+        history,
+      })
+    );
   } catch (error) {
     console.error('[analyze-region] error:', error);
     const message =

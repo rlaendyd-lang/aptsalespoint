@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { parseEncryptedResponse } from '@/lib/payloadCipher';
 import {
   Bar,
   BarChart,
@@ -63,7 +64,7 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
   useEffect(() => {
     if (!isOpen) return;
     fetch('/api/backtest-stats')
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => (res.ok ? parseEncryptedResponse<typeof liveMeta>(res) : null))
       .then((data) => {
         if (data && data.totalCount) {
           setLiveMeta(data);

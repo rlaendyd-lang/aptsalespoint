@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { encryptPayload } from '@/lib/payloadCipher';
 
 export interface NearbyParcelItem {
   pnu: string;
@@ -89,7 +90,7 @@ export async function GET(request: NextRequest) {
     });
 
     if (!res.ok) {
-      return NextResponse.json({ parcels: [] });
+      return NextResponse.json(encryptPayload({ parcels: [] }));
     }
 
     const json = (await res.json()) as {
@@ -169,8 +170,8 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    return NextResponse.json({ parcels });
+    return NextResponse.json(encryptPayload({ parcels }));
   } catch {
-    return NextResponse.json({ parcels: [] });
+    return NextResponse.json(encryptPayload({ parcels: [] }));
   }
 }

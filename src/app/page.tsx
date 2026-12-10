@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { parseEncryptedResponse } from '@/lib/payloadCipher';
 import {
   AlertCircle,
   Building2,
@@ -260,11 +261,11 @@ export default function HomePage() {
           }),
         });
 
-        const payload = (await res.json()) as {
+        const payload = await parseEncryptedResponse<{
           result?: RegionAnalysisResult;
           history?: HistoryPoint[];
           error?: string;
-        };
+        }>(res);
 
         if (!res.ok || !payload.result) {
           throw new Error(

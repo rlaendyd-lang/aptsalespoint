@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import SecurityShield from '@/components/SecurityShield';
 import './globals.css';
 
 export const viewport: Viewport = {
@@ -32,6 +33,7 @@ export default function RootLayout({
   return (
     <html lang="ko" className="dark">
       <body className="bg-[#0F172A] text-slate-100 antialiased selection:bg-emerald-500/30">
+        <SecurityShield />
         {children}
       </body>
     </html>

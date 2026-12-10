@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { loadLiveBacktestPayload, syncLatestApplyhomeStats } from '@/lib/liveMarketCalibration';
+import { encryptPayload } from '@/lib/payloadCipher';
 import { countRegionCacheInDb, getLiveStatsFromDb, isSupabaseEnabled } from '@/lib/supabaseStore';
 
 /**
@@ -22,9 +23,11 @@ export async function GET() {
 
   const trackedRegionCount = await countRegionCacheInDb();
 
-  return NextResponse.json({
-    ...payload,
-    supabaseConnected: isSupabaseEnabled(),
-    trackedRegionCount,
-  });
+  return NextResponse.json(
+    encryptPayload({
+      ...payload,
+      supabaseConnected: isSupabaseEnabled(),
+      trackedRegionCount,
+    })
+  );
 }

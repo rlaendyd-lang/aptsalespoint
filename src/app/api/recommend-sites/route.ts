@@ -9,6 +9,7 @@ import { getRegionalPulseForRegion } from '@/lib/liveMarketCalibration';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
 import { getPropertyTypeMeta } from '@/lib/propertyTypes';
 import { fetchOfficialPublicData } from '@/lib/publicDataApi';
+import { encryptPayload } from '@/lib/payloadCipher';
 import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
 import { PropertyType, RecommendedSite } from '@/types/analysis';
 
@@ -155,13 +156,15 @@ export async function POST(request: NextRequest) {
     if (!body.forceRefresh) {
       const cached = recommendMemoryCache.get(cacheKey);
       if (cached && Date.now() - cached.cachedAt < RECOMMEND_CACHE_TTL_MS) {
-        return NextResponse.json({
-          areaScope,
-          focus,
-          generatedAt: cached.generatedAt,
-          sites: cached.sites,
-          isCached: true,
-        });
+        return NextResponse.json(
+          encryptPayload({
+            areaScope,
+            focus,
+            generatedAt: cached.generatedAt,
+            sites: cached.sites,
+            isCached: true,
+          })
+        );
       }
     }
 
@@ -365,13 +368,15 @@ ${scaleInstruction}`;
       });
     }
 
-    return NextResponse.json({
-      areaScope,
-      focus,
-      generatedAt,
-      sites: finalSites,
-      isCached: false,
-    });
+    return NextResponse.json(
+      encryptPayload({
+        areaScope,
+        focus,
+        generatedAt,
+        sites: finalSites,
+        isCached: false,
+      })
+    );
   } catch (error) {
     const message =
       error instanceof Error ? error.message : '유망 후보지 추천 중 오류가 발생했습니다.';

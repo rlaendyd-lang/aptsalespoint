@@ -28,6 +28,7 @@ import {
   summarizeMultiParcels,
 } from '@/lib/landValuation';
 import { getPropertyTypeMeta, PROPERTY_TYPES } from '@/lib/propertyTypes';
+import { parseEncryptedResponse } from '@/lib/payloadCipher';
 import { formatKoreanPrice, getScoreGradeInfo } from '@/lib/scoring';
 import { PropertyType, RecommendedSite } from '@/types/analysis';
 
@@ -730,10 +731,10 @@ export default function RecommendSitesModal({
           propertyType: selectedPropertyType,
         }),
       });
-      const json = (await res.json()) as {
+      const json = await parseEncryptedResponse<{
         sites?: RecommendedSite[];
         error?: string;
-      };
+      }>(res);
       if (!res.ok || !json.sites) {
         throw new Error(json.error || '후보지를 불러오지 못했습니다.');
       }
