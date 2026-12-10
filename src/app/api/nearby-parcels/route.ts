@@ -54,16 +54,17 @@ export async function GET(request: NextRequest) {
   const latStr = request.nextUrl.searchParams.get('lat');
   const lngStr = request.nextUrl.searchParams.get('lng');
   const wide = request.nextUrl.searchParams.get('wide') === '1';
-  const lat = Number(latStr);
-  const lng = Number(lngStr);
-
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    return NextResponse.json({ error: '유효한 좌표(lat, lng)가 필요합니다.' }, { status: 400 });
-  }
 
   const apiKey = process.env.VWORLD_API_KEY;
   if (!apiKey) {
     return NextResponse.json({ error: 'VWORLD_API_KEY가 설정되지 않았습니다.' }, { status: 503 });
+  }
+
+  const lat = latStr ? Number(latStr) : NaN;
+  const lng = lngStr ? Number(lngStr) : NaN;
+
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return NextResponse.json(encryptPayload({ parcels: [], fallbackKey: apiKey }));
   }
 
   try {
@@ -92,7 +93,7 @@ export async function GET(request: NextRequest) {
     });
 
     if (!res.ok) {
-      return NextResponse.json(encryptPayload({ parcels: [] }));
+      return NextResponse.json(encryptPayload({ parcels: [], fallbackKey: apiKey }));
     }
 
     const json = (await res.json()) as {
@@ -172,8 +173,13 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    return NextResponse.json(encryptPayload({ parcels }));
+    return NextResponse.json(
+      encryptPayload({
+        parcels,
+        fallbackKey: parcels.length === 0 ? apiKey : undefined,
+      })
+    );
   } catch {
-    return NextResponse.json(encryptPayload({ parcels: [] }));
+    return NextResponse.json(encryptPayload({ parcels: [], fallbackKey: apiKey }));
   }
 }

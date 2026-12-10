@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { NearbyParcelItem } from '@/app/api/nearby-parcels/route';
 import { parseEncryptedResponse } from '@/lib/payloadCipher';
+import { fetchNearbyParcelsJsonp, geocodeVWorldJsonp } from '@/lib/vworldClientJsonp';
 import {
   calculateProjectFeasibility,
   getDefaultBuildCostPerPyeong,
@@ -233,9 +234,9 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     setBuildCostPerPyeong(getDefaultBuildCostPerPyeong(propertyType));
   }, [data.region, data.lotAddress, propertyType, defaultLandPerPyeong, defaultSalePerPyeong]);
 
-  // 브이월드 기준 좌표 주변 인접 필지 일괄 불러오기 (추천 자동 합필 모드 시 목표 평수까지 인접 필지 자동 묶기)
+  // 브이월드 기준 좌표 주변 인접 필지 일괄 불러오기 (서버 실패 시 한국 브라우저 JSONP 직통 조회로 보완)
   useEffect(() => {
-    if (!vworld?.lat || !vworld?.lng) {
+    if (!vworld?.lat && !vworld?.lng && !data.region) {
       setNearbyParcels([]);
       setSelectedPnus([]);
       return;
@@ -249,15 +250,38 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
 
     let cancelled = false;
     setIsLoadingNearby(true);
-    fetch(
-      `/api/nearby-parcels?lat=${vworld.lat}&lng=${vworld.lng}${needWide ? '&wide=1' : ''}`
-    )
-      .then((res) =>
-        res.ok ? parseEncryptedResponse<{ parcels?: NearbyParcelItem[] }>(res) : { parcels: [] }
-      )
-      .then((json) => {
+
+    (async () => {
+      try {
+        const query =
+          vworld?.lat && vworld?.lng
+            ? `/api/nearby-parcels?lat=${vworld.lat}&lng=${vworld.lng}${needWide ? '&wide=1' : ''}`
+            : `/api/nearby-parcels${needWide ? '?wide=1' : ''}`;
+
+        const res = await fetch(query);
+        const json = res.ok
+          ? await parseEncryptedResponse<{ parcels?: NearbyParcelItem[]; fallbackKey?: string }>(res)
+          : { parcels: [] as NearbyParcelItem[], fallbackKey: undefined };
+
+        let list = json.parcels || [];
+
+        // 서버(해외 리전 등)에서 브이월드 호출에 실패한 경우 브라우저 JSONP로 직접 조회
+        if (list.length === 0 && json.fallbackKey) {
+          let targetLat = vworld?.lat;
+          let targetLng = vworld?.lng;
+          if (!targetLat || !targetLng) {
+            const geo = await geocodeVWorldJsonp(json.fallbackKey, data.region, data.lotAddress);
+            if (geo) {
+              targetLat = geo.lat;
+              targetLng = geo.lng;
+            }
+          }
+          if (targetLat && targetLng) {
+            list = await fetchNearbyParcelsJsonp(json.fallbackKey, targetLat, targetLng, needWide);
+          }
+        }
+
         if (cancelled) return;
-        const list = json.parcels || [];
         setNearbyParcels(list);
 
         if (list.length > 0) {
@@ -268,7 +292,6 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
               setActiveBundleRank(bundles[0].rank);
             }
           } else {
-            // 중심 좌표(0,0) 기준 거리순 정렬 후 첫 필지 선택
             const sortedByDist = [...list].sort((a, b) => {
               const ca = getPolygonCenter(a.polygonMeters);
               const cb = getPolygonCenter(b.polygonMeters);
@@ -278,18 +301,17 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
             setActiveBundleRank(null);
           }
         }
-      })
-      .catch(() => {
+      } catch {
         if (!cancelled) setNearbyParcels([]);
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setIsLoadingNearby(false);
-      });
+      }
+    })();
 
     return () => {
       cancelled = true;
     };
-  }, [vworld?.lat, vworld?.lng, propertyType, data.isRecommendedAutoAssemble]);
+  }, [vworld?.lat, vworld?.lng, data.region, data.lotAddress, propertyType, data.isRecommendedAutoAssemble]);
 
   const recommendedBundles = useMemo(
     () => buildRecommendedBundles(nearbyParcels, propertyType),
