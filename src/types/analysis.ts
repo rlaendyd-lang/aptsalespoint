@@ -303,6 +303,8 @@ export interface RegionAnalysisResult {
   isCached?: boolean;
   /** 초기 탑재 샘플 데이터 여부 */
   isSampleData?: boolean;
+  /** 유망 후보지 추천에서 넘어온 자동 합필 모드 여부 */
+  isRecommendedAutoAssemble?: boolean;
 }
 
 /** 시계열 점수 히스토리 포인트 */

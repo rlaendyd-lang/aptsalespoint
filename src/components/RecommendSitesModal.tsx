@@ -36,7 +36,8 @@ interface RecommendSitesModalProps {
   onSelectRegion: (
     region: string,
     futureOverride?: { targetScore: number; catalyst: string; targetScore10Y?: number },
-    propertyType?: PropertyType
+    propertyType?: PropertyType,
+    representativeLot?: string
   ) => void;
 }
 
@@ -998,7 +999,8 @@ export default function RecommendSitesModal({
                               catalyst: site.scoreJumpReason,
                               targetScore10Y: site.futureScore10Y,
                             },
-                            selectedPropertyType
+                            selectedPropertyType,
+                            site.representativeLot
                           );
                           onClose();
                         }}

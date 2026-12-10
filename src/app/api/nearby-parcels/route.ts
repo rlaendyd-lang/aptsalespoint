@@ -16,6 +16,7 @@ const DEFAULT_DOMAIN = 'https://aptsalespoint-fa.vercel.app';
 export async function GET(request: NextRequest) {
   const latStr = request.nextUrl.searchParams.get('lat');
   const lngStr = request.nextUrl.searchParams.get('lng');
+  const wide = request.nextUrl.searchParams.get('wide') === '1';
   const lat = Number(latStr);
   const lng = Number(lngStr);
 
@@ -29,9 +30,10 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // 중심 좌표 기준 약 ±130m BOX 영역 조회
-    const dLng = 0.0015;
-    const dLat = 0.0012;
+    // 대단지·공장·데이터센터(wide=1)는 약 ±240m(최대 100필지), 일반은 약 ±130m(45필지)
+    const dLng = wide ? 0.0028 : 0.0015;
+    const dLat = wide ? 0.0022 : 0.0012;
+    const maxSize = wide ? '100' : '45';
     const boxFilter = `BOX(${(lng - dLng).toFixed(6)},${(lat - dLat).toFixed(6)},${(
       lng + dLng
     ).toFixed(6)},${(lat + dLat).toFixed(6)})`;
@@ -44,7 +46,7 @@ export async function GET(request: NextRequest) {
       domain: DEFAULT_DOMAIN,
       format: 'json',
       geomFilter: boxFilter,
-      size: '45',
+      size: maxSize,
     });
 
     const res = await fetch(`https://api.vworld.kr/req/data?${params.toString()}`, {

@@ -32,6 +32,27 @@ function getPolygonCenter(poly: Array<{ x: number; y: number }>): { x: number; y
   return { x: sum.x / poly.length, y: sum.y / poly.length };
 }
 
+function getAutoAssembleTargetPyeong(propertyType: string): number {
+  switch (propertyType) {
+    case 'apt_large':
+      return 20000; // 1,000세대+ 대단지 최소 2만평
+    case 'data_center':
+      return 5000;
+    case 'factory_warehouse':
+      return 4000;
+    case 'apt_small':
+      return 3000;
+    case 'land':
+      return 400;
+    case 'villa':
+      return 250;
+    case 'house':
+      return 150;
+    default:
+      return 20000;
+  }
+}
+
 /**
  * 브이월드 지적도 터치 합필 + AI 자동 가설계 도면 + 예상 사업수지 패널
  */
@@ -77,7 +98,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     setBuildCostPerPyeong(getDefaultBuildCostPerPyeong(propertyType));
   }, [data.region, data.lotAddress, propertyType, defaultLandPerPyeong, defaultSalePerPyeong]);
 
-  // 브이월드 기준 좌표 주변 인접 필지 일괄 불러오기
+  // 브이월드 기준 좌표 주변 인접 필지 일괄 불러오기 (추천 자동 합필 모드 시 목표 평수까지 인접 필지 자동 묶기)
   useEffect(() => {
     if (!vworld?.lat || !vworld?.lng) {
       setNearbyParcels([]);
@@ -85,9 +106,17 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
       return;
     }
 
+    const needWide =
+      propertyType === 'apt_large' ||
+      propertyType === 'apt_small' ||
+      propertyType === 'factory_warehouse' ||
+      propertyType === 'data_center';
+
     let cancelled = false;
     setIsLoadingNearby(true);
-    fetch(`/api/nearby-parcels?lat=${vworld.lat}&lng=${vworld.lng}`)
+    fetch(
+      `/api/nearby-parcels?lat=${vworld.lat}&lng=${vworld.lng}${needWide ? '&wide=1' : ''}`
+    )
       .then((res) => (res.ok ? res.json() : { parcels: [] }))
       .then((json: { parcels?: NearbyParcelItem[] }) => {
         if (cancelled) return;
@@ -95,18 +124,26 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         setNearbyParcels(list);
 
         if (list.length > 0) {
-          // 중심 좌표(0,0)에 가장 가까운 필지를 기본 선택
-          let closest = list[0];
-          let minDist = Infinity;
-          for (const p of list) {
-            const c = getPolygonCenter(p.polygonMeters);
-            const d = c.x * c.x + c.y * c.y;
-            if (d < minDist) {
-              minDist = d;
-              closest = p;
+          // 중심 좌표(0,0) 기준 거리순 정렬
+          const sortedByDist = [...list].sort((a, b) => {
+            const ca = getPolygonCenter(a.polygonMeters);
+            const cb = getPolygonCenter(b.polygonMeters);
+            return ca.x * ca.x + ca.y * ca.y - (cb.x * cb.x + cb.y * cb.y);
+          });
+
+          if (data.isRecommendedAutoAssemble) {
+            const targetSqm = getAutoAssembleTargetPyeong(propertyType) * 3.3058;
+            const picked: string[] = [];
+            let accSqm = 0;
+            for (const p of sortedByDist) {
+              picked.push(p.pnu);
+              accSqm += p.areaSqm;
+              if (accSqm >= targetSqm) break;
             }
+            setSelectedPnus(picked);
+          } else {
+            setSelectedPnus([sortedByDist[0].pnu]);
           }
-          setSelectedPnus([closest.pnu]);
         }
       })
       .catch(() => {
@@ -119,7 +156,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     return () => {
       cancelled = true;
     };
-  }, [vworld?.lat, vworld?.lng]);
+  }, [vworld?.lat, vworld?.lng, propertyType, data.isRecommendedAutoAssemble]);
 
   const selectedParcelObjects = useMemo(
     () => nearbyParcels.filter((p) => selectedPnus.includes(p.pnu)),
@@ -361,36 +398,54 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           </svg>
         </div>
 
-        {/* 선택된 합필 필지 칩 목록 */}
+        {/* 선택된 합필 필지 주소 목록 & 복사 */}
         {selectedParcelObjects.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-800">
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 mr-1">
-              <MousePointerClick className="h-3.5 w-3.5" />
-              선택된 필지({selectedParcelObjects.length}):
-            </span>
-            {selectedParcelObjects.map((p) => (
-              <button
-                key={p.pnu}
-                type="button"
-                onClick={() => handleToggleParcel(p.pnu)}
-                className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-200 hover:bg-rose-500/20"
-              >
-                <span>
-                  {p.jibun} ({Math.round(p.areaSqm / 3.3058)}평)
-                </span>
-                {selectedParcelObjects.length > 1 && <X className="h-3 w-3" />}
-              </button>
-            ))}
-            {selectedParcelObjects.length > 1 && (
+          <div className="space-y-2 pt-2 border-t border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-300">
+                <MousePointerClick className="h-3.5 w-3.5" />
+                {data.isRecommendedAutoAssemble
+                  ? `추천 최적 합필 부지 (${selectedParcelObjects.length}필지 · ${sim.grossLandPyeong.toLocaleString('ko-KR')}평):`
+                  : `선택된 필지 (${selectedParcelObjects.length}필지 · ${sim.grossLandPyeong.toLocaleString('ko-KR')}평):`}
+              </span>
               <button
                 type="button"
-                onClick={() => setSelectedPnus([selectedParcelObjects[0].pnu])}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300 hover:text-white"
+                onClick={() => {
+                  const fullAddressList = `${data.region} ${selectedParcelObjects
+                    .map((p) => p.jibun)
+                    .join(', ')}`;
+                  navigator.clipboard?.writeText(fullAddressList);
+                }}
+                className="rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-bold text-sky-300 hover:bg-sky-500/25"
               >
-                <RotateCcw className="h-3 w-3" />
-                1필지로 초기화
+                합필 지번 주소 전체 복사
               </button>
-            )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {selectedParcelObjects.map((p) => (
+                <button
+                  key={p.pnu}
+                  type="button"
+                  onClick={() => handleToggleParcel(p.pnu)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-200 hover:bg-rose-500/20"
+                >
+                  <span>
+                    {p.jibun} ({Math.round(p.areaSqm / 3.3058)}평)
+                  </span>
+                  {selectedParcelObjects.length > 1 && <X className="h-3 w-3" />}
+                </button>
+              ))}
+              {selectedParcelObjects.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedPnus([selectedParcelObjects[0].pnu])}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300 hover:text-white"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  1필지로 초기화
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>

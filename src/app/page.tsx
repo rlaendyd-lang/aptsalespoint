@@ -187,7 +187,8 @@ export default function HomePage() {
       forceRefresh = false,
       lotAddress = '',
       futureOverride?: { targetScore: number; catalyst: string; targetScore10Y?: number },
-      overridePropertyType?: PropertyType
+      overridePropertyType?: PropertyType,
+      isRecommendedAutoAssemble = false
     ) => {
       const cleanRegion = region.trim();
       if (!cleanRegion) return;
@@ -209,22 +210,23 @@ export default function HomePage() {
             >;
             const entry = cacheObj[cacheKey];
             if (entry && Date.now() - entry.cachedAt < CLIENT_CACHE_TTL_MS) {
-              const mergedCached: RegionAnalysisResult = futureOverride
-                ? {
-                    ...entry.data,
-                    forecast5Y: {
-                      targetScore: futureOverride.targetScore,
-                      catalyst: futureOverride.catalyst,
-                    },
-                    forecast10Y: futureOverride.targetScore10Y
-                      ? {
-                          targetScore: futureOverride.targetScore10Y,
+                  const mergedCached: RegionAnalysisResult = futureOverride
+                    ? {
+                        ...entry.data,
+                        forecast5Y: {
+                          targetScore: futureOverride.targetScore,
                           catalyst: futureOverride.catalyst,
-                        }
-                      : entry.data.forecast10Y,
-                    isCached: true,
-                  }
-                : { ...entry.data, isCached: true };
+                        },
+                        forecast10Y: futureOverride.targetScore10Y
+                          ? {
+                              targetScore: futureOverride.targetScore10Y,
+                              catalyst: futureOverride.catalyst,
+                            }
+                          : entry.data.forecast10Y,
+                        isRecommendedAutoAssemble,
+                        isCached: true,
+                      }
+                    : { ...entry.data, isRecommendedAutoAssemble, isCached: true };
               setCurrentData(mergedCached);
               setAnalysisCacheMap((prev) => ({
                 ...prev,
@@ -283,8 +285,9 @@ export default function HomePage() {
                     catalyst: futureOverride.catalyst,
                   }
                 : payload.result.forecast10Y,
+              isRecommendedAutoAssemble,
             }
-          : payload.result;
+          : { ...payload.result, isRecommendedAutoAssemble };
         setCurrentData(result);
         setAnalysisCacheMap((prev) => ({ ...prev, [result.region]: result }));
         setTargetPrice84(result.priceBenchmark.defaultTargetPrice84);
@@ -779,9 +782,16 @@ export default function HomePage() {
       <RecommendSitesModal
         isOpen={isRecommendOpen}
         onClose={() => setIsRecommendOpen(false)}
-        onSelectRegion={(region, futureOverride, selectedType) => {
+        onSelectRegion={(region, futureOverride, selectedType, representativeLot) => {
           if (selectedType) setPropertyType(selectedType);
-          handleSearch(region, false, '', futureOverride, selectedType);
+          handleSearch(
+            region,
+            false,
+            representativeLot || '',
+            futureOverride,
+            selectedType,
+            true
+          );
         }}
       />
     </main>
