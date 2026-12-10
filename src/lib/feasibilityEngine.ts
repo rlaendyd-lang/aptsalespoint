@@ -64,8 +64,10 @@ export function calculateProjectFeasibility(
   // 부동산 유형별 지하층(주차장·설비층) 연면적 가산 계수 차등 적용
   const pType = input.propertyType || 'apt_large';
   const undergroundMultiplier =
-    pType === 'apt_large' || pType === 'apt_small' || pType === 'data_center'
-      ? 1.28
+    pType === 'apt_large' || pType === 'apt_small'
+      ? 1.18
+      : pType === 'data_center'
+      ? 1.22
       : pType === 'villa'
       ? 1.08
       : pType === 'factory_warehouse'
