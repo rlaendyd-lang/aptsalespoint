@@ -37,7 +37,12 @@ interface RecommendSitesModalProps {
   onClose: () => void;
   onSelectRegion: (
     region: string,
-    futureOverride?: { targetScore: number; catalyst: string; targetScore10Y?: number },
+    futureOverride?: {
+      currentScore?: number;
+      targetScore: number;
+      catalyst: string;
+      targetScore10Y?: number;
+    },
     propertyType?: PropertyType,
     representativeLot?: string
   ) => void;
@@ -707,7 +712,7 @@ export default function RecommendSitesModal({
     const cacheKey = `${selectedPropertyType}__${areaScope}__${focus}`;
     if (!forceRefresh) {
       try {
-        const raw = localStorage.getItem('ai_realestate_recommend_cache_v2');
+        const raw = localStorage.getItem('ai_realestate_recommend_cache_v3');
         if (raw) {
           const parsed = JSON.parse(raw) as Record<
             string,
@@ -748,10 +753,10 @@ export default function RecommendSitesModal({
       }
       setSites(json.sites);
       try {
-        const raw = localStorage.getItem('ai_realestate_recommend_cache_v2');
+        const raw = localStorage.getItem('ai_realestate_recommend_cache_v3');
         const parsed = raw ? JSON.parse(raw) : {};
         parsed[cacheKey] = { cachedAt: Date.now(), sites: json.sites };
-        localStorage.setItem('ai_realestate_recommend_cache_v2', JSON.stringify(parsed));
+        localStorage.setItem('ai_realestate_recommend_cache_v3', JSON.stringify(parsed));
       } catch {
         // 무시
       }
@@ -1109,6 +1114,7 @@ export default function RecommendSitesModal({
                           onSelectRegion(
                             site.region,
                             {
+                              currentScore: site.currentScore,
                               targetScore: site.futureScore5Y,
                               catalyst: site.scoreJumpReason,
                               targetScore10Y: site.futureScore10Y,

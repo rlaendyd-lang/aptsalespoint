@@ -37,6 +37,7 @@ import { getPropertyTypeMeta, PROPERTY_TYPES } from '@/lib/propertyTypes';
 import {
   DEFAULT_PROJECT_OPTIONS,
   DEFAULT_WEIGHTS,
+  getScoreGradeInfo,
   simulateScores,
 } from '@/lib/scoring';
 import {
@@ -189,10 +190,76 @@ export default function HomePage() {
       region: string,
       forceRefresh = false,
       lotAddress = '',
-      futureOverride?: { targetScore: number; catalyst: string; targetScore10Y?: number },
+      futureOverride?: {
+        currentScore?: number;
+        targetScore: number;
+        catalyst: string;
+        targetScore10Y?: number;
+      },
       overridePropertyType?: PropertyType,
       isRecommendedAutoAssemble = false
     ) => {
+      const applyRecommendationOverride = (
+        base: RegionAnalysisResult,
+        isCachedFlag?: boolean
+      ): RegionAnalysisResult => {
+        if (!futureOverride) {
+          return {
+            ...base,
+            isRecommendedAutoAssemble,
+            ...(isCachedFlag !== undefined ? { isCached: isCachedFlag } : {}),
+          };
+        }
+
+        // 추천 카드의 현재 점수·5년·10년 점수가 정밀 보기(1장·3장)와 100% 일치하도록 동기화
+        let syncedScores = base.scores;
+
+        if (
+          typeof futureOverride.currentScore === 'number' &&
+          Number.isFinite(futureOverride.currentScore)
+        ) {
+          const targetTotal = Math.min(95, Math.max(25, Math.round(futureOverride.currentScore)));
+          const curSum =
+            base.scores.locationInfra.score +
+            base.scores.priceSupply.score +
+            base.scores.policyDev.score +
+            base.scores.sentimentMomentum.score;
+          if (curSum > 0 && curSum !== targetTotal) {
+            const loc = Math.min(30, Math.max(5, Math.round((base.scores.locationInfra.score / curSum) * targetTotal)));
+            const price = Math.min(30, Math.max(5, Math.round((base.scores.priceSupply.score / curSum) * targetTotal)));
+            const policy = Math.min(20, Math.max(4, Math.round((base.scores.policyDev.score / curSum) * targetTotal)));
+            const sent = Math.min(20, Math.max(4, targetTotal - loc - price - policy));
+            const syncedTotal = loc + price + policy + sent;
+            const g = getScoreGradeInfo(syncedTotal);
+            syncedScores = {
+              locationInfra: { ...base.scores.locationInfra, score: loc },
+              priceSupply: { ...base.scores.priceSupply, score: price },
+              policyDev: { ...base.scores.policyDev, score: policy },
+              sentimentMomentum: { ...base.scores.sentimentMomentum, score: sent },
+              totalScore: syncedTotal,
+              grade: g.grade,
+              gradeDescription: g.description,
+            };
+          }
+        }
+
+        return {
+          ...base,
+          scores: syncedScores,
+          forecast5Y: {
+            targetScore: futureOverride.targetScore,
+            catalyst: futureOverride.catalyst,
+          },
+          forecast10Y: futureOverride.targetScore10Y
+            ? {
+                targetScore: futureOverride.targetScore10Y,
+                catalyst: futureOverride.catalyst,
+              }
+            : base.forecast10Y,
+          isRecommendedAutoAssemble,
+          ...(isCachedFlag !== undefined ? { isCached: isCachedFlag } : {}),
+        };
+      };
       const cleanRegion = region.trim();
       if (!cleanRegion) return;
 
@@ -213,23 +280,7 @@ export default function HomePage() {
             >;
             const entry = cacheObj[cacheKey];
             if (entry && Date.now() - entry.cachedAt < CLIENT_CACHE_TTL_MS) {
-                  const mergedCached: RegionAnalysisResult = futureOverride
-                    ? {
-                        ...entry.data,
-                        forecast5Y: {
-                          targetScore: futureOverride.targetScore,
-                          catalyst: futureOverride.catalyst,
-                        },
-                        forecast10Y: futureOverride.targetScore10Y
-                          ? {
-                              targetScore: futureOverride.targetScore10Y,
-                              catalyst: futureOverride.catalyst,
-                            }
-                          : entry.data.forecast10Y,
-                        isRecommendedAutoAssemble,
-                        isCached: true,
-                      }
-                    : { ...entry.data, isRecommendedAutoAssemble, isCached: true };
+              const mergedCached = applyRecommendationOverride(entry.data, true);
               setCurrentData(mergedCached);
               setAnalysisCacheMap((prev) => ({
                 ...prev,
@@ -275,22 +326,7 @@ export default function HomePage() {
           );
         }
 
-        const result: RegionAnalysisResult = futureOverride
-          ? {
-              ...payload.result,
-              forecast5Y: {
-                targetScore: futureOverride.targetScore,
-                catalyst: futureOverride.catalyst,
-              },
-              forecast10Y: futureOverride.targetScore10Y
-                ? {
-                    targetScore: futureOverride.targetScore10Y,
-                    catalyst: futureOverride.catalyst,
-                  }
-                : payload.result.forecast10Y,
-              isRecommendedAutoAssemble,
-            }
-          : { ...payload.result, isRecommendedAutoAssemble };
+        const result = applyRecommendationOverride(payload.result);
         setCurrentData(result);
         setAnalysisCacheMap((prev) => ({ ...prev, [result.region]: result }));
         setTargetPrice84(result.priceBenchmark.defaultTargetPrice84);

@@ -314,9 +314,64 @@ ${scaleInstruction}`;
               ? histAdj.priceSupplyDelta + histAdj.sentimentDelta
               : 0
             : 0;
+
+        // 비아파트 포함 전 유형에 대해 국토부 실거래·브이월드 용도지역/인프라 실데이터 보정 일괄 반영
+        let typeDataDelta = 0;
+        if (propertyType === 'villa' || propertyType === 'officetel') {
+          if (official?.jeonseRatioPercent != null) {
+            if (official.jeonseRatioPercent >= 80) typeDataDelta -= 3;
+            else if (official.jeonseRatioPercent >= 55 && official.jeonseRatioPercent <= 72) typeDataDelta += 2;
+          }
+        } else if (
+          propertyType === 'land' ||
+          propertyType === 'factory_warehouse' ||
+          propertyType === 'data_center' ||
+          propertyType === 'commercial'
+        ) {
+          if (
+            official?.landAvgPerPyeongManwon &&
+            vworld?.officialLandPricePerPyeongManwon &&
+            vworld.officialLandPricePerPyeongManwon > 0
+          ) {
+            const multiple = official.landAvgPerPyeongManwon / vworld.officialLandPricePerPyeongManwon;
+            if (multiple >= 5.0) typeDataDelta -= 2;
+            else if (multiple <= 3.0) typeDataDelta += 2;
+          }
+        }
+
+        if (vworld && vworld.landUseZones.length > 0) {
+          const zoneText = vworld.landUseZones.join(' ');
+          if (propertyType === 'data_center') {
+            if (/준공업|일반공업|도시첨단|산업|상업/.test(zoneText)) typeDataDelta += 3;
+            else if (/계획관리/.test(zoneText)) typeDataDelta += 1;
+          } else if (propertyType === 'factory_warehouse') {
+            if (/공업|산업|계획관리/.test(zoneText)) typeDataDelta += 2;
+          } else if (propertyType === 'commercial') {
+            if (/상업|준주거/.test(zoneText)) typeDataDelta += 2;
+          } else if (propertyType === 'land') {
+            if (/계획관리|주거|상업/.test(zoneText)) typeDataDelta += 2;
+          }
+        }
+
+        if (official?.tradeVolumeChangePercent != null) {
+          if (official.tradeVolumeChangePercent >= 20) typeDataDelta += 2;
+          else if (official.tradeVolumeChangePercent <= -25) typeDataDelta -= 1;
+        }
+
         const calibratedCurrent = Math.min(
-          75,
-          Math.max(35, Math.round(site.currentScore + histDelta))
+          78,
+          Math.max(38, Math.round(site.currentScore + histDelta + typeDataDelta))
+        );
+        const calibratedFuture5Y = Math.min(
+          95,
+          Math.max(80, calibratedCurrent + 8, Math.round(site.futureScore5Y))
+        );
+        const calibratedFuture10Y = Math.min(
+          98,
+          Math.max(
+            calibratedFuture5Y + 3,
+            Math.round(site.futureScore10Y || calibratedFuture5Y + 5)
+          )
         );
 
         let supplyNote = site.supplyGapReason;
@@ -352,6 +407,8 @@ ${scaleInstruction}`;
         return {
           ...site,
           currentScore: calibratedCurrent,
+          futureScore5Y: calibratedFuture5Y,
+          futureScore10Y: calibratedFuture10Y,
           supplyGapReason: supplyNote,
           developabilityCheck: verifiedCheck,
           isRuralArea: isRural,
