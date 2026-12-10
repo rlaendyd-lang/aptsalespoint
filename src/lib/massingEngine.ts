@@ -332,6 +332,20 @@ export function buildMassingSimulation(params: {
     });
   }
 
+  // 배치된 건물 블록 면적 합이 법정 건폐율 상한(maxBuildingAreaSqm)을 넘지 않도록 비례 스케일 보정
+  const totalBlockArea = buildings.reduce((acc, b) => acc + b.width * b.height, 0);
+  if (totalBlockArea > maxBuildingAreaSqm && totalBlockArea > 0) {
+    const scale = Math.max(0.35, Math.sqrt(maxBuildingAreaSqm / totalBlockArea));
+    for (const b of buildings) {
+      const cx = b.x + b.width / 2;
+      const cy = b.y + b.height / 2;
+      b.width = Number((b.width * scale).toFixed(1));
+      b.height = Number((b.height * scale).toFixed(1));
+      b.x = Number((cx - b.width / 2).toFixed(1));
+      b.y = Number((cy - b.height / 2).toFixed(1));
+    }
+  }
+
   return {
     isRealPolygon: Boolean(hasRealPolygon),
     zoningRule,

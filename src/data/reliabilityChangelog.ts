@@ -99,6 +99,17 @@ export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
 export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
   {
     date: '2026-12-10',
+    version: 'v3.7',
+    title: '지적도 주변 필지 터치 합필 & 건폐율 비례 가설계 도면 고도화',
+    impactBadge: '터치 합필 지원',
+    items: [
+      '상세 지번 입력 시에만 가설계 도면·예상 사업수지 순이익이 활성화되도록 정밀화',
+      '브이월드 주변 인접 필지 일괄 조회(/api/nearby-parcels)로 도면 위에서 터치로 다필지 추가·해제',
+      '배치된 건물 블록 면적 합이 법정 건폐율 상한을 넘지 않도록 도면 비례 스케일 보정 적용',
+    ],
+  },
+  {
+    date: '2026-12-10',
     version: 'v3.6',
     title: '다필지 합필 가설계 · 사업수지 계산기 · A4 PDF/인쇄 보고서 탑재',
     impactBadge: '시행 실무 완전체',

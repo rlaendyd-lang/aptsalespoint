@@ -1,7 +1,17 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Building2, Calculator, Compass, Layers, Ruler } from 'lucide-react';
+import {
+  Building2,
+  Calculator,
+  Compass,
+  Layers,
+  MousePointerClick,
+  RotateCcw,
+  Ruler,
+  X,
+} from 'lucide-react';
+import { NearbyParcelItem } from '@/app/api/nearby-parcels/route';
 import {
   calculateProjectFeasibility,
   getDefaultBuildCostPerPyeong,
@@ -16,8 +26,14 @@ interface MassingPlannerProps {
   data: RegionAnalysisResult;
 }
 
+function getPolygonCenter(poly: Array<{ x: number; y: number }>): { x: number; y: number } {
+  if (poly.length === 0) return { x: 0, y: 0 };
+  const sum = poly.reduce((acc, p) => ({ x: acc.x + p.x, y: acc.y + p.y }), { x: 0, y: 0 });
+  return { x: sum.x / poly.length, y: sum.y / poly.length };
+}
+
 /**
- * 브이월드 지적도 폴리곤 기반 AI 자동 가설계 도면 & 규모 산출 패널
+ * 브이월드 지적도 터치 합필 + AI 자동 가설계 도면 + 예상 사업수지 패널
  */
 export default function MassingPlanner({ data }: MassingPlannerProps) {
   const vworld = data.officialData?.vworldLandInfo;
@@ -29,6 +45,11 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
   const [customPyeong, setCustomPyeong] = useState<number>(() =>
     getDefaultLandPyeongByType(propertyType)
   );
+
+  // 주변 인접 필지 목록 & 터치 합필 선택 상태
+  const [nearbyParcels, setNearbyParcels] = useState<NearbyParcelItem[]>([]);
+  const [selectedPnus, setSelectedPnus] = useState<string[]>([]);
+  const [isLoadingNearby, setIsLoadingNearby] = useState<boolean>(false);
 
   // 사업수지 계산기 입력값
   const defaultSalePerPyeong = Math.max(
@@ -47,14 +68,78 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     getDefaultBuildCostPerPyeong(propertyType)
   );
 
-  // 지역 또는 부동산 유형이 바뀔 때 가설계·사업수지 입력값을 새 기준에 맞춰 자동 리셋
+  // 지역 또는 부동산 유형이 바뀔 때 입력값 리셋
   useEffect(() => {
     setDonationRate(propertyType === 'apt_large' || propertyType === 'apt_small' ? 15 : 5);
     setCustomPyeong(getDefaultLandPyeongByType(propertyType));
     setLandPerPyeong(defaultLandPerPyeong);
     setSalePerPyeong(defaultSalePerPyeong);
     setBuildCostPerPyeong(getDefaultBuildCostPerPyeong(propertyType));
-  }, [data.region, propertyType, defaultLandPerPyeong, defaultSalePerPyeong]);
+  }, [data.region, data.lotAddress, propertyType, defaultLandPerPyeong, defaultSalePerPyeong]);
+
+  // 브이월드 기준 좌표 주변 인접 필지 일괄 불러오기
+  useEffect(() => {
+    if (!vworld?.lat || !vworld?.lng) {
+      setNearbyParcels([]);
+      setSelectedPnus([]);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingNearby(true);
+    fetch(`/api/nearby-parcels?lat=${vworld.lat}&lng=${vworld.lng}`)
+      .then((res) => (res.ok ? res.json() : { parcels: [] }))
+      .then((json: { parcels?: NearbyParcelItem[] }) => {
+        if (cancelled) return;
+        const list = json.parcels || [];
+        setNearbyParcels(list);
+
+        if (list.length > 0) {
+          // 중심 좌표(0,0)에 가장 가까운 필지를 기본 선택
+          let closest = list[0];
+          let minDist = Infinity;
+          for (const p of list) {
+            const c = getPolygonCenter(p.polygonMeters);
+            const d = c.x * c.x + c.y * c.y;
+            if (d < minDist) {
+              minDist = d;
+              closest = p;
+            }
+          }
+          setSelectedPnus([closest.pnu]);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setNearbyParcels([]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingNearby(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [vworld?.lat, vworld?.lng]);
+
+  const selectedParcelObjects = useMemo(
+    () => nearbyParcels.filter((p) => selectedPnus.includes(p.pnu)),
+    [nearbyParcels, selectedPnus]
+  );
+
+  // 선택된 필지들이 있으면 합산 면적·폴리곤 사용, 없으면 기본 브이월드 폴리곤 사용
+  const effectivePolygons = useMemo(() => {
+    if (selectedParcelObjects.length > 0) {
+      return selectedParcelObjects.map((p) => p.polygonMeters);
+    }
+    return vworld?.parcelPolygonsMeters;
+  }, [selectedParcelObjects, vworld?.parcelPolygonsMeters]);
+
+  const effectiveAreaSqm = useMemo(() => {
+    if (selectedParcelObjects.length > 0) {
+      return selectedParcelObjects.reduce((acc, p) => acc + p.areaSqm, 0);
+    }
+    return vworld?.parcelAreaSqm;
+  }, [selectedParcelObjects, vworld?.parcelAreaSqm]);
 
   const sim = useMemo(
     () =>
@@ -62,12 +147,12 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         propertyType,
         landUseZones: vworld?.landUseZones || [],
         realPolygon: vworld?.parcelPolygonMeters,
-        realPolygons: vworld?.parcelPolygonsMeters,
-        realAreaSqm: vworld?.parcelAreaSqm,
+        realPolygons: effectivePolygons,
+        realAreaSqm: effectiveAreaSqm,
         customAreaPyeong: customPyeong,
         donationRatePercent: donationRate,
       }),
-    [propertyType, vworld, customPyeong, donationRate]
+    [propertyType, vworld, effectivePolygons, effectiveAreaSqm, customPyeong, donationRate]
   );
 
   const feasibility = useMemo(
@@ -80,31 +165,50 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     [sim, landPerPyeong, salePerPyeong, buildCostPerPyeong]
   );
 
-  // SVG viewBox 계산 (실제 미터 좌표 기준 여백 포함)
+  const handleToggleParcel = (pnu: string) => {
+    setSelectedPnus((prev) => {
+      if (prev.includes(pnu)) {
+        if (prev.length <= 1) return prev; // 최소 1필지는 유지
+        return prev.filter((id) => id !== pnu);
+      }
+      return [...prev, pnu];
+    });
+  };
+
+  // SVG viewBox 계산 (주변 필지 전체가 보일 수 있도록 적정 범위 산출)
   const svgMeta = useMemo(() => {
-    const xs = sim.polygon.map((p) => p.x);
-    const ys = sim.polygon.map((p) => p.y);
+    const allPts =
+      nearbyParcels.length > 0
+        ? nearbyParcels.flatMap((p) => p.polygonMeters)
+        : sim.polygon;
+
+    const xs = allPts.map((p) => p.x);
+    const ys = allPts.map((p) => p.y);
     const minX = Math.min(...xs);
     const maxX = Math.max(...xs);
     const minY = Math.min(...ys);
     const maxY = Math.max(...ys);
-    const width = Math.max(10, maxX - minX);
-    const height = Math.max(10, maxY - minY);
-    const pad = Math.max(width, height) * 0.14;
+    const width = Math.max(20, maxX - minX);
+    const height = Math.max(20, maxY - minY);
+    const pad = Math.max(width, height) * 0.08;
 
-    // SVG Y축은 아래가 +이므로 미터 좌표 Y를 반전해 북쪽(N)이 위로 오도록 변환
     const polyStrings = sim.polygons.map((poly) =>
       poly.map((p) => `${p.x},${-p.y}`).join(' ')
     );
 
+    const simXs = sim.polygon.map((p) => p.x);
+    const simYs = sim.polygon.map((p) => p.y);
+    const simW = Math.round(Math.max(...simXs) - Math.min(...simXs));
+    const simH = Math.round(Math.max(...simYs) - Math.min(...simYs));
+
     return {
       viewBox: `${minX - pad} ${-maxY - pad} ${width + pad * 2} ${height + pad * 2}`,
       polyStrings,
-      widthMeters: Math.round(width),
-      heightMeters: Math.round(height),
-      fontScale: Math.max(1.4, Math.min(6, Math.max(width, height) * 0.032)),
+      widthMeters: simW,
+      heightMeters: simH,
+      fontScale: Math.max(1.6, Math.min(7, Math.max(width, height) * 0.026)),
     };
-  }, [sim.polygon, sim.polygons]);
+  }, [nearbyParcels, sim.polygon, sim.polygons]);
 
   return (
     <section className="rounded-2xl border border-cyan-500/40 bg-[#1E293B] p-4 sm:p-5 shadow-lg space-y-4">
@@ -116,10 +220,10 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           </div>
           <div>
             <h3 className="text-sm sm:text-base font-extrabold text-white">
-              지적도 기반 AI 자동 가설계 (배치도 · 규모 산출)
+              지적도 터치 합필 · AI 자동 가설계 도면
             </h3>
             <p className="text-[11px] text-slate-400">
-              용도지역 건폐율·용적률·동간 일조 이격을 반영한 사전 사업성 검토용 배치입니다
+              도면 위 회색 주변 필지를 터치하면 땅이 합쳐지고 세대수·순이익이 바로 바뀝니다
             </p>
           </div>
         </div>
@@ -132,76 +236,121 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           }`}
         >
           {sim.isRealPolygon
-            ? `실제 지적도 ${sim.polygons.length > 1 ? `${sim.polygons.length}필지 합필` : '모양 적용됨'}`
-            : '표준 필지 시뮬레이션 (쉼표로 다필지 입력 가능)'}
+            ? `실제 지적도 ${selectedParcelObjects.length > 1 ? `${selectedParcelObjects.length}필지 합필됨` : '적용됨'}`
+            : '표준 필지 모드'}
         </span>
       </div>
 
-      {/* 블루프린트 SVG 도면 영역 */}
-      <div className="relative rounded-2xl border border-[#334155] bg-[#0B1220] p-3 overflow-hidden">
-        {/* 정북(N) 나침반 및 대지 폭 표기 */}
-        <div className="flex items-center justify-between text-[11px] text-cyan-300/90 mb-2 px-1">
+      {/* 인터랙티브 주변 필지 터치 합필 SVG 도면 */}
+      <div className="relative rounded-2xl border border-[#334155] bg-[#0B1220] p-3 overflow-hidden space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-cyan-300/90 px-1">
           <span className="inline-flex items-center gap-1 font-bold">
             <Compass className="h-3.5 w-3.5" />
-            정북(N) 상단 · 일조권 기준
+            정북(N) 상단 ·{' '}
+            {isLoadingNearby
+              ? '주변 필지 불러오는 중...'
+              : nearbyParcels.length > 0
+              ? `주변 ${nearbyParcels.length}필지 터치 선택 가능`
+              : '건폐율·용적률 비례 배치'}
           </span>
           <span className="tabular-nums text-slate-300">
-            부지 폭 약 {svgMeta.widthMeters}m × {svgMeta.heightMeters}m
+            선택 부지 약 {svgMeta.widthMeters}m × {svgMeta.heightMeters}m
           </span>
         </div>
 
-        <div className="w-full h-64 sm:h-72 flex items-center justify-center">
+        <div className="w-full h-72 sm:h-80 flex items-center justify-center">
           <svg
             viewBox={svgMeta.viewBox}
-            className="w-full h-full"
+            className="w-full h-full select-none"
             role="img"
-            aria-label="지적도 기반 자동 가설계 배치도"
+            aria-label="주변 필지 터치 합필 및 가설계 배치도"
           >
-            {/* 대지 경계 다각형 (단일 또는 다필지 합필) */}
-            {svgMeta.polyStrings.map((pts, idx) => (
-              <polygon
-                key={idx}
-                points={pts}
-                fill="rgba(16, 185, 129, 0.12)"
-                stroke="#10B981"
-                strokeWidth={svgMeta.fontScale * 0.45}
-                strokeLinejoin="round"
-              />
-            ))}
+            {/* 1) 주변 모든 필지 렌더링 (터치로 선택/해제) */}
+            {nearbyParcels.length > 0
+              ? nearbyParcels.map((parcel) => {
+                  const isSelected = selectedPnus.includes(parcel.pnu);
+                  const pts = parcel.polygonMeters.map((p) => `${p.x},${-p.y}`).join(' ');
+                  const center = getPolygonCenter(parcel.polygonMeters);
+                  const shortJibun = parcel.jibun.replace(/\s*(대|전|답|임|잡|창|공).*$/, '');
 
-            {/* 자동 배치 건물 주동 */}
+                  return (
+                    <g
+                      key={parcel.pnu}
+                      onClick={() => handleToggleParcel(parcel.pnu)}
+                      className="cursor-pointer group"
+                    >
+                      <polygon
+                        points={pts}
+                        fill={
+                          isSelected
+                            ? 'rgba(16, 185, 129, 0.25)'
+                            : 'rgba(51, 65, 85, 0.35)'
+                        }
+                        stroke={isSelected ? '#10B981' : '#64748B'}
+                        strokeWidth={
+                          isSelected
+                            ? svgMeta.fontScale * 0.42
+                            : svgMeta.fontScale * 0.2
+                        }
+                        strokeLinejoin="round"
+                        className="transition-colors group-hover:fill-sky-500/30"
+                      />
+                      <text
+                        x={center.x}
+                        y={-center.y}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fill={isSelected ? '#A7F3D0' : '#94A3B8'}
+                        fontSize={svgMeta.fontScale * 0.78}
+                        fontWeight={isSelected ? '800' : '600'}
+                        pointerEvents="none"
+                      >
+                        {shortJibun}
+                      </text>
+                    </g>
+                  );
+                })
+              : svgMeta.polyStrings.map((pts, idx) => (
+                  <polygon
+                    key={idx}
+                    points={pts}
+                    fill="rgba(16, 185, 129, 0.15)"
+                    stroke="#10B981"
+                    strokeWidth={svgMeta.fontScale * 0.45}
+                    strokeLinejoin="round"
+                  />
+                ))}
+
+            {/* 2) 선택된 합필 부지 위에 자동 배치된 건물 주동 */}
             {sim.buildings.map((b) => {
               const svgY = -(b.y + b.height);
               return (
-                <g key={b.id}>
-                  {/* 3D 그림자 */}
+                <g key={b.id} pointerEvents="none">
                   <rect
-                    x={b.x + svgMeta.fontScale * 0.4}
-                    y={svgY + svgMeta.fontScale * 0.4}
+                    x={b.x + svgMeta.fontScale * 0.3}
+                    y={svgY + svgMeta.fontScale * 0.3}
                     width={b.width}
                     height={b.height}
-                    rx={svgMeta.fontScale * 0.3}
-                    fill="rgba(15, 23, 42, 0.75)"
+                    rx={svgMeta.fontScale * 0.25}
+                    fill="rgba(15, 23, 42, 0.8)"
                   />
-                  {/* 건물 본체 */}
                   <rect
                     x={b.x}
                     y={svgY}
                     width={b.width}
                     height={b.height}
-                    rx={svgMeta.fontScale * 0.3}
+                    rx={svgMeta.fontScale * 0.25}
                     fill="#0284C7"
                     stroke="#7DD3FC"
-                    strokeWidth={svgMeta.fontScale * 0.25}
+                    strokeWidth={svgMeta.fontScale * 0.22}
                   />
-                  {/* 동 번호 / 층수 라벨 */}
                   <text
                     x={b.x + b.width / 2}
                     y={svgY + b.height / 2}
                     textAnchor="middle"
                     dominantBaseline="central"
                     fill="#FFFFFF"
-                    fontSize={svgMeta.fontScale * 0.9}
+                    fontSize={svgMeta.fontScale * 0.72}
                     fontWeight="700"
                   >
                     {b.label} ({b.floors}F)
@@ -211,9 +360,42 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
             })}
           </svg>
         </div>
+
+        {/* 선택된 합필 필지 칩 목록 */}
+        {selectedParcelObjects.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-800">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 mr-1">
+              <MousePointerClick className="h-3.5 w-3.5" />
+              선택된 필지({selectedParcelObjects.length}):
+            </span>
+            {selectedParcelObjects.map((p) => (
+              <button
+                key={p.pnu}
+                type="button"
+                onClick={() => handleToggleParcel(p.pnu)}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-200 hover:bg-rose-500/20"
+              >
+                <span>
+                  {p.jibun} ({Math.round(p.areaSqm / 3.3058)}평)
+                </span>
+                {selectedParcelObjects.length > 1 && <X className="h-3 w-3" />}
+              </button>
+            ))}
+            {selectedParcelObjects.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setSelectedPnus([selectedParcelObjects[0].pnu])}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300 hover:text-white"
+              >
+                <RotateCcw className="h-3 w-3" />
+                1필지로 초기화
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* 조건 조절 (기부채납 & 가상 면적) */}
+      {/* 조건 조절 (기부채납 & 실측/가상 면적) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3 space-y-1.5">
           <span className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
@@ -242,13 +424,13 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           <div className="flex items-center justify-between text-xs font-bold text-slate-200">
             <span className="flex items-center gap-1.5">
               <Ruler className="h-3.5 w-3.5 text-emerald-400" />
-              {sim.isRealPolygon ? '실측 대지면적 (고정)' : '시뮬레이션 대지면적 (평)'}
+              {sim.isRealPolygon ? '합필 총 대지면적' : '시뮬레이션 대지면적 (평)'}
             </span>
             <span className="text-emerald-300 tabular-nums">
               {sim.grossLandPyeong.toLocaleString('ko-KR')}평 ({sim.grossLandSqm.toLocaleString('ko-KR')}㎡)
             </span>
           </div>
-          {!sim.isRealPolygon && (
+          {!sim.isRealPolygon ? (
             <input
               type="range"
               min={propertyType === 'villa' || propertyType === 'house' ? 50 : 500}
@@ -258,8 +440,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
               onChange={(e) => setCustomPyeong(Number(e.target.value))}
               className="w-full h-2 rounded-lg bg-slate-800 cursor-pointer accent-emerald-500"
             />
-          )}
-          {sim.isRealPolygon && (
+          ) : (
             <p className="text-[11px] text-slate-400">
               기부채납 {donationRate}% 제외 실가용 대지: {sim.usableLandPyeong.toLocaleString('ko-KR')}평
             </p>

@@ -1,0 +1,135 @@
+import { NextRequest, NextResponse } from 'next/server';
+
+export interface NearbyParcelItem {
+  pnu: string;
+  jibun: string;
+  polygonMeters: Array<{ x: number; y: number }>;
+  areaSqm: number;
+  officialPricePerPyeongManwon: number | null;
+}
+
+const DEFAULT_DOMAIN = 'https://aptsalespoint-fa.vercel.app';
+
+/**
+ * 기준 좌표(lat, lng) 반경 약 150m 내 인접 필지 목록을 브이월드 연속지적도에서 일괄 조회
+ */
+export async function GET(request: NextRequest) {
+  const latStr = request.nextUrl.searchParams.get('lat');
+  const lngStr = request.nextUrl.searchParams.get('lng');
+  const lat = Number(latStr);
+  const lng = Number(lngStr);
+
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return NextResponse.json({ error: '유효한 좌표(lat, lng)가 필요합니다.' }, { status: 400 });
+  }
+
+  const apiKey = process.env.VWORLD_API_KEY;
+  if (!apiKey) {
+    return NextResponse.json({ error: 'VWORLD_API_KEY가 설정되지 않았습니다.' }, { status: 503 });
+  }
+
+  try {
+    // 중심 좌표 기준 약 ±130m BOX 영역 조회
+    const dLng = 0.0015;
+    const dLat = 0.0012;
+    const boxFilter = `BOX(${(lng - dLng).toFixed(6)},${(lat - dLat).toFixed(6)},${(
+      lng + dLng
+    ).toFixed(6)},${(lat + dLat).toFixed(6)})`;
+
+    const params = new URLSearchParams({
+      service: 'data',
+      request: 'GetFeature',
+      data: 'LP_PA_CBND_BUBUN',
+      key: apiKey,
+      domain: DEFAULT_DOMAIN,
+      format: 'json',
+      geomFilter: boxFilter,
+      size: '45',
+    });
+
+    const res = await fetch(`https://api.vworld.kr/req/data?${params.toString()}`, {
+      signal: AbortSignal.timeout(4000),
+      cache: 'no-store',
+    });
+
+    if (!res.ok) {
+      return NextResponse.json({ parcels: [] });
+    }
+
+    const json = (await res.json()) as {
+      response?: {
+        result?: {
+          featureCollection?: {
+            features?: Array<{
+              properties?: {
+                pnu?: string;
+                jibun?: string;
+                pblntf_pclnd?: string | number;
+                jiga?: string | number;
+              };
+              geometry?: {
+                type?: string;
+                coordinates?: unknown;
+              };
+            }>;
+          };
+        };
+      };
+    };
+
+    const features = json.response?.result?.featureCollection?.features || [];
+    const metersPerLat = 111320;
+    const metersPerLng = 111320 * Math.cos((lat * Math.PI) / 180);
+
+    const parcels: NearbyParcelItem[] = [];
+    const seenPnu = new Set<string>();
+
+    for (let idx = 0; idx < features.length; idx++) {
+      const f = features[idx];
+      const props = f.properties || {};
+      const pnu = String(props.pnu || `parcel_${idx}`);
+      if (seenPnu.has(pnu)) continue;
+      seenPnu.add(pnu);
+
+      let ring: number[][] = [];
+      if (f.geometry?.type === 'Polygon' && Array.isArray(f.geometry.coordinates)) {
+        ring = (f.geometry.coordinates[0] as number[][]) || [];
+      } else if (f.geometry?.type === 'MultiPolygon' && Array.isArray(f.geometry.coordinates)) {
+        const firstPoly = f.geometry.coordinates[0] as number[][][];
+        ring = firstPoly?.[0] || [];
+      }
+      if (ring.length < 3) continue;
+
+      const pts = ring.map(([px, py]) => ({
+        x: Number(((px - lng) * metersPerLng).toFixed(2)),
+        y: Number(((py - lat) * metersPerLat).toFixed(2)),
+      }));
+
+      let sum = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const j = (i + 1) % pts.length;
+        sum += pts[i].x * pts[j].y - pts[j].x * pts[i].y;
+      }
+      const areaSqm = Math.round(Math.abs(sum) / 2);
+      if (areaSqm < 20) continue;
+
+      const rawPrice = Number(props.pblntf_pclnd ?? props.jiga ?? 0);
+      const officialPricePerPyeongManwon =
+        Number.isFinite(rawPrice) && rawPrice > 0
+          ? Math.round((rawPrice * 3.3058) / 10000)
+          : null;
+
+      parcels.push({
+        pnu,
+        jibun: String(props.jibun || `필지 ${idx + 1}`),
+        polygonMeters: pts,
+        areaSqm,
+        officialPricePerPyeongManwon,
+      });
+    }
+
+    return NextResponse.json({ parcels });
+  } catch {
+    return NextResponse.json({ parcels: [] });
+  }
+}

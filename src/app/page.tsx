@@ -76,6 +76,7 @@ export default function HomePage() {
   const [projectOptions, setProjectOptions] =
     useState<ProjectOptionConfig>(DEFAULT_PROJECT_OPTIONS);
   const [propertyType, setPropertyType] = useState<PropertyType>('apt_large');
+  const [quickLotInput, setQuickLotInput] = useState<string>('');
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [loadingStep, setLoadingStep] = useState<number>(0);
@@ -618,15 +619,58 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* 4장: 분양가·조건 시뮬레이터 + 지적도 자동 가설계·사업수지 */}
+            {/* 4장: 분양가·조건 시뮬레이터 + (상세 지번 입력 시) 지적도 터치 합필 가설계·사업수지 */}
             {activeChapter === 4 && (
               <div className="space-y-4">
-                <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 text-sm text-cyan-100">
-                  <strong className="text-cyan-300">4단계 · 실전 가설계 &amp; 수익 계산:</strong>{' '}
-                  앞서 확인한 입지·시세·미래 가치를 바탕으로, 실제 땅 모양 위에 건물을 올려보고{' '}
-                  <strong>예상 세대수와 순이익</strong>을 바로 계산합니다.
-                </div>
-                <MassingPlanner data={currentData} />
+                {currentData.lotAddress && currentData.lotAddress.trim() ? (
+                  <>
+                    <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 text-sm text-cyan-100">
+                      <strong className="text-cyan-300">4단계 · 실전 가설계 &amp; 수익 계산:</strong>{' '}
+                      지적도에서 주변 필지를 터치로 추가·합필해 실제 땅 모양 위에 건물을 올려보고{' '}
+                      <strong>예상 세대수와 순이익</strong>을 바로 계산합니다.
+                    </div>
+                    <MassingPlanner data={currentData} />
+                  </>
+                ) : (
+                  <div className="rounded-2xl border-2 border-amber-400/50 bg-[#1E293B] p-5 space-y-3">
+                    <div className="space-y-1">
+                      <h3 className="text-base sm:text-lg font-extrabold text-amber-300 flex items-center gap-2">
+                        <Building2 className="h-5 w-5 shrink-0" />
+                        상세 지번을 입력해야 가설계 도면과 예상 순이익이 열립니다
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                        지금은 <strong>{currentData.region}</strong> 전체 평균으로 보고 계십니다. 정확한 땅 모양과 주변 필지를 터치로 묶어보려면 아래에 상세 지번(예: 칠곡리 285)을 입력해 주세요.
+                      </p>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        value={quickLotInput}
+                        onChange={(e) => setQuickLotInput(e.target.value)}
+                        placeholder="예: 칠곡리 285 (또는 쉼표로 여러 지번)"
+                        className="flex-1 min-h-[48px] rounded-xl border border-[#475569] bg-[#0F172A] px-3.5 py-2 text-base font-bold text-white placeholder:text-slate-500"
+                      />
+                      <button
+                        type="button"
+                        disabled={!quickLotInput.trim()}
+                        onClick={() => {
+                          if (!quickLotInput.trim()) return;
+                          handleSearch(
+                            currentData.region,
+                            false,
+                            quickLotInput.trim(),
+                            undefined,
+                            propertyType
+                          );
+                        }}
+                        className="min-h-[48px] rounded-xl bg-emerald-500 px-5 py-2.5 text-base font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-40"
+                      >
+                        이 지번으로 가설계 열기
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <InteractiveSimulator
                   data={currentData}
                   targetPrice84={targetPrice84}
