@@ -211,73 +211,74 @@ async function fetchKosisUnsoldHousing(
   const tokens = regionName.trim().split(/\s+/);
   const sggRaw = tokens[1] || tokens[0] || '';
   const sidoRaw = tokens[0] || '';
+  const sidoShort = sidoRaw
+    .replace(/특별시|광역시|특별자치시|특별자치도|도/g, '')
+    .trim();
   const sggClean = sggRaw.replace(/시$|군$|구$/, '');
-  if (!sggClean) return null;
-
-  const now = new Date();
-  const endDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const startDate = new Date(endDate.getFullYear() - 1, endDate.getMonth(), 1);
-  const fmt = (d: Date) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;
+  if (!sggClean && !sidoShort) return null;
 
   try {
-    const candidateTables = ['DT_1YL202004E', 'DT_MLTM_2086'];
-    for (const tblId of candidateTables) {
-      const url = `https://kosis.kr/openapi/Param/statisticsParameterData.do?method=getList&apiKey=${encodeURIComponent(
-        kosisKey
-      )}&orgId=116&tblId=${tblId}&objL1=ALL&itmId=ALL&prdSe=M&startPrdDe=${fmt(
-        startDate
-      )}&endPrdDe=${fmt(endDate)}&format=json&jsonVD=Y`;
+    const url = `https://kosis.kr/openapi/Param/statisticsParameterData.do?method=getList&apiKey=${encodeURIComponent(
+      kosisKey
+    )}&orgId=101&tblId=DT_1YL202004E&objL1=ALL&objL2=ALL&itmId=ALL&prdSe=M&newEstPrdCnt=12&format=json&jsonVD=Y`;
 
-      const res = await fetch(url, {
-        signal: AbortSignal.timeout(4500),
-        cache: 'no-store',
-      });
-      if (!res.ok) continue;
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(5000),
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
 
-      const rows = (await res.json()) as Array<{
-        C1_NM?: string;
-        C2_NM?: string;
-        PRD_DE?: string;
-        DT?: string;
-      }>;
-      if (!Array.isArray(rows) || rows.length === 0) continue;
+    const rows = (await res.json()) as Array<{
+      C1_NM?: string;
+      C2_NM?: string;
+      PRD_DE?: string;
+      DT?: string;
+    }>;
+    if (!Array.isArray(rows) || rows.length === 0) return null;
 
-      const matched = rows
-        .filter((r) => {
-          const areaLabel = `${r.C1_NM || ''} ${r.C2_NM || ''}`;
-          return (
-            areaLabel.includes(sggRaw) ||
-            areaLabel.includes(sggClean) ||
-            (sidoRaw && areaLabel.includes(sidoRaw.slice(0, 2)))
-          );
-        })
-        .sort((a, b) => (a.PRD_DE || '').localeCompare(b.PRD_DE || ''));
+    // 1순위: 시군구(C2_NM) 정확 매칭, 2순위: 시도(C1_NM)의 '계' 합계
+    let matched = rows.filter((r) => {
+      const c1 = r.C1_NM || '';
+      const c2 = r.C2_NM || '';
+      const sidoOk = !sidoShort || c1.includes(sidoShort);
+      const sggOk = Boolean(sggClean && (c2 === sggRaw || c2.includes(sggClean)));
+      return sidoOk && sggOk && c2 !== '계';
+    });
 
-      if (matched.length === 0) continue;
-      const latest = matched[matched.length - 1];
-      const latestVal = Number(latest.DT || 0);
-      if (!Number.isFinite(latestVal)) continue;
-
-      const prev = matched.length >= 2 ? matched[0] : null;
-      const prevVal = prev ? Number(prev.DT || 0) : null;
-      const changePercent =
-        prevVal && prevVal > 0
-          ? Number((((latestVal - prevVal) / prevVal) * 100).toFixed(1))
-          : null;
-
-      const areaName = latest.C2_NM || latest.C1_NM || sggRaw;
-      const note =
-        changePercent !== null
-          ? `KOSIS 미분양(${areaName}, ${latest.PRD_DE}): ${latestVal.toLocaleString(
-              'ko-KR'
-            )}호 (1년 전 대비 ${changePercent >= 0 ? `+${changePercent}` : changePercent}%)`
-          : `KOSIS 미분양(${areaName}, ${latest.PRD_DE}): ${latestVal.toLocaleString(
-              'ko-KR'
-            )}호`;
-
-      return { count: latestVal, changePercent, note };
+    if (matched.length === 0 && sidoShort) {
+      matched = rows.filter(
+        (r) => (r.C1_NM || '').includes(sidoShort) && r.C2_NM === '계'
+      );
     }
-    return null;
+
+    matched.sort((a, b) => (a.PRD_DE || '').localeCompare(b.PRD_DE || ''));
+    if (matched.length === 0) return null;
+
+    const latest = matched[matched.length - 1];
+    const latestVal = Number(latest.DT || 0);
+    if (!Number.isFinite(latestVal)) return null;
+
+    const prev = matched.length >= 2 ? matched[0] : null;
+    const prevVal = prev ? Number(prev.DT || 0) : null;
+    const changePercent =
+      prevVal && prevVal > 0
+        ? Number((((latestVal - prevVal) / prevVal) * 100).toFixed(1))
+        : null;
+
+    const areaName =
+      latest.C2_NM && latest.C2_NM !== '계'
+        ? `${latest.C1_NM} ${latest.C2_NM}`
+        : latest.C1_NM || sggRaw;
+    const note =
+      changePercent !== null
+        ? `KOSIS 미분양(${areaName}, ${latest.PRD_DE}): ${latestVal.toLocaleString(
+            'ko-KR'
+          )}호 (기준기간 대비 ${changePercent >= 0 ? `+${changePercent}` : changePercent}%)`
+        : `KOSIS 미분양(${areaName}, ${latest.PRD_DE}): ${latestVal.toLocaleString(
+            'ko-KR'
+          )}호`;
+
+    return { count: latestVal, changePercent, note };
   } catch {
     return null;
   }
