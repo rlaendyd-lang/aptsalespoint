@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { parseEncryptedResponse } from '@/lib/payloadCipher';
 import {
   AlertCircle,
+  AlertTriangle,
   Building2,
   CalendarClock,
   ChevronLeft,
@@ -11,9 +12,11 @@ import {
   ExternalLink,
   FileText,
   Gauge,
+  KeyRound,
   Printer,
   RefreshCw,
 } from 'lucide-react';
+import ApiKeyExpiryModal from '@/components/ApiKeyExpiryModal';
 import DashboardSkeleton from '@/components/DashboardSkeleton';
 import DetailTabs from '@/components/DetailTabs';
 import HistoryTrendChart from '@/components/HistoryTrendChart';
@@ -40,6 +43,7 @@ import {
   getScoreGradeInfo,
   simulateScores,
 } from '@/lib/scoring';
+import type { ApiKeyMonitorSummary } from '@/lib/apiKeyMonitor';
 import {
   DailySnapshot,
   HistoryPoint,
@@ -87,6 +91,8 @@ export default function HomePage() {
   const [isReportOpen, setIsReportOpen] = useState<boolean>(false);
   const [isRecommendOpen, setIsRecommendOpen] = useState<boolean>(false);
   const [isGuideOpen, setIsGuideOpen] = useState<boolean>(false);
+  const [isApiKeysOpen, setIsApiKeysOpen] = useState<boolean>(false);
+  const [apiKeySummary, setApiKeySummary] = useState<ApiKeyMonitorSummary | null>(null);
   const [activeChapter, setActiveChapter] = useState<1 | 2 | 3 | 4>(1);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lastFailedQuery, setLastFailedQuery] = useState<{
@@ -140,6 +146,24 @@ export default function HomePage() {
     } catch {
       // localStorage 접근 실패 시 기본값 유지
     }
+  }, []);
+
+  // API 키 유효기간 및 1개월 전 만료 임박 알림 상태 조회
+  useEffect(() => {
+    let active = true;
+    fetch('/api/api-keys-status')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: ApiKeyMonitorSummary | null) => {
+        if (active && data && Array.isArray(data.items)) {
+          setApiKeySummary(data);
+        }
+      })
+      .catch(() => {
+        // 백그라운드 점검 실패 시 무시
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // 로딩 중 단계별 진행률 타이머
@@ -455,7 +479,46 @@ export default function HomePage() {
           onOpenReport={() => setIsReportOpen(true)}
           onOpenRecommend={() => setIsRecommendOpen(true)}
           onOpenGuide={() => setIsGuideOpen(true)}
+          onOpenApiKeys={() => setIsApiKeysOpen(true)}
+          apiKeyAlertCount={apiKeySummary?.alertCount || 0}
         />
+
+        {/* ①-0 API 키 만료 1개월 전 사전 알림 배너 */}
+        {apiKeySummary && apiKeySummary.alertCount > 0 && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-amber-400/60 bg-amber-500/15 p-3.5 sm:p-4 text-xs text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="h-5 w-5 shrink-0 text-amber-300 mt-0.5 animate-pulse" />
+              <div className="space-y-1">
+                <p className="font-extrabold text-amber-200 text-xs sm:text-sm">
+                  API 키 유효기간 만료 사전 알림 ({apiKeySummary.alertCount}건 확인 필요)
+                </p>
+                <p className="text-amber-100/90 leading-relaxed">
+                  {[
+                    ...apiKeySummary.expiredOrMissingItems.map(
+                      (i) =>
+                        `${i.name}(${i.status === 'missing' ? '미등록' : '만료됨'})`
+                    ),
+                    ...apiKeySummary.expiringSoonItems.map(
+                      (i) => `${i.name}(D-${i.daysRemaining})`
+                    ),
+                  ].join(', ')}{' '}
+                  — 서비스 중단을 막기 위해 미리 연장·재발급받아 적용해 주세요.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsApiKeysOpen(true)}
+              className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-extrabold text-slate-950 transition"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              재발급·만료일 관리
+            </button>
+          </div>
+        )}
 
         {/* ①-1 5대 부동산 유형 선택 바 (유형별 10년 실거래 API & 전용 채점 전환) */}
         <div className="rounded-2xl border border-[#334155] bg-[#1E293B]/90 p-3 space-y-2">
@@ -839,6 +902,14 @@ export default function HomePage() {
       <VideoGuideModal
         isOpen={isGuideOpen}
         onClose={() => setIsGuideOpen(false)}
+      />
+
+      {/* API 키 유효기간 · 1개월 전 사전 알림 관리 모달 */}
+      <ApiKeyExpiryModal
+        isOpen={isApiKeysOpen}
+        onClose={() => setIsApiKeysOpen(false)}
+        summary={apiKeySummary}
+        onUpdated={(next) => setApiKeySummary(next)}
       />
     </main>
   );

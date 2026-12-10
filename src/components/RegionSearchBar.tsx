@@ -5,6 +5,7 @@ import {
   Compass,
   FileSpreadsheet,
   Info,
+  KeyRound,
   MapPin,
   PlayCircle,
   RefreshCw,
@@ -29,6 +30,8 @@ interface RegionSearchBarProps {
   onOpenReport: () => void;
   onOpenRecommend: () => void;
   onOpenGuide: () => void;
+  onOpenApiKeys: () => void;
+  apiKeyAlertCount?: number;
 }
 
 /**
@@ -48,6 +51,8 @@ export default function RegionSearchBar({
   onOpenReport,
   onOpenRecommend,
   onOpenGuide,
+  onOpenApiKeys,
+  apiKeyAlertCount = 0,
 }: RegionSearchBarProps) {
   const [query, setQuery] = useState(currentRegion);
   const [lotAddress, setLotAddress] = useState(currentLotAddress);
@@ -128,6 +133,24 @@ export default function RegionSearchBar({
           {formattedTime && (
             <span className="text-xs text-slate-300 tabular-nums">{formattedTime}</span>
           )}
+          <button
+            type="button"
+            onClick={onOpenApiKeys}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold active:scale-95 transition ${
+              apiKeyAlertCount > 0
+                ? 'border-rose-400/70 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30 animate-pulse'
+                : 'border-slate-600 bg-slate-800/70 text-slate-200 hover:border-emerald-400/60 hover:text-emerald-200'
+            }`}
+            title="API 키 유효기간 및 재발급 관리"
+          >
+            <KeyRound className="h-3.5 w-3.5 shrink-0" />
+            <span>API 키</span>
+            {apiKeyAlertCount > 0 && (
+              <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                {apiKeyAlertCount}
+              </span>
+            )}
+          </button>
           <button
             type="button"
             onClick={onOpenGuide}

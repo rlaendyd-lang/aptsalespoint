@@ -183,3 +183,59 @@ export async function saveLiveStatsToDb<T>(payload: T): Promise<boolean> {
     return false;
   }
 }
+
+/** DB에서 시스템 설정 JSON 조회 (예: API 키 만료일 관리 데이터) */
+export async function getSystemConfigFromDb<T>(configId: string): Promise<T | null> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return null;
+
+  try {
+    const encoded = encodeURIComponent(configId);
+    const res = await fetch(
+      `${cfg.url}/rest/v1/live_backtest_snapshots?id=eq.${encoded}&select=payload&limit=1`,
+      {
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+        signal: AbortSignal.timeout(2500),
+        cache: 'no-store',
+      }
+    );
+    if (!res.ok) return null;
+    const rows = (await res.json()) as Array<{ payload: T }>;
+    return rows?.[0]?.payload ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** DB에 시스템 설정 JSON 영구 저장 */
+export async function saveSystemConfigToDb<T>(
+  configId: string,
+  payload: T
+): Promise<boolean> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return false;
+
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/live_backtest_snapshots`, {
+      method: 'POST',
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates',
+      },
+      body: JSON.stringify({
+        id: configId,
+        payload,
+        updated_at: new Date().toISOString(),
+      }),
+      signal: AbortSignal.timeout(3000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
