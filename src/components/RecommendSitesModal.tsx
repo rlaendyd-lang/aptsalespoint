@@ -712,7 +712,7 @@ export default function RecommendSitesModal({
     const cacheKey = `${selectedPropertyType}__${areaScope}__${focus}`;
     if (!forceRefresh) {
       try {
-        const raw = localStorage.getItem('ai_realestate_recommend_cache_v3');
+        const raw = localStorage.getItem('ai_realestate_recommend_cache_v4');
         if (raw) {
           const parsed = JSON.parse(raw) as Record<
             string,
@@ -753,10 +753,10 @@ export default function RecommendSitesModal({
       }
       setSites(json.sites);
       try {
-        const raw = localStorage.getItem('ai_realestate_recommend_cache_v3');
+        const raw = localStorage.getItem('ai_realestate_recommend_cache_v4');
         const parsed = raw ? JSON.parse(raw) : {};
         parsed[cacheKey] = { cachedAt: Date.now(), sites: json.sites };
-        localStorage.setItem('ai_realestate_recommend_cache_v3', JSON.stringify(parsed));
+        localStorage.setItem('ai_realestate_recommend_cache_v4', JSON.stringify(parsed));
       } catch {
         // 무시
       }
@@ -993,7 +993,9 @@ export default function RecommendSitesModal({
                         {site.supplyGapReason}
                       </p>
                       <p>
-                        <strong className="text-amber-300">• 권장 분양가(84㎡):</strong>{' '}
+                        <strong className="text-amber-300">
+                          • {getPropertyTypeMeta(selectedPropertyType).recommendedPriceTitle}:
+                        </strong>{' '}
                         {site.recommendedPrice84}
                       </p>
                       <p>

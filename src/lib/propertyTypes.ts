@@ -5,6 +5,8 @@ export interface PropertyTypeMeta {
   label: string;
   shortLabel: string;
   priceUnitLabel: string;
+  recommendedPriceTitle: string;
+  recommendedPriceExample: string;
   description: string;
   rubricPrompt: string;
 }
@@ -15,6 +17,8 @@ export const PROPERTY_TYPES: PropertyTypeMeta[] = [
     label: '대단지 아파트 (500세대+)',
     shortLabel: '대단지 아파트',
     priceUnitLabel: '전용 84㎡ 기준',
+    recommendedPriceTitle: '권장 분양가(84㎡)',
+    recommendedPriceExample: '4억 3,000만~4억 6,000만 원',
     description: '분양성·청약 경쟁률·학군·광역교통·대규모 입주물량 중심',
     rubricPrompt: `[대상 유형: 대단지 아파트 (500세대 이상)]
 - 입지·인프라(30점): 광역교통망, 초품아/학군, 직주근접, 대규모 상권, 기피시설 이격거리.
@@ -27,6 +31,8 @@ export const PROPERTY_TYPES: PropertyTypeMeta[] = [
     label: '500세대 미만 아파트',
     shortLabel: '500세대 미만',
     priceUnitLabel: '전용 84㎡ 기준',
+    recommendedPriceTitle: '권장 분양가(84㎡)',
+    recommendedPriceExample: '3억 8,000만~4억 2,000만 원',
     description: '초근접 역·상권 의존도·거래 회전율(환금성)·주차여건 중심',
     rubricPrompt: `[대상 유형: 500세대 미만 소규모·나홀로 아파트]
 - 입지·인프라(30점): 자체 상권이 없으므로 도보 500m 이내 지하철역·마트·초등학교 초근접성을 최우선 채점.
@@ -39,6 +45,8 @@ export const PROPERTY_TYPES: PropertyTypeMeta[] = [
     label: '빌라 (다세대·연립)',
     shortLabel: '빌라·다세대',
     priceUnitLabel: '전용 59㎡(환산) 기준',
+    recommendedPriceTitle: '권장 분양가(59㎡)',
+    recommendedPriceExample: '2억 4,000만~3억 1,000만 원',
     description: '전세가율(HUG 126% 보증한도)·역세권·재개발/모아타운 노후도 중심',
     rubricPrompt: `[대상 유형: 빌라 (다세대·연립주택)]
 - 입지·인프라(30점): 도보 500m 역세권·버스 접근성, 주차 가능 환경, 생활편의.
@@ -51,6 +59,8 @@ export const PROPERTY_TYPES: PropertyTypeMeta[] = [
     label: '단독·다가구주택',
     shortLabel: '단독·다가구',
     priceUnitLabel: '대지·연면적 기준',
+    recommendedPriceTitle: '권장 매각가(대지·주택)',
+    recommendedPriceExample: '5억 5,000만~7억 5,000만 원',
     description: '대지 지분 가치·월세 임대수익률·도로 접도 및 증축 여력 중심',
     rubricPrompt: `[대상 유형: 단독·다가구주택]
 - 입지·인프라(30점): 대학가·산단·역세권 직주근접(월세 임차 수요), 4m 이상 도로 접도 및 주차 여건.
@@ -63,6 +73,8 @@ export const PROPERTY_TYPES: PropertyTypeMeta[] = [
     label: '소규모 토지 (나대지·전·답·임야)',
     shortLabel: '소규모 토지',
     priceUnitLabel: '평당가 기준',
+    recommendedPriceTitle: '권장 토지 매각가(평당)',
+    recommendedPriceExample: '평당 250만~380만 원',
     description: '용도지역·개발행위허가·도로 접도(맹지 여부)·공시지가 대비 가격 중심',
     rubricPrompt: `[대상 유형: 소규모 토지 (나대지·전·답·임야·상가주택 부지)]
 - 입지·인프라(30점): 4m 이상 도로 접도(맹지 여부), 상하수도·전기 인입 용이성, 인근 생활권·IC 접근성.
@@ -75,6 +87,8 @@ export const PROPERTY_TYPES: PropertyTypeMeta[] = [
     label: '공장·물류창고 부지',
     shortLabel: '공장·물류창고',
     priceUnitLabel: '부지 평당가 기준',
+    recommendedPriceTitle: '권장 매각가(연면적 평당)',
+    recommendedPriceExample: '평당 680만~850만 원',
     description: 'IC 접근성·대형 화물차 도로·공업/계획관리 용도지역·물류 공실률 중심',
     rubricPrompt: `[대상 유형: 공장 및 물류창고 부지]
 - 입지·인프라(30점): 고속도로 IC·물류간선도로 접근성(차량 10~15분 이내), 8~12m 이상 대형 화물차(트레일러) 진출입 가능 여부, 민원 회피(주거밀집지 이격).
@@ -87,6 +101,8 @@ export const PROPERTY_TYPES: PropertyTypeMeta[] = [
     label: '데이터센터·AI 인프라 부지',
     shortLabel: '데이터센터·AI',
     priceUnitLabel: '부지 평당가 기준',
+    recommendedPriceTitle: '권장 개발·매각가(평당)',
+    recommendedPriceExample: '평당 1,950만~2,500만 원',
     description: '전력계통·변전소 인접·공업/산단 법령 적합·주거/학교 민원 이격 중심',
     rubricPrompt: `[대상 유형: 데이터센터 및 AI 연산·인프라 시설 부지 (엄격 법령 준수 필수)]
 - 입지·인프라(30점): 변전소·초고압 송전망(154kV/345kV) 인접성 및 분산에너지 특별법 전력계통영향평가 통과 가능성, 광케이블 통신 백본, 공업용수/냉각수 공급 여건, 주거밀집·학교와 최소 이격(민원 회피).
@@ -99,6 +115,8 @@ export const PROPERTY_TYPES: PropertyTypeMeta[] = [
     label: '오피스텔 (주거·업무복합)',
     shortLabel: '오피스텔',
     priceUnitLabel: '전용 25~59㎡ 기준',
+    recommendedPriceTitle: '권장 분양가(전용 29~40㎡)',
+    recommendedPriceExample: '2억 2,000만~2억 8,000만 원',
     description: '역세권·직주근접 임차수요·월세 수익률·전세가율·주차여건 중심',
     rubricPrompt: `[대상 유형: 오피스텔 (주거형·수익형 복합)]
 - 입지·인프라(30점): 도보 500m 이내 지하철역·오피스 업무지구·대학가 배후 임차수요, 편의시설 초근접성.
@@ -111,6 +129,8 @@ export const PROPERTY_TYPES: PropertyTypeMeta[] = [
     label: '상가·근린상업시설',
     shortLabel: '상가·근린상업',
     priceUnitLabel: '연면적 평당가 기준',
+    recommendedPriceTitle: '권장 분양·매각가(평당)',
+    recommendedPriceExample: '평당 1,400만~2,200만 원',
     description: '유동인구·배후세대(항아리상권)·상업/준주거 용도·공실률 중심',
     rubricPrompt: `[대상 유형: 상가 및 근린생활시설]
 - 입지·인프라(30점): 역세권·메인 도로변 가시성 및 코너 접근성, 배후 아파트 세대수(항아리 상권 3,000~5,000세대+ 여부), 유동인구 집객력.
