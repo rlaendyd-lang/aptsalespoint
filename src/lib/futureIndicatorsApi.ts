@@ -24,6 +24,10 @@ export interface FutureLeadingIndicators {
   activeSources: string[];
   /** 산단공 공장등록 확인 요약 */
   factoryRegistryNote?: string | null;
+  /** KOSIS 전국 시·군·구 미분양 주택 수 */
+  unsoldHousingCount?: number | null;
+  /** KOSIS 미분양 추이 요약 */
+  unsoldHousingNote?: string | null;
 }
 
 /**
@@ -196,6 +200,90 @@ async function fetchFactoryRegistrySample(
 }
 
 /**
+ * KOSIS 국가통계포털 오픈API: 전국 시·군·구별 미분양 주택 현황 조회
+ */
+async function fetchKosisUnsoldHousing(
+  regionName?: string
+): Promise<{ count: number; changePercent: number | null; note: string } | null> {
+  const kosisKey = process.env.KOSIS_API_KEY;
+  if (!kosisKey || !regionName) return null;
+
+  const tokens = regionName.trim().split(/\s+/);
+  const sggRaw = tokens[1] || tokens[0] || '';
+  const sidoRaw = tokens[0] || '';
+  const sggClean = sggRaw.replace(/시$|군$|구$/, '');
+  if (!sggClean) return null;
+
+  const now = new Date();
+  const endDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const startDate = new Date(endDate.getFullYear() - 1, endDate.getMonth(), 1);
+  const fmt = (d: Date) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+  try {
+    const candidateTables = ['DT_1YL202004E', 'DT_MLTM_2086'];
+    for (const tblId of candidateTables) {
+      const url = `https://kosis.kr/openapi/Param/statisticsParameterData.do?method=getList&apiKey=${encodeURIComponent(
+        kosisKey
+      )}&orgId=116&tblId=${tblId}&objL1=ALL&itmId=ALL&prdSe=M&startPrdDe=${fmt(
+        startDate
+      )}&endPrdDe=${fmt(endDate)}&format=json&jsonVD=Y`;
+
+      const res = await fetch(url, {
+        signal: AbortSignal.timeout(4500),
+        cache: 'no-store',
+      });
+      if (!res.ok) continue;
+
+      const rows = (await res.json()) as Array<{
+        C1_NM?: string;
+        C2_NM?: string;
+        PRD_DE?: string;
+        DT?: string;
+      }>;
+      if (!Array.isArray(rows) || rows.length === 0) continue;
+
+      const matched = rows
+        .filter((r) => {
+          const areaLabel = `${r.C1_NM || ''} ${r.C2_NM || ''}`;
+          return (
+            areaLabel.includes(sggRaw) ||
+            areaLabel.includes(sggClean) ||
+            (sidoRaw && areaLabel.includes(sidoRaw.slice(0, 2)))
+          );
+        })
+        .sort((a, b) => (a.PRD_DE || '').localeCompare(b.PRD_DE || ''));
+
+      if (matched.length === 0) continue;
+      const latest = matched[matched.length - 1];
+      const latestVal = Number(latest.DT || 0);
+      if (!Number.isFinite(latestVal)) continue;
+
+      const prev = matched.length >= 2 ? matched[0] : null;
+      const prevVal = prev ? Number(prev.DT || 0) : null;
+      const changePercent =
+        prevVal && prevVal > 0
+          ? Number((((latestVal - prevVal) / prevVal) * 100).toFixed(1))
+          : null;
+
+      const areaName = latest.C2_NM || latest.C1_NM || sggRaw;
+      const note =
+        changePercent !== null
+          ? `KOSIS 미분양(${areaName}, ${latest.PRD_DE}): ${latestVal.toLocaleString(
+              'ko-KR'
+            )}호 (1년 전 대비 ${changePercent >= 0 ? `+${changePercent}` : changePercent}%)`
+          : `KOSIS 미분양(${areaName}, ${latest.PRD_DE}): ${latestVal.toLocaleString(
+              'ko-KR'
+            )}호`;
+
+      return { count: latestVal, changePercent, note };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 시군구·행정동 단위 미래가치 선행지표 일괄 조회
  */
 export async function fetchFutureLeadingIndicators(
@@ -205,18 +293,30 @@ export async function fetchFutureLeadingIndicators(
   regionName?: string
 ): Promise<FutureLeadingIndicators | null> {
   const serviceKey = process.env.DATA_GO_KR_API_KEY;
-  if (!serviceKey || serviceKey === 'your_data_go_kr_key_here' || (!lawdCd && !admmCd)) {
+  const hasDataGoKr = Boolean(serviceKey && serviceKey !== 'your_data_go_kr_key_here');
+  const hasKosis = Boolean(process.env.KOSIS_API_KEY);
+  if ((!hasDataGoKr || (!lawdCd && !admmCd)) && !hasKosis) {
     return null;
   }
 
-  const encodedKey = serviceKey.includes('%') ? serviceKey : encodeURIComponent(serviceKey);
+  const encodedKey =
+    hasDataGoKr && serviceKey
+      ? serviceKey.includes('%')
+        ? serviceKey
+        : encodeURIComponent(serviceKey)
+      : '';
   const activeSources: string[] = [];
 
   const sigunguToken = (regionName || '').split(/\s+/)[1] || (regionName || '').split(/\s+/)[0] || '';
-  const [permit, popFlow, factorySample] = await Promise.all([
-    lawdCd ? fetchBuildingPermitSummary(encodedKey, lawdCd, bjdongCd) : Promise.resolve(null),
-    fetchPopulationFlow(encodedKey, admmCd),
-    sigunguToken ? fetchFactoryRegistrySample(encodedKey, sigunguToken) : Promise.resolve(null),
+  const [permit, popFlow, factorySample, kosisUnsold] = await Promise.all([
+    hasDataGoKr && lawdCd
+      ? fetchBuildingPermitSummary(encodedKey, lawdCd, bjdongCd)
+      : Promise.resolve(null),
+    hasDataGoKr ? fetchPopulationFlow(encodedKey, admmCd) : Promise.resolve(null),
+    hasDataGoKr && sigunguToken
+      ? fetchFactoryRegistrySample(encodedKey, sigunguToken)
+      : Promise.resolve(null),
+    fetchKosisUnsoldHousing(regionName),
   ]);
 
   let supplyPressureStatus: FutureLeadingIndicators['supplyPressureStatus'] = null;
@@ -244,6 +344,10 @@ export async function fetchFutureLeadingIndicators(
     )}명 확인)`;
   }
 
+  if (kosisUnsold) {
+    activeSources.push('국가통계포털(KOSIS) 미분양 통계 API');
+  }
+
   if (activeSources.length === 0) {
     return null;
   }
@@ -257,6 +361,8 @@ export async function fetchFutureLeadingIndicators(
     populationChangePercent: popFlow?.changePercent ?? null,
     supplyPressureStatus,
     factoryRegistryNote,
+    unsoldHousingCount: kosisUnsold?.count ?? null,
+    unsoldHousingNote: kosisUnsold?.note ?? null,
     activeSources,
   };
 }

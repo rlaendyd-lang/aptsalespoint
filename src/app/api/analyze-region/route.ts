@@ -308,8 +308,8 @@ export async function POST(request: NextRequest) {
               }\n`
             : ''
         }${futureIndicators.populationStatNote ? `- ${futureIndicators.populationStatNote}\n` : ''}${
-          futureIndicators.factoryRegistryNote ? `- ${futureIndicators.factoryRegistryNote}` : ''
-        }`
+          futureIndicators.factoryRegistryNote ? `- ${futureIndicators.factoryRegistryNote}\n` : ''
+        }${futureIndicators.unsoldHousingNote ? `- ${futureIndicators.unsoldHousingNote}` : ''}`
       : '';
     const pulsePromptBlock = regionalPulse
       ? `[최신 청약홈 실데이터 권역 온도 (${regionalPulse.sido})]\n최근 ${regionalPulse.sampleCount}개 주택형 기준 1순위 마감률 ${regionalPulse.rank1CloseRate}%, 평균 경쟁률 ${regionalPulse.avgCompetitionRate}:1입니다.`
@@ -489,6 +489,17 @@ ${histPromptBlock}
       } else if (futureIndicators.populationChangePercent <= -1.5) {
         futureDelta -= 2;
         futureNotes.push(`행안부 인구감소(${futureIndicators.populationChangePercent}%)`);
+      }
+    }
+    if (futureIndicators?.unsoldHousingCount != null) {
+      if (futureIndicators.unsoldHousingCount >= 2000) {
+        futureDelta -= 2;
+        futureNotes.push(
+          `KOSIS 미분양 누적(${futureIndicators.unsoldHousingCount.toLocaleString('ko-KR')}호)`
+        );
+      } else if (futureIndicators.unsoldHousingCount <= 200) {
+        futureDelta += 1;
+        futureNotes.push('KOSIS 미분양 희소');
       }
     }
     if (futureIndicators?.populationStatNote) {
