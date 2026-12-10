@@ -537,12 +537,24 @@ export interface MonitoringReport {
   markdownContent: string;
 }
 
+/** 추천 후보지 인근 부동산·마을·행정기관 연락처 */
+export interface LocalContactInfo {
+  role: string;
+  name: string;
+  phone?: string;
+  addressHint?: string;
+}
+
 /** 미개발 유망 후보지 추천 항목 */
 export interface RecommendedSite {
   region: string;
   sampleAreaHint: string;
   /** 토지이음 조회용 구역 중심 대표 지번 (예: 칠곡리 285) */
   representativeLot?: string;
+  /** 시골(읍·면·리) 지역 여부 */
+  isRuralArea?: boolean;
+  /** 인근 부동산 및 마을(이장·면사무소) 연락처 목록 */
+  localContacts?: LocalContactInfo[];
   /** 현재 시점 엄격 루브릭 기준 점수 (예: 55) */
   currentScore: number;
   /** 5년 뒤 정부 공시·인프라 반영 예상 점수 (예: 83) */

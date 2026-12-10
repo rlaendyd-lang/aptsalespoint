@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Handshake,
   MapPin,
+  Phone,
   Plus,
   Search,
   Sparkles,
@@ -991,6 +992,104 @@ export default function RecommendSitesModal({
                           {site.developabilityCheck}
                         </p>
                       )}
+                    </div>
+
+                    {/* 인근 부동산 & 시골 이장님/면사무소 바로 연결 */}
+                    <div className="rounded-xl border border-sky-500/30 bg-[#0F172A]/90 p-3.5 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-sky-300">
+                          <Phone className="h-4 w-4 shrink-0" />
+                          인근 부동산 · {site.isRuralArea ? '이장님/마을·면사무소' : '지역'} 바로 연결
+                        </span>
+                        {site.isRuralArea && (
+                          <span className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-200">
+                            시골(읍·면·리) 지역
+                          </span>
+                        )}
+                      </div>
+
+                      {site.localContacts && site.localContacts.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {site.localContacts.map((contact, cIdx) => {
+                            const hasPhone = Boolean(contact.phone && contact.phone.trim().length > 0);
+                            const telDigits = (contact.phone || '').replace(/[^0-9]/g, '');
+                            return (
+                              <div
+                                key={`${contact.name}-${cIdx}`}
+                                className="flex items-center justify-between gap-2 rounded-xl border border-[#334155] bg-[#1E293B] px-3 py-2"
+                              >
+                                <div className="min-w-0">
+                                  <span className="inline-block rounded bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 mb-0.5">
+                                    {contact.role}
+                                  </span>
+                                  <p className="text-xs sm:text-sm font-extrabold text-white truncate">
+                                    {contact.name}
+                                  </p>
+                                  {contact.addressHint && (
+                                    <p className="text-[11px] text-slate-400 truncate">
+                                      {contact.addressHint}
+                                    </p>
+                                  )}
+                                </div>
+
+                                {hasPhone ? (
+                                  <a
+                                    href={`tel:${telDigits}`}
+                                    className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 active:scale-95 transition"
+                                  >
+                                    <Phone className="h-3.5 w-3.5" />
+                                    <span className="tabular-nums">{contact.phone}</span>
+                                  </a>
+                                ) : (
+                                  <a
+                                    href={`https://search.naver.com/search.naver?query=${encodeURIComponent(
+                                      `${site.region} ${contact.name} 전화번호`
+                                    )}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-sky-400/40 bg-sky-500/15 px-2.5 py-1.5 text-[11px] font-bold text-sky-200 hover:bg-sky-500/25"
+                                  >
+                                    <span>번호 찾기</span>
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <a
+                          href={`https://map.naver.com/p/search/${encodeURIComponent(
+                            `${site.region} ${site.representativeLot || ''} 공인중개사`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-[40px] flex items-center justify-between gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-500/20"
+                        >
+                          <span>📍 네이버 지도 인근 부동산 전체 보기</span>
+                          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                        </a>
+
+                        <a
+                          href={`https://search.naver.com/search.naver?query=${encodeURIComponent(
+                            site.isRuralArea
+                              ? `${site.region} ${site.representativeLot || ''} 마을회관 이장 면사무소 전화번호`
+                              : `${site.region} 주민센터 전화번호`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-[40px] flex items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/20"
+                        >
+                          <span>
+                            {site.isRuralArea
+                              ? '🏡 이장님 · 마을회관 · 면사무소 찾기'
+                              : '🏛️ 관할 주민센터 연락처 찾기'}
+                          </span>
+                          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                        </a>
+                      </div>
                     </div>
 
                     {/* 후보지별 액션 버튼 */}

@@ -39,6 +39,8 @@ const RECOMMEND_SCHEMA = {
           'supplyGapReason',
           'landCheckTip',
           'developabilityCheck',
+          'isRuralArea',
+          'localContacts',
         ],
         properties: {
           region: {
@@ -90,6 +92,38 @@ const RECOMMEND_SCHEMA = {
             type: 'string',
             description:
               '현재 기개발(착공·분양)·타인 개발예정(공공택지·조합·시행사 확정)·법령 개발불가(그린벨트·상수원·군사·절대농지) 모두 해당 없음을 확인한 근거 (1문장)',
+          },
+          isRuralArea: {
+            type: 'boolean',
+            description: '읍·면·리 등 시골/농촌 지역 여부 (true/false)',
+          },
+          localContacts: {
+            type: 'array',
+            description:
+              '인근 공인중개사(2곳 이상) 및 시골(읍·면·리)인 경우 해당 마을회관/이장단 또는 관할 읍·면 행정복지센터 공식 전화번호 목록',
+            items: {
+              type: 'object',
+              required: ['role', 'name', 'phone'],
+              properties: {
+                role: {
+                  type: 'string',
+                  description: '구분 (예: 인근 공인중개사, 마을회관·이장, 읍·면 행정복지센터)',
+                },
+                name: {
+                  type: 'string',
+                  description: '실제 상호명 또는 기관명',
+                },
+                phone: {
+                  type: 'string',
+                  description:
+                    'Google Search에서 실제 확인된 공개 전화번호만 기재 (예: 031-123-4567). 미확인·추측 시 반드시 빈 문자열("")',
+                },
+                addressHint: {
+                  type: 'string',
+                  description: '간략한 위치 또는 담당 안내 (예: 원곡면 칠곡리 일대)',
+                },
+              },
+            },
           },
         },
       },
@@ -187,6 +221,7 @@ Google Search와 위 [실제 청약홈 2020~2026 과거 이력 데이터]를 바
 3. futureScore10Y: 10년 뒤 장기 도시기본계획·광역교통망·배후수요 정착 시 예상 점수 (85~95점대).
 4. scoreJumpReason: 현재는 낮지만 5~10년 뒤 80점 이상으로 오르는 구체적 공시·인프라·법령 근거 및 과거 유사 반등 지역 비교 (2문장 이내 간결히).
 5. developabilityCheck: Google Search로 확인한 결과, 이미 남이 개발 중이거나 공공택지·조합 등으로 개발 예정이 확정되지 않았고 그린벨트·상수원·군사·절대농지 등 개발불가 규제에도 해당하지 않음을 명시하세요.
+6. localContacts (필수): 각 후보지 인근의 실제 영업 중인 공인중개사 사무소(2곳 이상)와, 시골(읍·면·리) 지역인 경우 해당 리 마을회관/이장(공개된 경우) 또는 관할 읍·면 행정복지센터(이장 연결·민원 안내) 공식 전화번호를 Google Search로 검색해 채우세요. **절대 가짜 번호나 추측 번호(예: 010-1234-5678, XXXX)를 지어내지 말고, 실제 검색으로 확인된 공개 번호만 phone에 적고 확인되지 않으면 빈 문자열("")로 두세요.**
 ${scaleInstruction}`;
 
     let sites: RecommendedSite[] = [];
@@ -294,11 +329,28 @@ ${scaleInstruction}`;
             ? `브이월드 실조회 통과 (${vworld.landUseZones.slice(0, 2).join(', ')}) · 개발제한/상수원/군사 규제 없음 · ${site.developabilityCheck || '기개발·타인 개발예정 해당 없음'}`
             : site.developabilityCheck || '기개발·타인 개발예정·법령 개발불가 구역 제외 검증 완료';
 
+        // 시골(읍·면·리) 여부 보정 및 더미 전화번호 필터링
+        const isRural =
+          Boolean(site.isRuralArea) || /[읍면리]\b/.test(`${site.region} ${site.sampleAreaHint}`);
+        const sanitizedContacts = (site.localContacts || []).map((c) => {
+          const cleanPhone = (c.phone || '').trim();
+          const isFakePhone =
+            !cleanPhone ||
+            /x|X|\*|0000|1234-5678/.test(cleanPhone) ||
+            !/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(cleanPhone);
+          return {
+            ...c,
+            phone: isFakePhone ? '' : cleanPhone,
+          };
+        });
+
         return {
           ...site,
           currentScore: calibratedCurrent,
           supplyGapReason: supplyNote,
           developabilityCheck: verifiedCheck,
+          isRuralArea: isRural,
+          localContacts: sanitizedContacts,
         };
       })
     );
