@@ -21,6 +21,7 @@ import {
 import {
   buildMassingSimulation,
   getDefaultLandPyeongByType,
+  getDefaultParkingParamByType,
 } from '@/lib/massingEngine';
 import { RegionAnalysisResult } from '@/types/analysis';
 
@@ -208,6 +209,9 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
   const [customPyeong, setCustomPyeong] = useState<number>(() =>
     getDefaultLandPyeongByType(propertyType)
   );
+  const [parkingParam, setParkingParam] = useState<number>(() =>
+    getDefaultParkingParamByType(propertyType)
+  );
 
   // 주변 인접 필지 목록 & 터치 합필 선택 상태
   const [nearbyParcels, setNearbyParcels] = useState<NearbyParcelItem[]>([]);
@@ -253,6 +257,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         : 0
     );
     setCustomPyeong(getDefaultLandPyeongByType(propertyType));
+    setParkingParam(getDefaultParkingParamByType(propertyType));
     setLandPerPyeong(defaultLandPerPyeong);
     setSalePerPyeong(defaultSalePerPyeong);
     setBuildCostPerPyeong(getDefaultBuildCostPerPyeong(propertyType));
@@ -372,8 +377,9 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         realAreaSqm: effectiveAreaSqm,
         customAreaPyeong: customPyeong,
         donationRatePercent: donationRate,
+        parkingParamOverride: parkingParam,
       }),
-    [propertyType, vworld, effectivePolygons, effectiveAreaSqm, customPyeong, donationRate]
+    [propertyType, vworld, effectivePolygons, effectiveAreaSqm, customPyeong, donationRate, parkingParam]
   );
 
   const feasibility = useMemo(
@@ -764,6 +770,81 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         </div>
       </div>
 
+      {/* 법정 최소 ↔ 계획 주차 변수 조절 */}
+      <div className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="space-y-0.5">
+          <span className="block text-xs font-bold text-slate-200">
+            {sim.estimatedHouseholds > 0
+              ? '주차 기준 변수 (세대당 대수 · 법정 최소 1.0대)'
+              : '주차 기준 변수 (1대당 시설면적 ㎡ · 지자체 조례 조절)'}
+          </span>
+          <span className="block text-[11px] text-slate-400">
+            {sim.estimatedHouseholds > 0
+              ? '버튼을 누르거나 숫자를 직접 입력해 법정 최소(1.0대)와 심의 기준을 비교하세요'
+              : '공장 350㎡ · 창고 400㎡ · 데이터센터 150㎡ · 근생 134㎡ 기준을 자유롭게 조절하세요'}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(sim.estimatedHouseholds > 0
+            ? [
+                { label: '1.0대(법정)', val: 1.0 },
+                { label: '1.2대', val: 1.2 },
+                { label: '1.4대', val: 1.4 },
+                { label: '1.6대', val: 1.6 },
+              ]
+            : propertyType === 'factory_warehouse'
+            ? [
+                { label: '350㎡(공장)', val: 350 },
+                { label: '375㎡(평균)', val: 375 },
+                { label: '400㎡(창고)', val: 400 },
+              ]
+            : propertyType === 'data_center'
+            ? [
+                { label: '150㎡(법정)', val: 150 },
+                { label: '200㎡(완화)', val: 200 },
+                { label: '300㎡(특례)', val: 300 },
+              ]
+            : [
+                { label: '134㎡(법정)', val: 134 },
+                { label: '150㎡', val: 150 },
+                { label: '200㎡', val: 200 },
+              ]
+          ).map((preset) => (
+            <button
+              key={preset.val}
+              type="button"
+              onClick={() => setParkingParam(preset.val)}
+              className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-[11px] font-bold tabular-nums transition ${
+                Math.abs(parkingParam - preset.val) < 0.01
+                  ? 'border-amber-400 bg-amber-500 text-slate-950 font-extrabold'
+                  : 'border-[#334155] bg-[#1E293B] text-slate-300 hover:border-slate-500'
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
+
+          <div className="flex items-center gap-1">
+            <input
+              type="text"
+              inputMode="decimal"
+              aria-label="주차 기준 직접 입력"
+              value={parkingParam === 0 ? '' : String(parkingParam)}
+              onChange={(e) => {
+                const cleaned = e.target.value.replace(/[^0-9.]/g, '');
+                const num = Number(cleaned);
+                setParkingParam(Number.isFinite(num) ? num : 0);
+              }}
+              className="w-16 min-h-[34px] rounded-lg border border-[#475569] bg-[#1E293B] px-2 py-1 text-xs font-bold text-white text-right tabular-nums"
+            />
+            <span className="text-[11px] font-semibold text-slate-400">
+              {sim.estimatedHouseholds > 0 ? '대/세대' : '㎡/대'}
+            </span>
+          </div>
+        </div>
+      </div>
+
       {/* 가설계 산출 결과 4대 핵심 지표 */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
         <div className="rounded-xl border border-[#334155] bg-[#0F172A] p-3">
@@ -806,13 +887,9 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
             {sim.requiredParkingSpaces.toLocaleString('ko-KR')}대
           </span>
           <span className="text-[10px] text-slate-400">
-            {propertyType === 'factory_warehouse'
-              ? '공장350·창고400㎡당 1대 기준'
-              : propertyType === 'data_center'
-              ? '방송통신 150㎡당 1대 기준'
-              : propertyType === 'land'
-              ? '근린생활 134㎡당 1대 기준'
-              : '지하/옥외 주차 확보 필요'}
+            {sim.estimatedHouseholds > 0
+              ? `세대당 ${parkingParam || getDefaultParkingParamByType(propertyType)}대 기준`
+              : `${parkingParam || getDefaultParkingParamByType(propertyType)}㎡당 1대 기준`}
           </span>
         </div>
       </div>

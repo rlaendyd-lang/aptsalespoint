@@ -162,6 +162,19 @@ function isRectInsidePolygon(
 /**
  * 실제 지적도 폴리곤(또는 표준 대지) 위에 법정 건폐율·용적률 기반 건물 블록 자동 배치
  */
+export function getDefaultParkingParamByType(propertyType: PropertyType = 'apt_large'): number {
+  switch (propertyType) {
+    case 'factory_warehouse':
+      return 375; // 공장 350·창고 400㎡당 1대
+    case 'data_center':
+      return 150; // 방송통신시설 150㎡당 1대
+    case 'land':
+      return 134; // 근린생활시설 134㎡당 1대
+    default:
+      return 1.0; // 주거(아파트·빌라·단독) 법정 최소 세대당 1.0대
+  }
+}
+
 export function buildMassingSimulation(params: {
   propertyType?: PropertyType;
   landUseZones?: string[];
@@ -170,6 +183,8 @@ export function buildMassingSimulation(params: {
   realAreaSqm?: number | null;
   customAreaPyeong?: number | null;
   donationRatePercent?: number;
+  /** 주거: 세대당 주차대수(기본 1.0대), 비주거: 1대당 연면적 ㎡ */
+  parkingParamOverride?: number;
 }): MassingSimulationResult {
   const propertyType = params.propertyType || 'apt_large';
   const zoningRule = resolveZoningRule(params.landUseZones || [], propertyType);
@@ -248,27 +263,17 @@ export function buildMassingSimulation(params: {
       ? Math.min(4, Math.max(1, Math.round(maxTotalFloorAreaSqm / unitSupplySqm)))
       : Math.max(1, Math.round((maxTotalFloorAreaSqm * netSaleEfficiency) / unitSupplySqm));
 
-  // 주차장법 시행령 [별표 1] 및 실무 심의 기준 반영
+  // 주차장법 시행령 [별표 1] 및 주택건설기준 법정 최소 주차 기준 (사용자 변수 우선 반영)
+  const parkingParam =
+    params.parkingParamOverride && params.parkingParamOverride > 0
+      ? params.parkingParamOverride
+      : getDefaultParkingParamByType(propertyType);
+
   let requiredParkingSpaces: number;
   if (estimatedHouseholds > 0) {
-    const ratioPerHousehold =
-      propertyType === 'apt_large'
-        ? 1.4
-        : propertyType === 'apt_small'
-        ? 1.2
-        : propertyType === 'house'
-        ? 1.5
-        : 1.0;
-    requiredParkingSpaces = Math.round(estimatedHouseholds * ratioPerHousehold);
-  } else if (propertyType === 'factory_warehouse') {
-    // 공장 350㎡당 1대 · 물류창고 400㎡당 1대 (평균 375㎡당 1대)
-    requiredParkingSpaces = Math.max(2, Math.round(maxTotalFloorAreaSqm / 375));
-  } else if (propertyType === 'data_center') {
-    // 방송통신시설 법정 기준 150㎡당 1대
-    requiredParkingSpaces = Math.max(2, Math.round(maxTotalFloorAreaSqm / 150));
+    requiredParkingSpaces = Math.max(1, Math.round(estimatedHouseholds * parkingParam));
   } else {
-    // 근린생활시설 기준 134㎡당 1대
-    requiredParkingSpaces = Math.max(2, Math.round(maxTotalFloorAreaSqm / 134));
+    requiredParkingSpaces = Math.max(2, Math.round(maxTotalFloorAreaSqm / parkingParam));
   }
 
   // 폴리곤 경계 박스 계산
