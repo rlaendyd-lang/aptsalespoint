@@ -2,7 +2,7 @@
 // Edge Runtime(middleware.ts)과 Node.js Runtime(API Route) 모두에서 동작하도록 Web Crypto API를 사용합니다.
 
 export const AUTH_COOKIE_NAME = '__apts_auth';
-export const AUTH_COOKIE_TTL_SEC = 30 * 24 * 60 * 60; // 30일 유지 (카카오톡 인앱 브라우저 및 모바일 재방문 편의)
+export const AUTH_COOKIE_TTL_SEC = 10 * 365 * 24 * 60 * 60; // 10년 (사실상 영구 유지)
 
 // 기본 발급 사용키 5개 (혼동되기 쉬운 O/0, I/1 제외, 5자리 영문 대문자+숫자 조합)
 const DEFAULT_ACCESS_KEYS = [
@@ -79,16 +79,15 @@ export async function createAccessAuthToken(
   accessKey: string,
   secret: string
 ): Promise<string> {
-  const exp = Math.floor(Date.now() / 1000) + AUTH_COOKIE_TTL_SEC;
   const nonce = crypto.randomUUID().slice(0, 8);
   const keyHint = accessKey.trim().toUpperCase().slice(0, 2);
-  const payload = `auth.${exp}.${nonce}.${keyHint}`;
+  const payload = `auth.perm.${nonce}.${keyHint}`;
   const sig = await signPayload(payload, secret);
   return `${payload}.${sig}`;
 }
 
 /**
- * 쿠키에 저장된 사용키 인증 토큰이 유효하고 만료되지 않았는지 검증합니다.
+ * 쿠키에 저장된 사용키 인증 토큰이 유효한지 검증합니다.
  */
 export async function verifyAccessAuthToken(
   token: string | undefined,
@@ -100,9 +99,11 @@ export async function verifyAccessAuthToken(
   const [prefix, expStr, nonce, keyHint, sig] = parts;
   if (prefix !== 'auth') return false;
 
-  const exp = Number(expStr);
-  if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) {
-    return false;
+  if (expStr !== 'perm') {
+    const exp = Number(expStr);
+    if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) {
+      return false;
+    }
   }
 
   const expectedSig = await signPayload(`${prefix}.${expStr}.${nonce}.${keyHint}`, secret);
