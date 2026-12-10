@@ -23,12 +23,12 @@ function checkParcelDevelopability(jibun: string): {
   isDevelopable: boolean;
   ineligibleReason?: string;
 } {
-  const parts = jibun.trim().split(/\s+/);
-  const lastToken = parts[parts.length - 1] || '';
-  if (lastToken.length === 1 && INELIGIBLE_JIMOK_MAP[lastToken]) {
+  const trimmed = jibun.trim();
+  const lastChar = trimmed.slice(-1);
+  if (INELIGIBLE_JIMOK_MAP[lastChar]) {
     return {
       isDevelopable: false,
-      ineligibleReason: INELIGIBLE_JIMOK_MAP[lastToken],
+      ineligibleReason: INELIGIBLE_JIMOK_MAP[lastChar],
     };
   }
   return { isDevelopable: true };

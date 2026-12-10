@@ -208,16 +208,27 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
   const [activeBundleRank, setActiveBundleRank] = useState<number | null>(null);
   const [isLoadingNearby, setIsLoadingNearby] = useState<boolean>(false);
 
-  // 사업수지 계산기 입력값
-  const defaultSalePerPyeong = Math.max(
-    600,
-    Math.round((data.priceBenchmark?.defaultTargetPrice84 || 45000) / 34)
-  );
+  // 사업수지 계산기 입력값 (유형별 현실 단가 자동 매핑)
   const defaultLandPerPyeong =
     data.officialData?.landAvgPerPyeongManwon ||
     (vworld?.officialLandPricePerPyeongManwon
       ? Math.round(vworld.officialLandPricePerPyeongManwon * 2.5)
       : 350);
+
+  const aptSalePerPyeong = Math.max(
+    800,
+    Math.round((data.priceBenchmark?.defaultTargetPrice84 || 45000) / 34)
+  );
+  const defaultSalePerPyeong =
+    propertyType === 'factory_warehouse'
+      ? Math.max(680, Math.round(defaultLandPerPyeong * 0.45 + 620))
+      : propertyType === 'data_center'
+      ? Math.max(1950, Math.round(defaultLandPerPyeong * 0.5 + 1850))
+      : propertyType === 'land'
+      ? Math.max(400, Math.round(defaultLandPerPyeong * 1.45))
+      : propertyType === 'villa'
+      ? Math.max(700, Math.round(aptSalePerPyeong * 0.85))
+      : aptSalePerPyeong;
 
   const [landPerPyeong, setLandPerPyeong] = useState<number>(defaultLandPerPyeong);
   const [salePerPyeong, setSalePerPyeong] = useState<number>(defaultSalePerPyeong);
@@ -358,8 +369,9 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         landPricePerPyeongManwon: landPerPyeong,
         salePricePerFloorPyeongManwon: salePerPyeong,
         buildCostPerFloorPyeongManwon: buildCostPerPyeong,
+        propertyType,
       }),
-    [sim, landPerPyeong, salePerPyeong, buildCostPerPyeong]
+    [sim, landPerPyeong, salePerPyeong, buildCostPerPyeong, propertyType]
   );
 
   const handleToggleParcel = (pnu: string) => {

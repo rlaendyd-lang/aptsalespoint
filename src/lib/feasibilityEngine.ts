@@ -10,6 +10,8 @@ export interface FeasibilityInput {
   buildCostPerFloorPyeongManwon: number;
   /** 간접비·금융이자·분양경비·제세공과금 비율 (%) - 기본 18% */
   indirectAndFinanceRatePercent?: number;
+  /** 부동산 유형 (지하주차장 가산 계수 분기용) */
+  propertyType?: PropertyType;
 }
 
 export interface FeasibilityResult {
@@ -59,9 +61,19 @@ export function calculateProjectFeasibility(
 ): FeasibilityResult {
   const toEok = (manwon: number) => Number((manwon / 10000).toFixed(1));
 
-  // 지상 연면적 + 지하주차장(연면적의 약 28% 가산)으로 총 건축 연면적 추정
+  // 부동산 유형별 지하층(주차장·설비층) 연면적 가산 계수 차등 적용
+  const pType = input.propertyType || 'apt_large';
+  const undergroundMultiplier =
+    pType === 'apt_large' || pType === 'apt_small' || pType === 'data_center'
+      ? 1.28
+      : pType === 'villa'
+      ? 1.08
+      : pType === 'factory_warehouse'
+      ? 1.04
+      : 1.05;
+
   const grossFloorPyeong = massing.maxTotalFloorAreaPyeong;
-  const totalBuildPyeong = Math.round(grossFloorPyeong * 1.28);
+  const totalBuildPyeong = Math.round(grossFloorPyeong * undergroundMultiplier);
 
   const totalRevenueManwon = grossFloorPyeong * input.salePricePerFloorPyeongManwon;
   const landCostManwon = massing.grossLandPyeong * input.landPricePerPyeongManwon;
