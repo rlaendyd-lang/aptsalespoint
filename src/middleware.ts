@@ -1,36 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  AUTH_COOKIE_NAME,
+  getSigningSecret,
+  signPayload,
+  verifyAccessAuthToken,
+} from '@/lib/accessAuth';
 
 const SESSION_COOKIE_NAME = '__apts_sec';
 const SESSION_TTL_SEC = 24 * 60 * 60; // 24시간
 
 // IP 기반 간이 Rate Limiter (1분당 최대 80회)
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
-
-function getSigningSecret(): string {
-  return (
-    process.env.APP_SECURITY_SECRET ||
-    process.env.GEMINI_API_KEY ||
-    'aptsalespoint_edge_shield_fallback_2026'
-  );
-}
-
-async function signPayload(payload: string, secret: string): Promise<string> {
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    'raw',
-    enc.encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign']
-  );
-  const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(payload));
-  const bytes = new Uint8Array(sigBuf);
-  let hex = '';
-  for (let i = 0; i < bytes.length; i++) {
-    hex += bytes[i].toString(16).padStart(2, '0');
-  }
-  return hex;
-}
 
 async function createSessionToken(secret: string): Promise<string> {
   const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SEC;
@@ -110,23 +90,49 @@ export async function middleware(request: NextRequest) {
 
     // 서명된 HttpOnly 세션 쿠키 검증 (페이지를 거치지 않은 직접 API 호출 차단)
     const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-    const isValid = await verifySessionToken(token, secret);
-    if (!isValid) {
+    const isValidSession = await verifySessionToken(token, secret);
+    if (!isValidSession) {
       return NextResponse.json(
         { error: '보안 세션이 만료되었거나 유효하지 않은 접근입니다. 페이지를 새로고침해 주세요.' },
         { status: 403 }
       );
     }
 
+    // 사용키 인증 엔드포인트(/api/auth/verify-key)를 제외한 모든 API는 사용키 인증 쿠키 필수
+    if (!pathname.startsWith('/api/auth/')) {
+      const authToken = request.cookies.get(AUTH_COOKIE_NAME)?.value;
+      const isValidAuth = await verifyAccessAuthToken(authToken, secret);
+      if (!isValidAuth) {
+        return NextResponse.json(
+          { error: '사용키 인증이 필요합니다. 사용키를 입력한 뒤 이용해 주세요.' },
+          { status: 401 }
+        );
+      }
+    }
+
     return NextResponse.next();
   }
 
-  // 3. 일반 페이지 접속 시 서명된 HttpOnly 보안 세션 쿠키 발급
-  const response = NextResponse.next();
-  const existingToken = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const hasValidCookie = await verifySessionToken(existingToken, secret);
+  // 3. 일반 페이지 접속 시 사용키 인증 여부 확인 및 세션 쿠키 발급
+  const existingSession = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const hasValidSession = await verifySessionToken(existingSession, secret);
 
-  if (!hasValidCookie) {
+  const existingAuth = request.cookies.get(AUTH_COOKIE_NAME)?.value;
+  const hasValidAuth = await verifyAccessAuthToken(existingAuth, secret);
+
+  let response: NextResponse;
+
+  if (!hasValidAuth && pathname !== '/access') {
+    // 사용키 미인증 상태에서는 메인 화면 대신 사용키 입력 화면(/access)으로 이동
+    response = NextResponse.redirect(new URL('/access', request.url));
+  } else if (hasValidAuth && pathname === '/access') {
+    // 이미 사용키 인증이 완료된 사용자는 바로 메인 화면으로 이동
+    response = NextResponse.redirect(new URL('/', request.url));
+  } else {
+    response = NextResponse.next();
+  }
+
+  if (!hasValidSession) {
     const newToken = await createSessionToken(secret);
     response.cookies.set(SESSION_COOKIE_NAME, newToken, {
       httpOnly: true,
@@ -141,5 +147,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest).*)'],
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest|robots.txt|guide/).*)',
+  ],
 };
