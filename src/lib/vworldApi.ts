@@ -11,6 +11,19 @@ export interface MeasuredFacility {
   distanceMeters: number;
 }
 
+export interface UrbanPlanSummary {
+  /** 지구단위계획구역 고시 건수 (반경 약 700m) */
+  districtUnitPlanCount: number;
+  /** 미집행(신설 예정) 도로·교통시설 고시 건수 */
+  unexecutedRoadCount: number;
+  /** 미집행(신설 예정) 학교·공공시설 고시 건수 */
+  unexecutedSchoolPublicCount: number;
+  /** 미집행(신설 예정) 공원·녹지 고시 건수 */
+  unexecutedParkCount: number;
+  /** 대표 고시 시설명 (예: ['지구단위계획구역', '중학교(미집행)', '소로1류(미집행)']) */
+  highlights: string[];
+}
+
 export interface VWorldLandSnapshot {
   /** 좌표 변환된 기준 주소 */
   address: string;
@@ -34,6 +47,8 @@ export interface VWorldLandSnapshot {
   parcelAreaSqm?: number | null;
   /** 실제 GPS 직선거리(m) 측정 주요 시설 */
   nearbyMeasuredFacilities: MeasuredFacility[];
+  /** 정부 도시계획시설(도로·학교·공원) 및 지구단위계획구역 고시 실측 요약 */
+  urbanPlanSummary?: UrbanPlanSummary;
 }
 
 const DEFAULT_DOMAIN = 'https://aptsalespoint-fa.vercel.app';
@@ -497,20 +512,27 @@ export async function fetchVWorldLandSnapshot(
         )
       : [];
 
-  const [landUseZones, regulatoryAlerts, primaryLandData, extraLandDatas, nearbyMeasuredFacilities] =
-    await Promise.all([
-      fetchLandUseZones(apiKey, geo.lat, geo.lng),
-      fetchRegulatoryZones(apiKey, geo.lat, geo.lng),
-      fetchOfficialLandPriceAndPolygon(apiKey, geo.lat, geo.lng, geo.lat, geo.lng),
-      Promise.all(
-        extraLotGeos.map((g) =>
-          g
-            ? fetchOfficialLandPriceAndPolygon(apiKey, g.lat, g.lng, geo.lat, geo.lng)
-            : Promise.resolve(null)
-        )
-      ),
-      searchNearbyFacilities(apiKey, geo.lat, geo.lng),
-    ]);
+  const [
+    landUseZones,
+    regulatoryAlerts,
+    primaryLandData,
+    extraLandDatas,
+    nearbyMeasuredFacilities,
+    urbanPlanSummary,
+  ] = await Promise.all([
+    fetchLandUseZones(apiKey, geo.lat, geo.lng),
+    fetchRegulatoryZones(apiKey, geo.lat, geo.lng),
+    fetchOfficialLandPriceAndPolygon(apiKey, geo.lat, geo.lng, geo.lat, geo.lng),
+    Promise.all(
+      extraLotGeos.map((g) =>
+        g
+          ? fetchOfficialLandPriceAndPolygon(apiKey, g.lat, g.lng, geo.lat, geo.lng)
+          : Promise.resolve(null)
+      )
+    ),
+    searchNearbyFacilities(apiKey, geo.lat, geo.lng),
+    fetchUrbanPlanSummary(apiKey, geo.lat, geo.lng),
+  ]);
 
   const allPolygons: Array<Array<{ x: number; y: number }>> = [];
   if (primaryLandData?.polygonMeters) {
@@ -539,5 +561,110 @@ export async function fetchVWorldLandSnapshot(
     parcelPolygonsMeters: allPolygons.length > 0 ? allPolygons : undefined,
     parcelAreaSqm: totalAreaSqm > 0 ? totalAreaSqm : null,
     nearbyMeasuredFacilities,
+    urbanPlanSummary,
   };
+}
+
+/**
+ * 5. 브이월드 도시계획시설(도로·교통·공원·학교) 및 지구단위계획구역 고시 실측 조회
+ */
+async function fetchUrbanPlanSummary(
+  apiKey: string,
+  lat: number,
+  lng: number
+): Promise<UrbanPlanSummary | undefined> {
+  try {
+    const boxFilter = `BOX(${(lng - 0.007).toFixed(5)},${(lat - 0.0055).toFixed(5)},${(
+      lng + 0.007
+    ).toFixed(5)},${(lat + 0.0055).toFixed(5)})`;
+
+    const queryLayer = async (layer: string) => {
+      const params = new URLSearchParams({
+        service: 'data',
+        request: 'GetFeature',
+        data: layer,
+        key: apiKey,
+        domain: DEFAULT_DOMAIN,
+        format: 'json',
+        geomFilter: boxFilter,
+        size: '25',
+      });
+      const res = await fetch(`https://api.vworld.kr/req/data?${params.toString()}`, {
+        signal: AbortSignal.timeout(5000),
+        cache: 'no-store',
+      });
+      if (!res.ok) return { total: 0, items: [] as Array<{ dgm_nm?: string; exc_nam?: string }> };
+      const json = (await res.json()) as {
+        response?: {
+          record?: { total?: string };
+          result?: {
+            featureCollection?: {
+              features?: Array<{ properties?: { dgm_nm?: string; exc_nam?: string } }>;
+            };
+          };
+        };
+      };
+      const total = Number(json.response?.record?.total || 0) || 0;
+      const items = (json.response?.result?.featureCollection?.features || []).map(
+        (f) => f.properties || {}
+      );
+      return { total, items };
+    };
+
+    const [roadRes, transitRes, parkRes, schoolRes, districtRes] = await Promise.all([
+      queryLayer('LT_C_UPISUQ151'),
+      queryLayer('LT_C_UPISUQ152'),
+      queryLayer('LT_C_UPISUQ153'),
+      queryLayer('LT_C_UPISUQ155'),
+      queryLayer('LT_C_UPISUQ161'),
+    ]);
+
+    const unexecutedRoadCount =
+      roadRes.items.filter((i) => (i.exc_nam || '').includes('미집행')).length +
+      transitRes.items.filter((i) => (i.exc_nam || '').includes('미집행')).length;
+    const unexecutedSchoolPublicCount = schoolRes.items.filter((i) =>
+      (i.exc_nam || '').includes('미집행')
+    ).length;
+    const unexecutedParkCount = parkRes.items.filter((i) =>
+      (i.exc_nam || '').includes('미집행')
+    ).length;
+    const districtUnitPlanCount = districtRes.total;
+
+    const highlights: string[] = [];
+    if (districtUnitPlanCount > 0) {
+      highlights.push(`지구단위계획구역(${districtUnitPlanCount}건)`);
+    }
+    if (unexecutedSchoolPublicCount > 0) {
+      const sampleName =
+        schoolRes.items.find((i) => (i.exc_nam || '').includes('미집행'))?.dgm_nm || '학교·공공시설';
+      highlights.push(`신설예정 ${sampleName}(${unexecutedSchoolPublicCount}건)`);
+    }
+    if (unexecutedRoadCount > 0) {
+      const sampleRoad =
+        roadRes.items.find((i) => (i.exc_nam || '').includes('미집행'))?.dgm_nm || '도시계획도로';
+      highlights.push(`신설예정 ${sampleRoad}(${unexecutedRoadCount}건)`);
+    }
+    if (unexecutedParkCount > 0) {
+      highlights.push(`신설예정 공원·녹지(${unexecutedParkCount}건)`);
+    }
+
+    if (
+      districtUnitPlanCount === 0 &&
+      unexecutedRoadCount === 0 &&
+      unexecutedSchoolPublicCount === 0 &&
+      unexecutedParkCount === 0
+    ) {
+      return undefined;
+    }
+
+    return {
+      districtUnitPlanCount,
+      unexecutedRoadCount,
+      unexecutedSchoolPublicCount,
+      unexecutedParkCount,
+      highlights,
+    };
+  } catch {
+    return undefined;
+  }
 }

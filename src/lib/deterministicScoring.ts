@@ -243,6 +243,20 @@ export function applyDeterministicCalibration(
         } (정책 -${penalty}점)`
       );
     }
+
+    // 3-1. 정부 도시계획시설(신설 예정 도로·학교·공원) 및 지구단위계획구역 공식 고시 실측 가산
+    const urban = vworldInfo.urbanPlanSummary;
+    if (urban && urban.highlights.length > 0) {
+      let urbanBonus = 0;
+      if (urban.districtUnitPlanCount > 0) urbanBonus += 1;
+      if (urban.unexecutedRoadCount > 0 || urban.unexecutedSchoolPublicCount > 0) urbanBonus += 1;
+      if (urbanBonus > 0) {
+        policyDelta += urbanBonus;
+        notes.push(
+          `국토부 도시계획 도면 공식 고시 확인 (${urban.highlights.join(', ')}) (정책·개발 +${urbanBonus}점)`
+        );
+      }
+    }
   }
 
   // 4. 국토부 거래량 전년 동기 대비 증감률(선행 모멘텀) 채점
