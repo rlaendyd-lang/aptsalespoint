@@ -1,7 +1,7 @@
 import { RegionalMarketPulse } from '@/lib/liveMarketCalibration';
 import { OfficialPublicDataSnapshot } from '@/lib/publicDataApi';
 import { VWorldLandSnapshot } from '@/lib/vworldApi';
-import { RegionAnalysisResult } from '@/types/analysis';
+import { PropertyType, RegionAnalysisResult } from '@/types/analysis';
 
 /**
  * 시·군·구별 최근 통계청·행안부 인구 순이동(3040 세대 유입) 추이 판별
@@ -48,14 +48,15 @@ export function resolvePopulationTrend(region: string): {
 }
 
 /**
- * 공식 API(국토부 매매·전세 실거래가, 브이월드 공간정보)에서 확보된 확정 수치를 바탕으로
- * AI 점수의 흔들림을 잡아주는 결정론적 수학 공식 채점 보정
+ * 공식 API(국토부 유형별 매매·전세 실거래가, 브이월드 공간정보) 확정 수치를 바탕으로
+ * 부동산 유형별 전용 수학 공식으로 점수를 보정합니다.
  */
 export function applyDeterministicCalibration(
   result: RegionAnalysisResult,
   officialData: OfficialPublicDataSnapshot | null,
   vworldInfo: VWorldLandSnapshot | null,
-  regionalPulse?: RegionalMarketPulse | null
+  regionalPulse?: RegionalMarketPulse | null,
+  propertyType: PropertyType = 'apt_large'
 ): {
   notes: string[];
   populationTrend: { status: '유입' | '정체' | '유출'; note: string };
@@ -67,8 +68,49 @@ export function applyDeterministicCalibration(
   let policyDelta = 0;
   let sentDelta = 0;
 
-  // 1. 국토부 실제 전세가율(%) 기반 하방 지지력 채점
-  if (officialData?.jeonseRatioPercent != null) {
+  // 1. 유형별 전세가율 / 토지 공시지가 배수 채점
+  if (propertyType === 'villa') {
+    if (officialData?.jeonseRatioPercent != null) {
+      const ratio = officialData.jeonseRatioPercent;
+      if (ratio >= 80) {
+        priceDelta -= 3;
+        notes.push(
+          `[빌라] 전세가율 ${ratio}% (80% 이상 · HUG 126% 보증한도/역전세 위험 -3점)`
+        );
+      } else if (ratio >= 55 && ratio <= 72) {
+        priceDelta += 2;
+        notes.push(`[빌라] 전세가율 ${ratio}% (보증보험 안전 구간 · 가격·수급 +2점)`);
+      } else {
+        notes.push(`[빌라] 전세가율 ${ratio}% (보통 수준 · 0점)`);
+      }
+    }
+  } else if (propertyType === 'land') {
+    if (
+      officialData?.landAvgPerPyeongManwon &&
+      vworldInfo?.officialLandPricePerPyeongManwon &&
+      vworldInfo.officialLandPricePerPyeongManwon > 0
+    ) {
+      const multiple = Number(
+        (
+          officialData.landAvgPerPyeongManwon /
+          vworldInfo.officialLandPricePerPyeongManwon
+        ).toFixed(1)
+      );
+      if (multiple >= 5.0) {
+        priceDelta -= 2;
+        notes.push(
+          `[토지] 공시지가 대비 실거래가 ${multiple}배 (고평가 경계 · -2점)`
+        );
+      } else if (multiple <= 3.0) {
+        priceDelta += 2;
+        notes.push(
+          `[토지] 공시지가 대비 실거래가 ${multiple}배 (적정 매입 구간 · +2점)`
+        );
+      } else {
+        notes.push(`[토지] 공시지가 대비 실거래가 ${multiple}배 (보통 · 0점)`);
+      }
+    }
+  } else if (officialData?.jeonseRatioPercent != null) {
     const ratio = officialData.jeonseRatioPercent;
     if (ratio >= 70) {
       priceDelta += 2;
@@ -84,30 +126,63 @@ export function applyDeterministicCalibration(
     }
   }
 
-  // 2. 브이월드 GPS 직선거리(m) 실측 기반 입지·기피시설 확정 보정
+  // 2. 유형별 거래 회전율(환금성) 및 브이월드 실측 거리 보정
+  if (propertyType === 'apt_small' && officialData) {
+    if (officialData.aptTradeCount >= 20) {
+      priceDelta += 2;
+      notes.push(`[소규모 아파트] 최근 거래 ${officialData.aptTradeCount}건 (환금성 양호 +2점)`);
+    } else if (officialData.aptTradeCount > 0 && officialData.aptTradeCount < 5) {
+      priceDelta -= 2;
+      notes.push(`[소규모 아파트] 최근 거래 ${officialData.aptTradeCount}건 (거래 희소·환금성 주의 -2점)`);
+    }
+  }
+
   if (vworldInfo) {
     const school = vworldInfo.nearbyMeasuredFacilities.find((f) => f.category === '학교');
     const transit = vworldInfo.nearbyMeasuredFacilities.find((f) => f.category === '교통');
     const nimby = vworldInfo.nearbyMeasuredFacilities.find((f) => f.category === '기피시설');
 
-    if (school && school.distanceMeters <= 800) {
-      locDelta += 1;
-      notes.push(`브이월드 실측 ${school.name} ${school.distanceMeters}m (도보권 · 입지 +1점)`);
+    if (propertyType === 'apt_small' || propertyType === 'villa') {
+      if (transit && transit.distanceMeters <= 500) {
+        locDelta += 2;
+        notes.push(`브이월드 실측 ${transit.name} ${transit.distanceMeters}m (초역세권 500m 이내 +2점)`);
+      } else if (school && school.distanceMeters <= 500) {
+        locDelta += 1;
+        notes.push(`브이월드 실측 ${school.name} ${school.distanceMeters}m (초근접 500m 이내 +1점)`);
+      }
+    } else {
+      if (school && school.distanceMeters <= 800) {
+        locDelta += 1;
+        notes.push(`브이월드 실측 ${school.name} ${school.distanceMeters}m (도보권 · 입지 +1점)`);
+      }
+      if (transit && transit.distanceMeters <= 1000) {
+        locDelta += 1;
+        notes.push(`브이월드 실측 ${transit.name} ${transit.distanceMeters}m (역세권 · 입지 +1점)`);
+      }
     }
-    if (transit && transit.distanceMeters <= 1000) {
-      locDelta += 1;
-      notes.push(`브이월드 실측 ${transit.name} ${transit.distanceMeters}m (역세권 · 입지 +1점)`);
-    }
+
     if (nimby && nimby.distanceMeters <= 1000) {
       locDelta -= 2;
       notes.push(`브이월드 실측 기피시설(${nimby.name}) ${nimby.distanceMeters}m 근접 (입지 -2점)`);
     }
 
-    // 3. 브이월드 인허가 규제지역(개발제한구역·상수원·군사) 감점
+    // 3. 브이월드 용도지역 & 인허가 규제지역 채점
+    if (propertyType === 'land' || propertyType === 'house') {
+      const zoneText = vworldInfo.landUseZones.join(' ');
+      if (/주거|상업|계획관리/.test(zoneText)) {
+        policyDelta += 2;
+        notes.push(`[개발여력] 용도지역(${zoneText}) 건축·활용 우수 (+2점)`);
+      } else if (/자연녹지|보전|농림/.test(zoneText)) {
+        policyDelta -= 2;
+        notes.push(`[개발제한] 용도지역(${zoneText}) 건폐율·개발행위 엄격 (-2점)`);
+      }
+    }
+
     if (vworldInfo.regulatoryAlerts && vworldInfo.regulatoryAlerts.length > 0) {
-      policyDelta -= 2;
+      const penalty = propertyType === 'land' ? 4 : 2;
+      policyDelta -= penalty;
       notes.push(
-        `브이월드 규제지역(${vworldInfo.regulatoryAlerts.join(', ')}) 확인 · 인허가 주의 (정책 -2점)`
+        `브이월드 규제지역(${vworldInfo.regulatoryAlerts.join(', ')}) 확인 · 인허가 주의 (정책 -${penalty}점)`
       );
     }
   }
@@ -126,10 +201,15 @@ export function applyDeterministicCalibration(
     }
   }
 
-  // 5. 준공 20년 이상 노후 아파트 비율 (자체 갈아타기 수요) 채점
-  if (officialData?.aging20PlusRatioPercent != null) {
+  // 5. 준공 20년 이상 노후 비율 (아파트: 갈아타기 수요, 빌라: 정비·모아타운 기대감)
+  if (officialData?.aging20PlusRatioPercent != null && propertyType !== 'land') {
     const aging = officialData.aging20PlusRatioPercent;
-    if (aging >= 55) {
+    if (propertyType === 'villa') {
+      if (aging >= 60) {
+        policyDelta += 2;
+        notes.push(`[빌라] 준공 20년+ 노후 비율 ${aging}% (모아타운·재개발 기대감 +2점)`);
+      }
+    } else if (aging >= 55) {
       priceDelta += 2;
       notes.push(`준공 20년+ 노후 단지 비율 ${aging}% (강력한 갈아타기 수요 · 수급 +2점)`);
     } else if (aging >= 40) {
@@ -138,8 +218,12 @@ export function applyDeterministicCalibration(
     }
   }
 
-  // 6. 지역 구매력 부담률 (국토부 실거래가 대비 목표 분양가 괴리 & 고금리/DSR 부담)
-  if (officialData?.aptTradeAvg84 && result.priceBenchmark?.defaultTargetPrice84) {
+  // 6. 지역 구매력 부담률 (대단지/소규모 아파트)
+  if (
+    (propertyType === 'apt_large' || propertyType === 'apt_small') &&
+    officialData?.aptTradeAvg84 &&
+    result.priceBenchmark?.defaultTargetPrice84
+  ) {
     const trade84 = officialData.aptTradeAvg84;
     const target84 = result.priceBenchmark.defaultTargetPrice84;
     const premiumPct = Math.round(((target84 - trade84) / trade84) * 100);
@@ -156,8 +240,12 @@ export function applyDeterministicCalibration(
     }
   }
 
-  // 7. 청약홈 무순위(줍줍) 잔여세대 출회 빈도 필터링
-  if (regionalPulse?.remndrCount != null && regionalPulse.remndrCount >= 5) {
+  // 7. 청약홈 무순위(줍줍) 잔여세대 출회 빈도 필터링 (아파트 유형만)
+  if (
+    (propertyType === 'apt_large' || propertyType === 'apt_small') &&
+    regionalPulse?.remndrCount != null &&
+    regionalPulse.remndrCount >= 5
+  ) {
     sentDelta -= 1;
     notes.push(
       `${regionalPulse.sido} 최근 무순위(줍줍) 공고 ${regionalPulse.remndrCount}건 (허수 청약 경계 -1점)`
@@ -171,7 +259,6 @@ export function applyDeterministicCalibration(
   }
   notes.push(`인구 순이동(${pop.status}): ${pop.note}`);
 
-  // 각 항목 점수에 안전 클램핑 적용
   result.scores.locationInfra.score = Math.min(
     30,
     Math.max(0, result.scores.locationInfra.score + locDelta)

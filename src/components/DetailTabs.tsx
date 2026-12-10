@@ -323,7 +323,9 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                   </div>
                   <div className="text-right tabular-nums">
                     <span className="block text-lg font-extrabold text-white">
-                      매매 {formatKoreanPrice(data.officialData.aptTradeAvg84)}
+                      {data.officialData.landAvgPerPyeongManwon
+                        ? `토지 평당 ${data.officialData.landAvgPerPyeongManwon.toLocaleString('ko-KR')}만`
+                        : `매매 ${formatKoreanPrice(data.officialData.aptTradeAvg84)}`}
                     </span>
                     {data.officialData.jeonseRatioPercent != null && (
                       <span className="text-xs font-bold text-amber-300">

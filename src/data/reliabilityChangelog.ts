@@ -99,6 +99,17 @@ export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
 export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
   {
     date: '2026-12-10',
+    version: 'v3.2',
+    title: '5대 부동산 유형별 10년 실거래 API & 전용 채점 체계 구축',
+    impactBadge: '전 유형 실데이터화',
+    items: [
+      '대단지 아파트·500세대 미만·빌라(연립다세대)·단독다가구·소규모 토지 5대 유형 지원',
+      '유형 선택 시 국토부 아파트/연립다세대/단독다가구/토지 10년 매매·전세 API 자동 전환 호출',
+      '빌라 HUG 126% 보증한도·모아타운 노후도, 소규모 단지 환금성, 토지 공시지가 배수·규제 전용 채점',
+    ],
+  },
+  {
+    date: '2026-12-10',
     version: 'v3.1',
     title: '10년 부동산 정책 연표 & 지역별 10년 고시·보도·커뮤니티 변곡점 통합',
     impactBadge: '10년 풀데이터 완성',

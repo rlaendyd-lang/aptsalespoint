@@ -16,11 +16,12 @@ import {
 } from '@/lib/liveMarketCalibration';
 import { applyDeterministicCalibration } from '@/lib/deterministicScoring';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
+import { getPropertyTypeMeta } from '@/lib/propertyTypes';
 import { fetchOfficialPublicData } from '@/lib/publicDataApi';
 import { getScoreGradeInfo } from '@/lib/scoring';
 import { getRegionCacheFromDb, upsertRegionCacheToDb } from '@/lib/supabaseStore';
 import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
-import { GroundingSource, RegionAnalysisResult } from '@/types/analysis';
+import { GroundingSource, PropertyType, RegionAnalysisResult } from '@/types/analysis';
 
 /**
  * Gemini Interactions 응답에서 JSON 객체 안전 파싱
@@ -152,6 +153,7 @@ export async function POST(request: NextRequest) {
       lotAddress?: string;
       targetPrice84?: number;
       forceRefresh?: boolean;
+      propertyType?: PropertyType;
     };
 
     const rawRegion = body.region?.trim();
@@ -162,9 +164,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const propertyType: PropertyType = body.propertyType || 'apt_large';
+    const propMeta = getPropertyTypeMeta(propertyType);
     const region = normalizeRegionKey(rawRegion);
     const lotAddress = body.lotAddress?.trim() || '';
-    const cacheKey = lotAddress ? `${region} (${lotAddress})` : region;
+    const baseKey = lotAddress ? `${region} (${lotAddress})` : region;
+    const cacheKey = propertyType === 'apt_large' ? baseKey : `${propertyType}::${baseKey}`;
     const forceRefresh = Boolean(body.forceRefresh);
 
     // 1. 24시간 캐시 확인 (메모리//tmp -> Supabase DB 순차 조회)
@@ -211,9 +216,9 @@ export async function POST(request: NextRequest) {
 이 정확한 지번을 기준으로 반경 500m~2km 내 환경기초·기피시설(하수종말처리시설, 쓰레기소각장, 변전소, 대형 물류창고, 축사, 묘지 등)과의 이격 거리, 그리고 초등학교·역세권·고속도로 IC 접근성을 정밀 검색하여 입지 점수(30점)에 직접 가감 반영하세요.`
       : `상세 지번이 입력되지 않았습니다. "${region}" 읍·면·동 전체 평균 기준으로 평가하되, 하수종말처리시설·변전소 등 기피시설이나 역세권 이격 거리에 따라 실제 단지별 입지 점수 편차가 발생할 수 있음을 근거 텍스트(rationale)에 1줄 안내하세요.`;
 
-    // 권역별 최신 청약홈 실데이터 온도 + 시/군/구 과거 2020~2026 실제 청약 이력 + 국토부 실거래가 & 브이월드 공간정보 API 병렬 조회
+    // 권역별 최신 청약홈 실데이터 온도 + 시/군/구 과거 2020~2026 실제 청약 이력 + 국토부 유형별 10년 실거래가 & 브이월드 공간정보 API 병렬 조회
     const [officialData, vworldLandInfo] = await Promise.all([
-      fetchOfficialPublicData(region),
+      fetchOfficialPublicData(region, true, propertyType),
       fetchVWorldLandSnapshot(region, lotAddress || undefined),
     ]);
     const regionalPulse = getRegionalPulseForRegion(region);
@@ -251,8 +256,9 @@ export async function POST(request: NextRequest) {
       ? `[시/군/구 과거 5년+ 실제 청약홈 이력]\n${histAdj.summaryText}. 이 과거 실제 데이터 추이를 가격·수급 및 시장 심리 점수에 반영하세요.`
       : '';
 
-    const researchPrompt = `당신은 대한민국 부동산 개발·청약·분양성 전문 애널리스트입니다.
+    const researchPrompt = `당신은 대한민국 부동산 개발·투자·분양성 전문 애널리스트입니다.
 대상 지역: "${region}"
+${propMeta.rubricPrompt}
 ${lotInstruction}
 ${targetPriceNote}
 
@@ -386,13 +392,16 @@ ${histPromptBlock}
       ];
     }
 
-    // 3) 공식 API 수치 기반 고정 수학 공식 채점 보정 (전세가율, 거래량, 노후도, 브이월드 실측거리·규제, 무순위, 구매력, 인구)
+    // 3) 공식 API 수치 기반 유형별 고정 수학 공식 채점 보정
     const deterministic = applyDeterministicCalibration(
       sanitized,
       officialData,
       vworldLandInfo,
-      regionalPulse
+      regionalPulse,
+      propertyType
     );
+
+    sanitized.propertyType = propertyType;
 
     sanitized.scores.totalScore =
       sanitized.scores.locationInfra.score +
@@ -411,6 +420,7 @@ ${histPromptBlock}
       aptTradeAvg84: officialData?.aptTradeAvg84 ?? null,
       aptTradeCount: officialData?.aptTradeCount ?? 0,
       aptJeonseAvg84: officialData?.aptJeonseAvg84 ?? null,
+      landAvgPerPyeongManwon: officialData?.landAvgPerPyeongManwon ?? null,
       jeonseRatioPercent: officialData?.jeonseRatioPercent ?? null,
       tradeVolumeChangePercent: officialData?.tradeVolumeChangePercent ?? null,
       aging20PlusRatioPercent: officialData?.aging20PlusRatioPercent ?? null,

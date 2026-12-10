@@ -4,6 +4,9 @@
 
 export type ScoreGrade = '최우수' | '양호' | '조건부' | '고위험';
 
+/** 분석 대상 부동산 유형 (5종) */
+export type PropertyType = 'apt_large' | 'apt_small' | 'villa' | 'house' | 'land';
+
 export interface CategoryScore {
   /** 항목별 획득 점수 */
   score: number;
@@ -151,6 +154,8 @@ export interface ProjectOptionConfig {
 export interface RegionAnalysisResult {
   /** 분석 대상 지역명 */
   region: string;
+  /** 분석 대상 부동산 유형 */
+  propertyType?: PropertyType;
   /** 선택적 상세 지번/도로명 주소 */
   lotAddress?: string;
   /** 분석 정밀도 ('lot': 지번 정밀, 'dong': 읍면동 광역) */
@@ -247,6 +252,8 @@ export interface RegionAnalysisResult {
     aptTradeCount: number;
     /** 국토부 아파트 전세 실거래 84㎡ 환산 평균가 (만원) */
     aptJeonseAvg84?: number | null;
+    /** 토지 실거래 평당 평균가 (만원, 소규모 토지 유형 시) */
+    landAvgPerPyeongManwon?: number | null;
     /** 실제 전세가율 (%) */
     jeonseRatioPercent?: number | null;
     /** 전년 동월 대비 거래량 증감률 (%) */

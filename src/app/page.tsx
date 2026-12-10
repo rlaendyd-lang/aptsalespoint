@@ -26,6 +26,7 @@ import {
   DEFAULT_PINNED_REGIONS,
 } from '@/data/sampleRegions';
 import { buildBaselineDailySnapshots, createTodaySnapshot } from '@/lib/reportGenerator';
+import { getPropertyTypeMeta, PROPERTY_TYPES } from '@/lib/propertyTypes';
 import {
   DEFAULT_PROJECT_OPTIONS,
   DEFAULT_WEIGHTS,
@@ -35,6 +36,7 @@ import {
   DailySnapshot,
   HistoryPoint,
   ProjectOptionConfig,
+  PropertyType,
   RegionAnalysisResult,
   WeightConfig,
 } from '@/types/analysis';
@@ -68,6 +70,7 @@ export default function HomePage() {
   const [weights, setWeights] = useState<WeightConfig>(DEFAULT_WEIGHTS);
   const [projectOptions, setProjectOptions] =
     useState<ProjectOptionConfig>(DEFAULT_PROJECT_OPTIONS);
+  const [propertyType, setPropertyType] = useState<PropertyType>('apt_large');
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [loadingStep, setLoadingStep] = useState<number>(0);
@@ -176,14 +179,17 @@ export default function HomePage() {
       region: string,
       forceRefresh = false,
       lotAddress = '',
-      futureOverride?: { targetScore: number; catalyst: string; targetScore10Y?: number }
+      futureOverride?: { targetScore: number; catalyst: string; targetScore10Y?: number },
+      overridePropertyType?: PropertyType
     ) => {
       const cleanRegion = region.trim();
       if (!cleanRegion) return;
 
-      const cacheKey = lotAddress.trim()
+      const activeType = overridePropertyType || propertyType;
+      const baseKey = lotAddress.trim()
         ? `${cleanRegion}__${lotAddress.trim()}`
         : cleanRegion;
+      const cacheKey = activeType === 'apt_large' ? baseKey : `${activeType}::${baseKey}`;
 
       // 클라이언트 6시간 캐시 확인 (새로 분석이 아닐 때 0.05초 즉시 표시)
       if (!forceRefresh) {
@@ -241,6 +247,7 @@ export default function HomePage() {
             region: cleanRegion,
             lotAddress: lotAddress.trim() || undefined,
             forceRefresh,
+            propertyType: activeType,
           }),
         });
 
@@ -336,7 +343,7 @@ export default function HomePage() {
         setIsLoading(false);
       }
     },
-    [upsertDailySnapshot]
+    [propertyType, upsertDailySnapshot]
   );
 
   const handleRecordTodaySnapshot = useCallback(
@@ -392,6 +399,47 @@ export default function HomePage() {
           onOpenReport={() => setIsReportOpen(true)}
           onOpenRecommend={() => setIsRecommendOpen(true)}
         />
+
+        {/* ①-1 5대 부동산 유형 선택 바 (유형별 10년 실거래 API & 전용 채점 전환) */}
+        <div className="rounded-2xl border border-[#334155] bg-[#1E293B]/90 p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-slate-200">
+              부동산 유형 선택 (유형별 10년 실거래 API · 채점 기준 자동 전환)
+            </span>
+            <span className="text-[11px] text-emerald-300 font-semibold">
+              {getPropertyTypeMeta(propertyType).description}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+            {PROPERTY_TYPES.map((pt) => {
+              const active = propertyType === pt.id;
+              return (
+                <button
+                  key={pt.id}
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => {
+                    setPropertyType(pt.id);
+                    handleSearch(
+                      currentData.region,
+                      false,
+                      currentData.lotAddress || '',
+                      undefined,
+                      pt.id
+                    );
+                  }}
+                  className={`min-h-[40px] rounded-xl border px-2 py-1.5 text-xs font-bold transition ${
+                    active
+                      ? 'border-emerald-400 bg-emerald-500 text-slate-950 font-extrabold shadow'
+                      : 'border-[#334155] bg-[#0F172A] text-slate-300 hover:border-slate-500'
+                  } disabled:opacity-50`}
+                >
+                  {pt.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {/* 에러 알림 배너 + 재시도 버튼 */}
         {errorMessage && (
