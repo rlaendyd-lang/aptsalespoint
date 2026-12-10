@@ -263,7 +263,8 @@ export async function POST(request: NextRequest) {
     const futureIndicators = await fetchFutureLeadingIndicators(
       officialData?.lawdCd,
       vworldLandInfo?.bjdongCd,
-      vworldLandInfo?.admmCd
+      vworldLandInfo?.admmCd,
+      region
     );
     const regionalPulse = getRegionalPulseForRegion(region);
     const histRecord = findHistoricalRegionStats(region);
@@ -306,7 +307,9 @@ export async function POST(request: NextRequest) {
                 futureIndicators.supplyPressureStatus || '보통'
               }\n`
             : ''
-        }${futureIndicators.populationStatNote ? `- ${futureIndicators.populationStatNote}` : ''}`
+        }${futureIndicators.populationStatNote ? `- ${futureIndicators.populationStatNote}\n` : ''}${
+          futureIndicators.factoryRegistryNote ? `- ${futureIndicators.factoryRegistryNote}` : ''
+        }`
       : '';
     const pulsePromptBlock = regionalPulse
       ? `[최신 청약홈 실데이터 권역 온도 (${regionalPulse.sido})]\n최근 ${regionalPulse.sampleCount}개 주택형 기준 1순위 마감률 ${regionalPulse.rank1CloseRate}%, 평균 경쟁률 ${regionalPulse.avgCompetitionRate}:1입니다.`

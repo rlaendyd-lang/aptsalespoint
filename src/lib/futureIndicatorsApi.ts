@@ -22,6 +22,8 @@ export interface FutureLeadingIndicators {
   supplyPressureStatus?: '공급과잉경고' | '적정공급' | '공급공백수혜' | null;
   /** 연동된 실데이터 출처 요약 */
   activeSources: string[];
+  /** 산단공 공장등록 확인 요약 */
+  factoryRegistryNote?: string | null;
 }
 
 /**
@@ -155,12 +157,52 @@ async function fetchPopulationFlow(
 }
 
 /**
+ * 한국산업단지공단 공장등록생산정보 조회 (지역명 기반 등록 공장 및 고용 현황 샘플 확인)
+ */
+async function fetchFactoryRegistrySample(
+  encodedKey: string,
+  regionKeyword: string
+): Promise<{ count: number; totalEmployees: number } | null> {
+  const cleanKw = regionKeyword.replace(/특별시|광역시|특별자치시|특별자치도|도|시|군|구/g, '').trim();
+  if (!cleanKw || cleanKw.length < 2) return null;
+  try {
+    const url = `https://apis.data.go.kr/B550624/fctryRegistInfo/getFctryPrdctnService_v2?serviceKey=${encodedKey}&pageNo=1&numOfRows=20&cmpnyNm=${encodeURIComponent(
+      cleanKw
+    )}`;
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(3500),
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const xml = await res.text();
+    if (!xml.includes('<resultCode>00</resultCode>')) return null;
+
+    const itemMatches = Array.from(xml.matchAll(/<item>([\s\S]*?)<\/item>/g));
+    if (itemMatches.length === 0) return null;
+
+    let totalEmployees = 0;
+    for (const m of itemMatches) {
+      const empMatch = m[1].match(/<allEmplyCo>\s*(\d+)\s*<\/allEmplyCo>/);
+      if (empMatch) totalEmployees += Number(empMatch[1]) || 0;
+    }
+
+    return {
+      count: itemMatches.length,
+      totalEmployees,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 시군구·행정동 단위 미래가치 선행지표 일괄 조회
  */
 export async function fetchFutureLeadingIndicators(
   lawdCd?: string,
   bjdongCd?: string,
-  admmCd?: string
+  admmCd?: string,
+  regionName?: string
 ): Promise<FutureLeadingIndicators | null> {
   const serviceKey = process.env.DATA_GO_KR_API_KEY;
   if (!serviceKey || serviceKey === 'your_data_go_kr_key_here' || (!lawdCd && !admmCd)) {
@@ -170,9 +212,11 @@ export async function fetchFutureLeadingIndicators(
   const encodedKey = serviceKey.includes('%') ? serviceKey : encodeURIComponent(serviceKey);
   const activeSources: string[] = [];
 
-  const [permit, popFlow] = await Promise.all([
+  const sigunguToken = (regionName || '').split(/\s+/)[1] || (regionName || '').split(/\s+/)[0] || '';
+  const [permit, popFlow, factorySample] = await Promise.all([
     lawdCd ? fetchBuildingPermitSummary(encodedKey, lawdCd, bjdongCd) : Promise.resolve(null),
     fetchPopulationFlow(encodedKey, admmCd),
+    sigunguToken ? fetchFactoryRegistrySample(encodedKey, sigunguToken) : Promise.resolve(null),
   ]);
 
   let supplyPressureStatus: FutureLeadingIndicators['supplyPressureStatus'] = null;
@@ -192,6 +236,14 @@ export async function fetchFutureLeadingIndicators(
     activeSources.push('행안부 주민등록 인구·세대현황 API');
   }
 
+  let factoryRegistryNote: string | null = null;
+  if (factorySample) {
+    activeSources.push('한국산업단지공단 공장등록생산정보 API');
+    factoryRegistryNote = `산단공 등록 공장 ${factorySample.count}건+ (표본 종업원 ${factorySample.totalEmployees.toLocaleString(
+      'ko-KR'
+    )}명 확인)`;
+  }
+
   if (activeSources.length === 0) {
     return null;
   }
@@ -204,6 +256,7 @@ export async function fetchFutureLeadingIndicators(
     householdCount: popFlow?.householdCount ?? null,
     populationChangePercent: popFlow?.changePercent ?? null,
     supplyPressureStatus,
+    factoryRegistryNote,
     activeSources,
   };
 }
