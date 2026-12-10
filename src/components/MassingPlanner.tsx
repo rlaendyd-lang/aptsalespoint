@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Building2, Calculator, Compass, Layers, Ruler } from 'lucide-react';
 import {
   calculateProjectFeasibility,
@@ -46,6 +46,15 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
   const [buildCostPerPyeong, setBuildCostPerPyeong] = useState<number>(() =>
     getDefaultBuildCostPerPyeong(propertyType)
   );
+
+  // 지역 또는 부동산 유형이 바뀔 때 가설계·사업수지 입력값을 새 기준에 맞춰 자동 리셋
+  useEffect(() => {
+    setDonationRate(propertyType === 'apt_large' || propertyType === 'apt_small' ? 15 : 5);
+    setCustomPyeong(getDefaultLandPyeongByType(propertyType));
+    setLandPerPyeong(defaultLandPerPyeong);
+    setSalePerPyeong(defaultSalePerPyeong);
+    setBuildCostPerPyeong(getDefaultBuildCostPerPyeong(propertyType));
+  }, [data.region, propertyType, defaultLandPerPyeong, defaultSalePerPyeong]);
 
   const sim = useMemo(
     () =>

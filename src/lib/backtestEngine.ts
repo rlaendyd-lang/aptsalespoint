@@ -146,7 +146,7 @@ export function getBacktestAggregateStats(): BacktestAggregateStats {
     const catalystList = CATALYSTS[pattern];
     const mainCatalyst = catalystList[Math.floor(rng() * catalystList.length)];
 
-    // 5년 전(-60m) ~ 분양 시점(0m) 11개 포인트 생성 (6개월 단위)
+    // 10년 전(-10년) ~ 분양 시점(0년) 11개 포인트 생성 (1년 단위)
     const trajectory: Array<{ stage: string; score: number }> = [];
     let currentScore = 50;
 
@@ -165,20 +165,20 @@ export function getBacktestAggregateStats(): BacktestAggregateStats {
         if (pattern === '흥행완판') {
           currentScore += 0.8 + rng() * 1.4;
         } else if (pattern === '정책반전') {
-          // -2년 ~ -1년 사이 국가공시/보도자료로 급반등
-          if (s === 6 || s === 7) {
+          // -2년(s=8) ~ -1년(s=9) 사이 국가공시/보도자료로 급반등
+          if (s === 8 || s === 9) {
             currentScore += 8 + rng() * 8;
           } else {
-            currentScore += 0.5 + rng() * 1.8;
+            currentScore += 0.4 + rng() * 1.4;
           }
         } else if (pattern === '선별소진') {
           currentScore += -0.4 + rng() * 2.1;
         } else {
-          // 공급과잉·고분양가 이슈로 -2년부터 하락
-          if (s >= 5) {
-            currentScore -= 2.2 + rng() * 2.8;
+          // 공급과잉·고분양가 이슈로 -2년(s>=8)부터 본격 하락
+          if (s >= 8) {
+            currentScore -= 3.0 + rng() * 3.2;
           } else {
-            currentScore -= 0.3 + rng() * 1.0;
+            currentScore -= 0.2 + rng() * 0.8;
           }
         }
       }

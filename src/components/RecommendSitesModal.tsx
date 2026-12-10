@@ -778,7 +778,7 @@ export default function RecommendSitesModal({
             </div>
             <div>
               <h2 className="text-lg font-extrabold text-white">
-                유망 개발 후보지 추천 (5년 미래가치)
+                유망 개발 후보지 추천 (5~10년 미래가치)
               </h2>
               <p className="text-xs sm:text-sm text-slate-300">
                 유형별 10년 실거래와 공시·법령을 분석해 5~10년 뒤 80점+ 도약 입지를 추천합니다

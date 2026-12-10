@@ -71,6 +71,21 @@ export const ANSEONG_WONGOK_SAMPLE: RegionAnalysisResult = {
     priceCompetitivenessNote:
       '평택 브레인시티·지제역 인근 신축 84㎡(5.2~5.7억) 대비 약 15% 이상 저렴한 4.4~4.6억 원대 책정 시 실수요자 유입이 가능합니다.',
   },
+  forecast5Y: {
+    targetScore: 76,
+    catalyst: '안성 동신 반도체 소부장 특화단지 착공 가시화 및 서울~세종 고속도로 배후 수요 유입 반영',
+  },
+  forecast10Y: {
+    targetScore: 83,
+    catalyst: '경기 남부 반도체 메가클러스터 정착 및 평택~안성 광역교통망 연계 성숙기 도달',
+  },
+  historicalEvents10Y: [
+    { year: 2017, eventType: '보도자료', title: '서울~세종 고속도로 안성 구간 기본설계 본격화', scoreImpact: 2 },
+    { year: 2020, eventType: '커뮤니티', title: '비규제지역 풍선효과 및 평택 고덕 배후 대체지 주목', scoreImpact: 3 },
+    { year: 2022, eventType: '커뮤니티', title: '금리 급등 및 안성·평택권 공급 증가로 청약 관망세 전환', scoreImpact: -3 },
+    { year: 2023, eventType: '고시·공고', title: '안성 동신 일반산단 반도체 소부장 특화단지 지정 발표', scoreImpact: 4 },
+    { year: 2025, eventType: '인프라', title: '서울~세종 고속도로 안성~구리 구간 개통 및 접근성 개선', scoreImpact: 3 },
+  ],
   tab1Infra: {
     announcements: [
       {

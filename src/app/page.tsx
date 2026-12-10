@@ -87,6 +87,8 @@ export default function HomePage() {
   const [lastFailedQuery, setLastFailedQuery] = useState<{
     region: string;
     forceRefresh: boolean;
+    lotAddress?: string;
+    propertyType?: PropertyType;
   } | null>(null);
 
   // 초기 마운트 시 localStorage에서 즐겨찾기, 히스토리, 일일 스냅샷 복원
@@ -343,7 +345,12 @@ export default function HomePage() {
         const msg =
           err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다.';
         setErrorMessage(msg);
-        setLastFailedQuery({ region: cleanRegion, forceRefresh });
+        setLastFailedQuery({
+          region: cleanRegion,
+          forceRefresh,
+          lotAddress,
+          propertyType: activeType,
+        });
       } finally {
         setIsLoading(false);
       }
@@ -461,7 +468,13 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() =>
-                  handleSearch(lastFailedQuery.region, lastFailedQuery.forceRefresh)
+                  handleSearch(
+                    lastFailedQuery.region,
+                    lastFailedQuery.forceRefresh,
+                    lastFailedQuery.lotAddress || '',
+                    undefined,
+                    lastFailedQuery.propertyType
+                  )
                 }
                 className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-400"
               >
