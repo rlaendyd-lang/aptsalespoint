@@ -810,10 +810,14 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
               원토지 매입가 (평당 만원)
             </label>
             <input
-              type="number"
-              step={10}
-              value={landPerPyeong}
-              onChange={(e) => setLandPerPyeong(Number(e.target.value) || 0)}
+              type="text"
+              inputMode="numeric"
+              placeholder="예: 350"
+              value={landPerPyeong === 0 ? '' : String(landPerPyeong)}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/[^0-9]/g, '');
+                setLandPerPyeong(digits ? Number(digits) : 0);
+              }}
               className="w-full min-h-[40px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-1.5 text-sm font-bold text-white tabular-nums"
             />
           </div>
@@ -822,10 +826,14 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
               예상 분양/매각가 (평당 만원)
             </label>
             <input
-              type="number"
-              step={50}
-              value={salePerPyeong}
-              onChange={(e) => setSalePerPyeong(Number(e.target.value) || 0)}
+              type="text"
+              inputMode="numeric"
+              placeholder="예: 1500"
+              value={salePerPyeong === 0 ? '' : String(salePerPyeong)}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/[^0-9]/g, '');
+                setSalePerPyeong(digits ? Number(digits) : 0);
+              }}
               className="w-full min-h-[40px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-1.5 text-sm font-bold text-white tabular-nums"
             />
           </div>
@@ -834,10 +842,14 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
               표준 건축비 (평당 만원)
             </label>
             <input
-              type="number"
-              step={20}
-              value={buildCostPerPyeong}
-              onChange={(e) => setBuildCostPerPyeong(Number(e.target.value) || 0)}
+              type="text"
+              inputMode="numeric"
+              placeholder="예: 750"
+              value={buildCostPerPyeong === 0 ? '' : String(buildCostPerPyeong)}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/[^0-9]/g, '');
+                setBuildCostPerPyeong(digits ? Number(digits) : 0);
+              }}
               className="w-full min-h-[40px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-1.5 text-sm font-bold text-white tabular-nums"
             />
           </div>

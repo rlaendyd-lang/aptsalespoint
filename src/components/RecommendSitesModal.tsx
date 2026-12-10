@@ -243,10 +243,14 @@ function SiteLandHelper({
               예상 분양가 (84㎡, 만원)
             </label>
             <input
-              type="number"
-              step={500}
-              value={targetPrice84}
-              onChange={(e) => setTargetPrice84(Number(e.target.value) || 0)}
+              type="text"
+              inputMode="numeric"
+              placeholder="예: 45000"
+              value={targetPrice84 === 0 ? '' : String(targetPrice84)}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/[^0-9]/g, '');
+                setTargetPrice84(digits ? Number(digits) : 0);
+              }}
               className="w-full min-h-[44px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-2 text-base font-bold text-white tabular-nums"
             />
             <span className="block text-xs text-amber-300 font-semibold">
@@ -281,10 +285,14 @@ function SiteLandHelper({
               지주 요구 땅값 (평당 만원)
             </label>
             <input
-              type="number"
-              step={10}
-              value={askingPerPyeong}
-              onChange={(e) => setAskingPerPyeong(Number(e.target.value) || 0)}
+              type="text"
+              inputMode="numeric"
+              placeholder="예: 350"
+              value={askingPerPyeong === 0 ? '' : String(askingPerPyeong)}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/[^0-9]/g, '');
+                setAskingPerPyeong(digits ? Number(digits) : 0);
+              }}
               className="w-full min-h-[44px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-2 text-base font-bold text-white tabular-nums"
             />
           </div>
