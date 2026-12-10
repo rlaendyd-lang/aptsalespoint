@@ -150,6 +150,50 @@ function getSimulatorTypeProfile(propertyType: PropertyType = 'apt_large'): Simu
         opt3Label: '민원·비주거 격리',
         opt3Choices: ['주거 인접', '산단·민원Zero (+3)'],
       };
+    case 'officetel':
+      return {
+        title: '오피스텔 목표 분양가 & 가중치 시뮬레이터',
+        priceTitle: '목표 분양가 (전용 29~40㎡ · 1.5룸/투룸 기준)',
+        benchmarkPrefix: '인근 오피스텔 평균',
+        secondaryPrefix: '구축 오피스텔 평균',
+        isPerPyeong: false,
+        priceMultiplier: 0.58,
+        weightLabels: {
+          locationInfra: '역세권·업무지구',
+          priceSupply: '임대수익·전세가율',
+          policyDev: '세제·용적률여건',
+          sentimentMomentum: '임차 회전·거래량',
+        },
+        optionTitle: '오피스텔 입지 · 주차 · 임대수익 조건',
+        opt1Label: '역세권·업무배후',
+        opt1Choices: ['도보 10분+', '초역세권·직주근접 (+4점)'],
+        opt2Label: '단지·주차 규모',
+        opt2Choices: ['기계식·협소 (-4)', '100~300실', '300실+ 자주식 (+4)'],
+        opt3Label: '평면·임차 경쟁력',
+        opt3Choices: ['원룸형', '1.5~2룸·테라스 (+3)'],
+      };
+    case 'commercial':
+      return {
+        title: '상가·근린상업 목표가 & 가중치 시뮬레이터',
+        priceTitle: '목표 분양·매각가 (연면적 평당 기준)',
+        benchmarkPrefix: '인근 상업시설 평균',
+        secondaryPrefix: '유사 상권 평균',
+        isPerPyeong: true,
+        priceMultiplier: 1,
+        weightLabels: {
+          locationInfra: '유동인구·가시성',
+          priceSupply: '임대료·공실위험',
+          policyDev: '상업용도·주차',
+          sentimentMomentum: '배후입주·상권활성',
+        },
+        optionTitle: '상가 상권 · 배후세대 · 접면 조건 (임대 흥행 보정)',
+        opt1Label: '배후 항아리상권',
+        opt1Choices: ['일반 배후', '3,000세대+ 배후 (+4점)'],
+        opt2Label: '도로 접면·가시성',
+        opt2Choices: ['이면도로 (-4)', '중로 접면', '대로변 코너 (+4)'],
+        opt3Label: '앵커·업종 확장성',
+        opt3Choices: ['일반 근생', '메디컬·프랜차이즈 (+3)'],
+      };
     case 'apt_small':
     case 'apt_large':
     default:
@@ -190,6 +234,8 @@ function formatTypePrice(
         ? officialLandPerPyeong || Math.max(80, Math.round(raw84PriceManwon / 120))
         : propertyType === 'factory_warehouse'
         ? Math.max(350, Math.round(raw84PriceManwon / 75))
+        : propertyType === 'commercial'
+        ? Math.max(900, Math.round(raw84PriceManwon / 22))
         : Math.max(1200, Math.round(raw84PriceManwon / 28));
     return `평당 ${basePerPyeong.toLocaleString('ko-KR')}만 원`;
   }

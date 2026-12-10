@@ -53,6 +53,9 @@ function getAutoAssembleTargetPyeong(propertyType: string): number {
       return 4000;
     case 'apt_small':
       return 5000; // 500세대 미만 단지 최소 5,000평
+    case 'officetel':
+      return 600;
+    case 'commercial':
     case 'land':
       return 400;
     case 'villa':
@@ -237,6 +240,10 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
       ? Math.max(1950, Math.round(defaultLandPerPyeong * 0.5 + 1850))
       : propertyType === 'land'
       ? Math.max(400, Math.round(defaultLandPerPyeong * 1.45))
+      : propertyType === 'commercial'
+      ? Math.max(1250, Math.round(defaultLandPerPyeong * 0.6 + 1150))
+      : propertyType === 'officetel'
+      ? Math.max(950, Math.round(aptSalePerPyeong * 0.92))
       : propertyType === 'villa'
       ? Math.max(700, Math.round(aptSalePerPyeong * 0.85))
       : aptSalePerPyeong;

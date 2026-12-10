@@ -59,6 +59,9 @@ function extractXmlItems(
       propertyType === 'factory_warehouse' ||
       propertyType === 'data_center'
         ? block.match(/<dealArea>\s*([^<]+?)\s*<\/dealArea>/)
+        : propertyType === 'commercial'
+        ? block.match(/<buildingAr>\s*([^<]+?)\s*<\/buildingAr>/) ||
+          block.match(/<plottageAr>\s*([^<]+?)\s*<\/plottageAr>/)
         : propertyType === 'house'
         ? block.match(/<totalFloorAr>\s*([^<]+?)\s*<\/totalFloorAr>/) ||
           block.match(/<plottageAr>\s*([^<]+?)\s*<\/plottageAr>/)
@@ -92,6 +95,16 @@ function getTradeEndpoint(propertyType: PropertyType): { url: string; label: str
         url: 'https://apis.data.go.kr/1613000/RTMSDataSvcSHTrade/getRTMSDataSvcSHTrade',
         label: '단독·다가구 실거래가',
       };
+    case 'officetel':
+      return {
+        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade',
+        label: '오피스텔 실거래가',
+      };
+    case 'commercial':
+      return {
+        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcNrgTrade/getRTMSDataSvcNrgTrade',
+        label: '상업·업무용(상가) 실거래가',
+      };
     case 'data_center':
       return {
         url: 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade',
@@ -121,6 +134,9 @@ function getRentEndpoint(propertyType: PropertyType): string | null {
       return 'https://apis.data.go.kr/1613000/RTMSDataSvcRHRent/getRTMSDataSvcRHRent';
     case 'house':
       return 'https://apis.data.go.kr/1613000/RTMSDataSvcSHRent/getRTMSDataSvcSHRent';
+    case 'officetel':
+      return 'https://apis.data.go.kr/1613000/RTMSDataSvcOffiRent/getRTMSDataSvcOffiRent';
+    case 'commercial':
     case 'land':
     case 'factory_warehouse':
     case 'data_center':
@@ -160,7 +176,8 @@ async function fetchSingleMonthTradeAvg(
     if (
       propertyType === 'land' ||
       propertyType === 'factory_warehouse' ||
-      propertyType === 'data_center'
+      propertyType === 'data_center' ||
+      propertyType === 'commercial'
     ) {
       // 토지, 공장·물류, 데이터센터 부지는 1평(3.3058㎡)당 가격(만원) 계산
       const minArea =
@@ -356,6 +373,7 @@ export async function fetchOfficialPublicData(
     propertyType !== 'land' &&
     propertyType !== 'factory_warehouse' &&
     propertyType !== 'data_center' &&
+    propertyType !== 'commercial' &&
     tradeAvg84 &&
     jeonseAvg84 &&
     tradeAvg84 > 0

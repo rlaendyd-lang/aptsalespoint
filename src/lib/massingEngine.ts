@@ -97,6 +97,10 @@ export function resolveZoningRule(
       return { zoneName: '계획관리/공업(표준가정)', coverageLimitPercent: 40, farLimitPercent: 100, typicalFloors: 3 };
     case 'data_center':
       return { zoneName: '준공업/상업(표준가정)', coverageLimitPercent: 60, farLimitPercent: 400, typicalFloors: 10 };
+    case 'officetel':
+      return { zoneName: '준주거/상업(표준가정)', coverageLimitPercent: 60, farLimitPercent: 400, typicalFloors: 15 };
+    case 'commercial':
+      return { zoneName: '근린상업/준주거(표준가정)', coverageLimitPercent: 70, farLimitPercent: 350, typicalFloors: 5 };
     case 'land':
       return { zoneName: '계획관리(표준가정)', coverageLimitPercent: 40, farLimitPercent: 100, typicalFloors: 4 };
     default:
@@ -120,6 +124,10 @@ export function getDefaultLandPyeongByType(propertyType: PropertyType = 'apt_lar
       return 3000;
     case 'data_center':
       return 4500;
+    case 'officetel':
+      return 600;
+    case 'commercial':
+      return 400;
     default:
       return 5000;
   }
@@ -168,6 +176,8 @@ export function getDefaultParkingParamByType(propertyType: PropertyType = 'apt_l
       return 375; // 공장 350·창고 400㎡당 1대
     case 'data_center':
       return 150; // 방송통신시설 150㎡당 1대
+    case 'commercial':
+      return 134; // 근린생활·판매시설 134㎡당 1대
     case 'land':
       return 134; // 근린생활시설 134㎡당 1대
     default:
@@ -252,12 +262,19 @@ export function buildMassingSimulation(params: {
 
   // 예상 세대수: 지상 용적률 적용 연면적(전용+주거공용) 기준 부대공용 6% 제외 후 산출
   const unitSupplySqm =
-    propertyType === 'villa' ? 72 : propertyType === 'house' ? 130 : 112;
-  const netSaleEfficiency = propertyType === 'villa' ? 0.95 : 0.94;
+    propertyType === 'villa'
+      ? 72
+      : propertyType === 'officetel'
+      ? 52
+      : propertyType === 'house'
+      ? 130
+      : 112;
+  const netSaleEfficiency = propertyType === 'villa' || propertyType === 'officetel' ? 0.95 : 0.94;
   const estimatedHouseholds =
     propertyType === 'land' ||
     propertyType === 'factory_warehouse' ||
-    propertyType === 'data_center'
+    propertyType === 'data_center' ||
+    propertyType === 'commercial'
       ? 0
       : propertyType === 'house'
       ? Math.min(4, Math.max(1, Math.round(maxTotalFloorAreaSqm / unitSupplySqm)))
@@ -297,7 +314,13 @@ export function buildMassingSimulation(params: {
     blockH = Math.max(16, spanY * 0.38);
     gapX = Math.max(8, spanX * 0.08);
     gapY = Math.max(8, spanY * 0.1);
-  } else if (propertyType === 'villa' || propertyType === 'house' || propertyType === 'land') {
+  } else if (
+    propertyType === 'villa' ||
+    propertyType === 'house' ||
+    propertyType === 'land' ||
+    propertyType === 'officetel' ||
+    propertyType === 'commercial'
+  ) {
     blockW = Math.max(8, spanX * 0.45);
     blockH = Math.max(7, spanY * 0.38);
     gapX = 4;
@@ -324,13 +347,20 @@ export function buildMassingSimulation(params: {
             ? '창고/공장'
             : propertyType === 'data_center'
             ? '서버동'
+            : propertyType === 'officetel'
+            ? '오피스텔'
+            : propertyType === 'commercial'
+            ? '상가동'
             : propertyType === 'house' || propertyType === 'land'
             ? '건축물'
             : `${100 + dongIdx}동`;
         buildings.push({
           id: `b_${dongIdx}`,
           label:
-            propertyType === 'factory_warehouse' || propertyType === 'data_center'
+            propertyType === 'factory_warehouse' ||
+            propertyType === 'data_center' ||
+            propertyType === 'officetel' ||
+            propertyType === 'commercial'
               ? `${prefix} ${dongIdx}`
               : prefix,
           x: Number(x.toFixed(1)),

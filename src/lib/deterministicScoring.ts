@@ -68,32 +68,36 @@ export function applyDeterministicCalibration(
   let policyDelta = 0;
   let sentDelta = 0;
 
-  // 1. 유형별 전세가율 / 토지 공시지가 배수 채점
-  if (propertyType === 'villa') {
+  // 1. 유형별 전세가율 / 토지·상가 공시지가 배수 채점
+  if (propertyType === 'villa' || propertyType === 'officetel') {
+    const label = propertyType === 'officetel' ? '[오피스텔]' : '[빌라]';
     if (officialData?.jeonseRatioPercent != null) {
       const ratio = officialData.jeonseRatioPercent;
       if (ratio >= 80) {
         priceDelta -= 3;
         notes.push(
-          `[빌라] 전세가율 ${ratio}% (80% 이상 · HUG 126% 보증한도/역전세 위험 -3점)`
+          `${label} 전세가율 ${ratio}% (80% 이상 · 보증한도/역전세 위험 -3점)`
         );
       } else if (ratio >= 55 && ratio <= 72) {
         priceDelta += 2;
-        notes.push(`[빌라] 전세가율 ${ratio}% (보증보험 안전 구간 · 가격·수급 +2점)`);
+        notes.push(`${label} 전세가율 ${ratio}% (보증보험 안전 구간 · 가격·수급 +2점)`);
       } else {
-        notes.push(`[빌라] 전세가율 ${ratio}% (보통 수준 · 0점)`);
+        notes.push(`${label} 전세가율 ${ratio}% (보통 수준 · 0점)`);
       }
     }
   } else if (
     propertyType === 'land' ||
     propertyType === 'factory_warehouse' ||
-    propertyType === 'data_center'
+    propertyType === 'data_center' ||
+    propertyType === 'commercial'
   ) {
     const tag =
       propertyType === 'data_center'
         ? '[데이터센터·AI]'
         : propertyType === 'factory_warehouse'
         ? '[공장·물류]'
+        : propertyType === 'commercial'
+        ? '[상가·근린상업]'
         : '[토지]';
     if (
       officialData?.landAvgPerPyeongManwon &&
@@ -260,7 +264,8 @@ export function applyDeterministicCalibration(
     officialData?.aging20PlusRatioPercent != null &&
     propertyType !== 'land' &&
     propertyType !== 'factory_warehouse' &&
-    propertyType !== 'data_center'
+    propertyType !== 'data_center' &&
+    propertyType !== 'commercial'
   ) {
     const aging = officialData.aging20PlusRatioPercent;
     if (propertyType === 'villa') {

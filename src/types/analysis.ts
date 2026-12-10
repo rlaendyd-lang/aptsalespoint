@@ -12,7 +12,9 @@ export type PropertyType =
   | 'house'
   | 'land'
   | 'factory_warehouse'
-  | 'data_center';
+  | 'data_center'
+  | 'officetel'
+  | 'commercial';
 
 export interface CategoryScore {
   /** 항목별 획득 점수 */

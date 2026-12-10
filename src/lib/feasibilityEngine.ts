@@ -41,6 +41,10 @@ export function getDefaultBuildCostPerPyeong(propertyType: PropertyType = 'apt_l
     case 'villa':
     case 'house':
       return 700;
+    case 'officetel':
+      return 800; // 빌트인·설비 포함 오피스텔 실무 표준
+    case 'commercial':
+      return 680; // 근린상가 실무 표준
     case 'factory_warehouse':
       return 480;
     case 'data_center':
@@ -66,8 +70,10 @@ export function calculateProjectFeasibility(
   const undergroundMultiplier =
     pType === 'apt_large' || pType === 'apt_small'
       ? 1.18
-      : pType === 'data_center'
+      : pType === 'officetel' || pType === 'data_center'
       ? 1.2
+      : pType === 'commercial'
+      ? 1.12
       : pType === 'villa'
       ? 1.08
       : pType === 'factory_warehouse'
