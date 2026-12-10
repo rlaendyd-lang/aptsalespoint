@@ -41,7 +41,7 @@ function getAutoAssembleTargetPyeong(propertyType: string): number {
     case 'factory_warehouse':
       return 4000;
     case 'apt_small':
-      return 3000;
+      return 5000; // 500세대 미만 단지 최소 5,000평
     case 'land':
       return 400;
     case 'villa':
