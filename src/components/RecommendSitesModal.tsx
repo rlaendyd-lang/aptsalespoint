@@ -712,7 +712,7 @@ export default function RecommendSitesModal({
     const cacheKey = `${selectedPropertyType}__${areaScope}__${focus}`;
     if (!forceRefresh) {
       try {
-        const raw = localStorage.getItem('ai_realestate_recommend_cache_v4');
+        const raw = localStorage.getItem('ai_realestate_recommend_cache_v5');
         if (raw) {
           const parsed = JSON.parse(raw) as Record<
             string,
@@ -753,10 +753,10 @@ export default function RecommendSitesModal({
       }
       setSites(json.sites);
       try {
-        const raw = localStorage.getItem('ai_realestate_recommend_cache_v4');
+        const raw = localStorage.getItem('ai_realestate_recommend_cache_v5');
         const parsed = raw ? JSON.parse(raw) : {};
         parsed[cacheKey] = { cachedAt: Date.now(), sites: json.sites };
-        localStorage.setItem('ai_realestate_recommend_cache_v4', JSON.stringify(parsed));
+        localStorage.setItem('ai_realestate_recommend_cache_v5', JSON.stringify(parsed));
       } catch {
         // 무시
       }

@@ -10,6 +10,7 @@ import {
 import { getRegionalPulseForRegion } from '@/lib/liveMarketCalibration';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
 import { getPropertyTypeMeta } from '@/lib/propertyTypes';
+import { fetchFutureLeadingIndicators } from '@/lib/futureIndicatorsApi';
 import { fetchOfficialPublicData } from '@/lib/publicDataApi';
 import { encryptPayload } from '@/lib/payloadCipher';
 import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
@@ -294,6 +295,12 @@ ${scaleInstruction}`;
           fetchOfficialPublicData(site.region, false, propertyType),
           fetchVWorldLandSnapshot(site.region, site.representativeLot).catch(() => null),
         ]);
+        const futureIndicators = await fetchFutureLeadingIndicators(
+          official?.lawdCd,
+          vworld?.bjdongCd,
+          vworld?.admmCd,
+          site.region
+        ).catch(() => null);
 
         // 브이월드 실데이터 기준 개발 불가 규제/용도지역에 걸리면 제외
         if (vworld) {
@@ -359,21 +366,64 @@ ${scaleInstruction}`;
           else if (official.tradeVolumeChangePercent <= -25) typeDataDelta -= 1;
         }
 
+        // 5대 미래가치 선행지표 (도시계획 고시 · 건축HUB 인허가 · 행안부 인구 · 산단공 공장 · KOSIS 미분양) 정량 반영
+        let futureLeadDelta = 0;
+        const futureLeadNotes: string[] = [];
+        if (vworld?.urbanPlanSummary && vworld.urbanPlanSummary.highlights.length > 0) {
+          futureLeadDelta += 2;
+          futureLeadNotes.push(
+            `도시계획 고시(${vworld.urbanPlanSummary.highlights.slice(0, 2).join(', ')})`
+          );
+        }
+        if (futureIndicators?.supplyPressureStatus === '공급공백수혜') {
+          futureLeadDelta += 2;
+          futureLeadNotes.push('건축HUB 인허가 공급공백');
+        } else if (futureIndicators?.supplyPressureStatus === '공급과잉경고') {
+          futureLeadDelta -= 2;
+          futureLeadNotes.push('건축HUB 인허가 과잉주의');
+        }
+        if (futureIndicators?.populationChangePercent != null) {
+          if (futureIndicators.populationChangePercent >= 1.0) {
+            futureLeadDelta += 2;
+            futureLeadNotes.push(`행안부 인구유입(+${futureIndicators.populationChangePercent}%)`);
+          } else if (futureIndicators.populationChangePercent <= -1.5) {
+            futureLeadDelta -= 2;
+            futureLeadNotes.push(`행안부 인구감소(${futureIndicators.populationChangePercent}%)`);
+          }
+        }
+        if (futureIndicators?.factorySampleEmployees && futureIndicators.factorySampleEmployees >= 50) {
+          futureLeadDelta += 1;
+          futureLeadNotes.push(`산단공 고용(${futureIndicators.factorySampleEmployees}명+)`);
+        }
+        if (futureIndicators?.unsoldHousingCount != null) {
+          if (futureIndicators.unsoldHousingCount >= 2000) {
+            futureLeadDelta -= 2;
+            futureLeadNotes.push(`KOSIS 미분양(${futureIndicators.unsoldHousingCount}호)`);
+          } else if (futureIndicators.unsoldHousingCount <= 200) {
+            futureLeadDelta += 1;
+            futureLeadNotes.push(`KOSIS 미분양 희소(${futureIndicators.unsoldHousingCount}호)`);
+          }
+        }
+
         const calibratedCurrent = Math.min(
           78,
           Math.max(38, Math.round(site.currentScore + histDelta + typeDataDelta))
         );
         const calibratedFuture5Y = Math.min(
-          95,
-          Math.max(80, calibratedCurrent + 8, Math.round(site.futureScore5Y))
+          96,
+          Math.max(80, calibratedCurrent + 8, Math.round(site.futureScore5Y + futureLeadDelta))
         );
         const calibratedFuture10Y = Math.min(
           98,
           Math.max(
             calibratedFuture5Y + 3,
-            Math.round(site.futureScore10Y || calibratedFuture5Y + 5)
+            Math.round((site.futureScore10Y || calibratedFuture5Y + 5) + futureLeadDelta)
           )
         );
+        const updatedJumpReason =
+          futureLeadNotes.length > 0
+            ? `${site.scoreJumpReason} [선행지표 실측: ${futureLeadNotes.join(' · ')}]`
+            : site.scoreJumpReason;
 
         let supplyNote = site.supplyGapReason;
         if (official?.landAvgPerPyeongManwon) {
@@ -410,6 +460,7 @@ ${scaleInstruction}`;
           currentScore: calibratedCurrent,
           futureScore5Y: calibratedFuture5Y,
           futureScore10Y: calibratedFuture10Y,
+          scoreJumpReason: updatedJumpReason,
           supplyGapReason: supplyNote,
           developabilityCheck: verifiedCheck,
           isRuralArea: isRural,

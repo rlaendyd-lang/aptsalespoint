@@ -315,8 +315,20 @@ export function buildFiveYearTimelineAndForecast(
         parts.push(`[${matchedEvent.eventType} ${pointYear}년] ${matchedEvent.title}`);
       }
       if (realTradeYear) {
+        const isPerPyeongType =
+          data.propertyType === 'land' ||
+          data.propertyType === 'factory_warehouse' ||
+          data.propertyType === 'data_center' ||
+          data.propertyType === 'commercial';
+        const priceDesc = isPerPyeongType
+          ? `평당 ${Math.round(realTradeYear.avg84 / 30).toLocaleString('ko-KR')}만 원`
+          : data.propertyType === 'villa'
+          ? `59㎡ ${formatManwon(Math.round(realTradeYear.avg84 * 0.7))}`
+          : data.propertyType === 'officetel'
+          ? `오피스텔 ${formatManwon(realTradeYear.avg84)}`
+          : `84㎡ ${formatManwon(realTradeYear.avg84)}`;
         parts.push(
-          `[국토부 실거래 ${pointYear}년] 84㎡ ${formatManwon(realTradeYear.avg84)} (${realTradeYear.count}건)`
+          `[국토부 실거래 ${pointYear}년] ${priceDesc} (${realTradeYear.count}건)`
         );
       }
       if (realYearStat) {

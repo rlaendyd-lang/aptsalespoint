@@ -502,6 +502,10 @@ ${histPromptBlock}
         futureNotes.push('KOSIS 미분양 희소');
       }
     }
+    if (futureIndicators?.factorySampleEmployees && futureIndicators.factorySampleEmployees >= 50) {
+      futureDelta += 1;
+      futureNotes.push(`산단공 고용(${futureIndicators.factorySampleEmployees}명+)`);
+    }
     if (futureIndicators?.populationStatNote) {
       deterministic.populationTrend = {
         status:
@@ -529,6 +533,9 @@ ${histPromptBlock}
         98,
         Math.max(25, sanitized.forecast10Y.targetScore + futureDelta)
       );
+      if (futureNotes.length > 0) {
+        sanitized.forecast10Y.catalyst = `${sanitized.forecast10Y.catalyst} [${futureNotes.join(' · ')}]`;
+      }
     }
 
     sanitized.scores.totalScore =

@@ -24,6 +24,9 @@ export interface FutureLeadingIndicators {
   activeSources: string[];
   /** 산단공 공장등록 확인 요약 */
   factoryRegistryNote?: string | null;
+  /** 산단공 표본 공장 수 / 종업원 수 */
+  factorySampleCount?: number | null;
+  factorySampleEmployees?: number | null;
   /** KOSIS 전국 시·군·구 미분양 주택 수 */
   unsoldHousingCount?: number | null;
   /** KOSIS 미분양 추이 요약 */
@@ -199,8 +202,14 @@ async function fetchFactoryRegistrySample(
   }
 }
 
+let kosisRowsCache: {
+  fetchedAt: number;
+  rows: Array<{ C1_NM?: string; C2_NM?: string; PRD_DE?: string; DT?: string }>;
+} | null = null;
+const KOSIS_CACHE_TTL_MS = 10 * 60 * 1000;
+
 /**
- * KOSIS 국가통계포털 오픈API: 전국 시·군·구별 미분양 주택 현황 조회
+ * KOSIS 국가통계포털 오픈API: 전국 시·군·구별 미분양 주택 현황 조회 (10분 메모리 캐시)
  */
 async function fetchKosisUnsoldHousing(
   regionName?: string
@@ -218,23 +227,32 @@ async function fetchKosisUnsoldHousing(
   if (!sggClean && !sidoShort) return null;
 
   try {
-    const url = `https://kosis.kr/openapi/Param/statisticsParameterData.do?method=getList&apiKey=${encodeURIComponent(
-      kosisKey
-    )}&orgId=101&tblId=DT_1YL202004E&objL1=ALL&objL2=ALL&itmId=ALL&prdSe=M&newEstPrdCnt=12&format=json&jsonVD=Y`;
+    let rows =
+      kosisRowsCache && Date.now() - kosisRowsCache.fetchedAt < KOSIS_CACHE_TTL_MS
+        ? kosisRowsCache.rows
+        : null;
 
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(5000),
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
+    if (!rows) {
+      const url = `https://kosis.kr/openapi/Param/statisticsParameterData.do?method=getList&apiKey=${encodeURIComponent(
+        kosisKey
+      )}&orgId=101&tblId=DT_1YL202004E&objL1=ALL&objL2=ALL&itmId=ALL&prdSe=M&newEstPrdCnt=12&format=json&jsonVD=Y`;
 
-    const rows = (await res.json()) as Array<{
-      C1_NM?: string;
-      C2_NM?: string;
-      PRD_DE?: string;
-      DT?: string;
-    }>;
-    if (!Array.isArray(rows) || rows.length === 0) return null;
+      const res = await fetch(url, {
+        signal: AbortSignal.timeout(5000),
+        cache: 'no-store',
+      });
+      if (!res.ok) return null;
+
+      const parsed = (await res.json()) as Array<{
+        C1_NM?: string;
+        C2_NM?: string;
+        PRD_DE?: string;
+        DT?: string;
+      }>;
+      if (!Array.isArray(parsed) || parsed.length === 0) return null;
+      rows = parsed;
+      kosisRowsCache = { fetchedAt: Date.now(), rows: parsed };
+    }
 
     // 1순위: 시군구(C2_NM) 정확 매칭, 2순위: 시도(C1_NM)의 '계' 합계
     let matched = rows.filter((r) => {
@@ -362,6 +380,8 @@ export async function fetchFutureLeadingIndicators(
     populationChangePercent: popFlow?.changePercent ?? null,
     supplyPressureStatus,
     factoryRegistryNote,
+    factorySampleCount: factorySample?.count ?? null,
+    factorySampleEmployees: factorySample?.totalEmployees ?? null,
     unsoldHousingCount: kosisUnsold?.count ?? null,
     unsoldHousingNote: kosisUnsold?.note ?? null,
     activeSources,
