@@ -262,7 +262,8 @@ export async function POST(request: NextRequest) {
     ]);
     const futureIndicators = await fetchFutureLeadingIndicators(
       officialData?.lawdCd,
-      vworldLandInfo?.bjdongCd
+      vworldLandInfo?.bjdongCd,
+      vworldLandInfo?.admmCd
     );
     const regionalPulse = getRegionalPulseForRegion(region);
     const histRecord = findHistoricalRegionStats(region);
@@ -297,9 +298,15 @@ export async function POST(request: NextRequest) {
         }\n위 실측 거리(m)와 용도지역·규제구역·도시계획 고시 내역을 positiveInfraFactors, nimbyFactors 및 입지·정책·미래예측 점수에 정확히 반영하세요.`
       : '';
     const futureIndicatorsPrompt = futureIndicators
-      ? `[공공 선행지표 API 실측 (${futureIndicators.activeSources.join(', ')})]\n최근 건축인허가 ${futureIndicators.recentPermitCount ?? 0}건 (연면적 ${(
-          futureIndicators.recentPermitTotalAreaSqm ?? 0
-        ).toLocaleString('ko-KR')}㎡), 향후 공급 압력: ${futureIndicators.supplyPressureStatus || '보통'}.`
+      ? `[공공 선행지표 API 실측 (${futureIndicators.activeSources.join(', ')})]\n${
+          futureIndicators.recentPermitCount != null
+            ? `- 최근 건축인허가 ${futureIndicators.recentPermitCount}건 (연면적 ${(
+                futureIndicators.recentPermitTotalAreaSqm ?? 0
+              ).toLocaleString('ko-KR')}㎡), 공급 압력: ${
+                futureIndicators.supplyPressureStatus || '보통'
+              }\n`
+            : ''
+        }${futureIndicators.populationStatNote ? `- ${futureIndicators.populationStatNote}` : ''}`
       : '';
     const pulsePromptBlock = regionalPulse
       ? `[최신 청약홈 실데이터 권역 온도 (${regionalPulse.sido})]\n최근 ${regionalPulse.sampleCount}개 주택형 기준 1순위 마감률 ${regionalPulse.rank1CloseRate}%, 평균 경쟁률 ${regionalPulse.avgCompetitionRate}:1입니다.`
@@ -456,7 +463,7 @@ ${histPromptBlock}
 
     sanitized.propertyType = propertyType;
 
-    // 4) 브이월드 도시계획 고시 + 건축HUB 공급 선행지표 기반 5년·10년 미래가치 정량 보정
+    // 4) 브이월드 도시계획 고시 + 건축HUB 공급 + 행안부 인구 순유입 기반 5년·10년 미래가치 정량 보정
     let futureDelta = 0;
     const futureNotes: string[] = [];
     if (vworldLandInfo?.urbanPlanSummary && vworldLandInfo.urbanPlanSummary.highlights.length > 0) {
@@ -471,6 +478,28 @@ ${histPromptBlock}
     } else if (futureIndicators?.supplyPressureStatus === '공급과잉경고') {
       futureDelta -= 2;
       futureNotes.push('건축HUB 인허가 공급과잉 주의');
+    }
+    if (futureIndicators?.populationChangePercent != null) {
+      if (futureIndicators.populationChangePercent >= 1.0) {
+        futureDelta += 2;
+        futureNotes.push(`행안부 인구순유입(+${futureIndicators.populationChangePercent}%)`);
+      } else if (futureIndicators.populationChangePercent <= -1.5) {
+        futureDelta -= 2;
+        futureNotes.push(`행안부 인구감소(${futureIndicators.populationChangePercent}%)`);
+      }
+    }
+    if (futureIndicators?.populationStatNote) {
+      deterministic.populationTrend = {
+        status:
+          futureIndicators.populationChangePercent != null &&
+          futureIndicators.populationChangePercent >= 0.5
+            ? '유입'
+            : futureIndicators.populationChangePercent != null &&
+              futureIndicators.populationChangePercent <= -1.0
+            ? '유출'
+            : '정체',
+        note: futureIndicators.populationStatNote,
+      };
     }
     if (futureDelta !== 0 && sanitized.forecast5Y) {
       sanitized.forecast5Y.targetScore = Math.min(
