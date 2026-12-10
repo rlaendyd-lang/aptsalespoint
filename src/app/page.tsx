@@ -5,12 +5,13 @@ import {
   AlertCircle,
   Building2,
   CalendarClock,
-  ChevronDown,
-  ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
+  FileText,
+  Gauge,
   Printer,
   RefreshCw,
-  Sliders,
 } from 'lucide-react';
 import DashboardSkeleton from '@/components/DashboardSkeleton';
 import DetailTabs from '@/components/DetailTabs';
@@ -81,9 +82,7 @@ export default function HomePage() {
   const [isReliabilityOpen, setIsReliabilityOpen] = useState<boolean>(false);
   const [isReportOpen, setIsReportOpen] = useState<boolean>(false);
   const [isRecommendOpen, setIsRecommendOpen] = useState<boolean>(false);
-  const [showSimulator, setShowSimulator] = useState<boolean>(false);
-  const [showTimeline, setShowTimeline] = useState<boolean>(false);
-  const [showMassing, setShowMassing] = useState<boolean>(false);
+  const [activeChapter, setActiveChapter] = useState<1 | 2 | 3 | 4>(1);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lastFailedQuery, setLastFailedQuery] = useState<{
     region: string;
@@ -287,6 +286,7 @@ export default function HomePage() {
         setAnalysisCacheMap((prev) => ({ ...prev, [result.region]: result }));
         setTargetPrice84(result.priceBenchmark.defaultTargetPrice84);
         setWeights(DEFAULT_WEIGHTS);
+        setActiveChapter(1);
 
         // 클라이언트 캐시 저장
         try {
@@ -472,118 +472,167 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* 로딩 중 스켈레톤 또는 대시보드 본문 */}
+        {/* 로딩 중 스켈레톤 또는 4단계 챕터 본문 */}
         {isLoading ? (
           <DashboardSkeleton stepIndex={loadingStep} />
         ) : (
           <>
-            {/* ② 종합 분양성 점수 카드 */}
-            <ScoreOverviewCard
-              data={currentData}
-              simulatedTotal={simulation.totalScore}
-              adjustedPriceSupplyScore={simulation.adjustedPriceSupplyScore}
-              weightedBreakdown={simulation.weightedBreakdown}
-              isSimulated={isSimulated}
-              onResetSimulation={handleResetSimulation}
-            />
+            {/* 70대 어르신 맞춤: 4개 챕터 책장 넘기기 메뉴 */}
+            <nav
+              aria-label="분석 결과 챕터 이동"
+              className="rounded-2xl border border-[#334155] bg-[#1E293B] p-2.5 shadow-lg"
+            >
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {[
+                  {
+                    id: 1 as const,
+                    step: '1장',
+                    title: '종합 점수',
+                    sub: '이 동네 몇 점?',
+                    icon: Gauge,
+                  },
+                  {
+                    id: 2 as const,
+                    step: '2장',
+                    title: '상세 근거',
+                    sub: '시세·공고·전략',
+                    icon: FileText,
+                  },
+                  {
+                    id: 3 as const,
+                    step: '3장',
+                    title: '20년 예측',
+                    sub: '과거10년·미래10년',
+                    icon: CalendarClock,
+                  },
+                  {
+                    id: 4 as const,
+                    step: '4장',
+                    title: '가설계·수지',
+                    sub: '도면·예상 순이익',
+                    icon: Building2,
+                  },
+                ].map((ch) => {
+                  const Icon = ch.icon;
+                  const active = activeChapter === ch.id;
+                  return (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      onClick={() => setActiveChapter(ch.id)}
+                      className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition min-h-[60px] ${
+                        active
+                          ? 'border-emerald-400 bg-emerald-500 text-slate-950 shadow-md'
+                          : 'border-[#334155] bg-[#0F172A] text-slate-200 hover:border-slate-500'
+                      }`}
+                    >
+                      <Icon
+                        className={`h-5 w-5 shrink-0 ${
+                          active ? 'text-slate-950' : 'text-emerald-400'
+                        }`}
+                      />
+                      <div className="min-w-0">
+                        <span
+                          className={`block text-[11px] font-extrabold ${
+                            active ? 'text-slate-900' : 'text-emerald-400'
+                          }`}
+                        >
+                          {ch.step} · {ch.title}
+                        </span>
+                        <span
+                          className={`block text-xs font-bold truncate ${
+                            active ? 'text-slate-950' : 'text-slate-300'
+                          }`}
+                        >
+                          {ch.sub}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
 
-            {/* 어르신 맞춤: 고급 기능(시뮬레이터 · 20년 타임머신 · 자동 가설계 · PDF 인쇄) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <button
-                type="button"
-                onClick={() => setShowSimulator((v) => !v)}
-                className={`min-h-[54px] flex items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-base font-bold transition ${
-                  showSimulator
-                    ? 'border-sky-400 bg-sky-500/20 text-sky-200'
-                    : 'border-[#475569] bg-[#1E293B] text-slate-100 hover:border-slate-400'
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <Sliders className="h-5 w-5 text-sky-400" />
-                  분양가 직접 바꿔보기
-                </span>
-                {showSimulator ? (
-                  <ChevronUp className="h-5 w-5" />
-                ) : (
-                  <ChevronDown className="h-5 w-5" />
-                )}
-              </button>
+            {/* 1장: 종합 분양성 점수 카드 + 인쇄/PDF */}
+            {activeChapter === 1 && (
+              <div className="space-y-4">
+                <ScoreOverviewCard
+                  data={currentData}
+                  simulatedTotal={simulation.totalScore}
+                  adjustedPriceSupplyScore={simulation.adjustedPriceSupplyScore}
+                  weightedBreakdown={simulation.weightedBreakdown}
+                  isSimulated={isSimulated}
+                  onResetSimulation={handleResetSimulation}
+                />
 
-              <button
-                type="button"
-                onClick={() => setShowTimeline((v) => !v)}
-                className={`min-h-[54px] flex items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-base font-bold transition ${
-                  showTimeline
-                    ? 'border-violet-400 bg-violet-500/20 text-violet-200'
-                    : 'border-[#475569] bg-[#1E293B] text-slate-100 hover:border-slate-400'
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <CalendarClock className="h-5 w-5 text-violet-400" />
-                  과거 10년 · 미래 10년 점수 보기
-                </span>
-                {showTimeline ? (
-                  <ChevronUp className="h-5 w-5" />
-                ) : (
-                  <ChevronDown className="h-5 w-5" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowMassing((v) => !v)}
-                className={`min-h-[54px] flex items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-base font-bold transition ${
-                  showMassing
-                    ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
-                    : 'border-[#475569] bg-[#1E293B] text-slate-100 hover:border-slate-400'
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <Building2 className="h-5 w-5 text-cyan-400" />
-                  지적도 자동 가설계
-                </span>
-                {showMassing ? (
-                  <ChevronUp className="h-5 w-5" />
-                ) : (
-                  <ChevronDown className="h-5 w-5" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="min-h-[54px] flex items-center justify-center gap-2 rounded-2xl border border-amber-400/50 bg-amber-500/15 px-4 py-3 text-base font-bold text-amber-200 transition hover:bg-amber-500/25"
-              >
-                <Printer className="h-5 w-5 text-amber-300" />
-                A4 보고서 인쇄·PDF
-              </button>
-            </div>
-
-            {showMassing && <MassingPlanner data={currentData} />}
-
-            {showSimulator && (
-              <InteractiveSimulator
-                data={currentData}
-                targetPrice84={targetPrice84}
-                priceGapPercent={simulation.priceGapPercent}
-                weights={weights}
-                projectOptions={projectOptions}
-                onChangeTargetPrice={setTargetPrice84}
-                onChangeWeights={setWeights}
-                onChangeProjectOptions={setProjectOptions}
-                onReset={handleResetSimulation}
-              />
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="w-full min-h-[54px] flex items-center justify-center gap-2 rounded-2xl border border-amber-400/50 bg-amber-500/15 px-4 py-3 text-base font-extrabold text-amber-200 transition hover:bg-amber-500/25"
+                >
+                  <Printer className="h-5 w-5 text-amber-300" />
+                  A4 보고서 인쇄 · PDF로 저장하기
+                </button>
+              </div>
             )}
 
-            {showTimeline && (
-              <>
+            {/* 2장: 상세 분석 탭 (공고·인프라·용도지역 / 시장·실거래·경쟁권 / 심리·전략) */}
+            {activeChapter === 2 && <DetailTabs data={currentData} />}
+
+            {/* 3장: 과거 10년 · 미래 10년 예측 시계열 + 누적 변화 차트 */}
+            {activeChapter === 3 && (
+              <div className="space-y-4">
                 <TimelineAndForecast data={currentData} />
                 <HistoryTrendChart region={currentData.region} history={currentHistory} />
-              </>
+              </div>
             )}
 
-            {/* ③ 상세 분석 탭 (공고·인프라 / 시장·수급 / 심리·전략) */}
-            <DetailTabs data={currentData} />
+            {/* 4장: 분양가·조건 시뮬레이터 + 지적도 자동 가설계·사업수지 */}
+            {activeChapter === 4 && (
+              <div className="space-y-4">
+                <MassingPlanner data={currentData} />
+                <InteractiveSimulator
+                  data={currentData}
+                  targetPrice84={targetPrice84}
+                  priceGapPercent={simulation.priceGapPercent}
+                  weights={weights}
+                  projectOptions={projectOptions}
+                  onChangeTargetPrice={setTargetPrice84}
+                  onChangeWeights={setWeights}
+                  onChangeProjectOptions={setProjectOptions}
+                  onReset={handleResetSimulation}
+                />
+              </div>
+            )}
+
+            {/* 하단 책장 넘기기 (이전 장 / 다음 장 큰 버튼) */}
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                disabled={activeChapter === 1}
+                onClick={() => {
+                  setActiveChapter((c) => Math.max(1, c - 1) as 1 | 2 | 3 | 4);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="min-h-[54px] flex items-center justify-center gap-2 rounded-2xl border border-[#475569] bg-[#1E293B] px-4 py-3 text-base font-extrabold text-slate-100 hover:border-slate-400 disabled:opacity-35"
+              >
+                <ChevronLeft className="h-5 w-5" />
+                이전 장 보기
+              </button>
+
+              <button
+                type="button"
+                disabled={activeChapter === 4}
+                onClick={() => {
+                  setActiveChapter((c) => Math.min(4, c + 1) as 1 | 2 | 3 | 4);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="min-h-[54px] flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 text-base font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-35"
+              >
+                다음 장 보기
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </div>
 
             {/* 검색 그라운딩 출처 푸터 */}
             {currentData.sources && currentData.sources.length > 0 && (
