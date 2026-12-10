@@ -25,7 +25,7 @@ export default function PrintableSummarySheet({
       <div className="border-b-2 border-slate-900 pb-3 flex items-end justify-between">
         <div>
           <p className="text-[10px] font-bold text-slate-500">
-            AI 부동산 입지·분양성·사업성 종합 리포트 ({propMeta.label})
+            랜드 인사이트 · 입지·분양성·사업성 종합 리포트 ({propMeta.label})
           </p>
           <h1 className="text-xl font-black text-slate-900">
             {data.region} {data.lotAddress ? `(${data.lotAddress})` : ''}

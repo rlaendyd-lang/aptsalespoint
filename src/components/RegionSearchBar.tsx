@@ -6,6 +6,7 @@ import {
   FileSpreadsheet,
   Info,
   MapPin,
+  PlayCircle,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -27,6 +28,7 @@ interface RegionSearchBarProps {
   onOpenReliability: () => void;
   onOpenReport: () => void;
   onOpenRecommend: () => void;
+  onOpenGuide: () => void;
 }
 
 /**
@@ -45,6 +47,7 @@ export default function RegionSearchBar({
   onOpenReliability,
   onOpenReport,
   onOpenRecommend,
+  onOpenGuide,
 }: RegionSearchBarProps) {
   const [query, setQuery] = useState(currentRegion);
   const [lotAddress, setLotAddress] = useState(currentLotAddress);
@@ -103,15 +106,15 @@ export default function RegionSearchBar({
           </div>
           <div>
             <h1 className="text-xl font-extrabold text-white leading-tight">
-              AI 분양 점수 확인
+              랜드 인사이트
             </h1>
-            <p className="text-sm text-slate-300">
-              궁금한 동네 이름을 입력해 보세요
+            <p className="text-xs sm:text-sm text-slate-300">
+              실전 부동산 개발 · 입지·지적도·사업수지 AI
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {isSampleData && (
             <span className="rounded-full border border-amber-400/50 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-200">
               기본 예시
@@ -125,6 +128,14 @@ export default function RegionSearchBar({
           {formattedTime && (
             <span className="text-xs text-slate-300 tabular-nums">{formattedTime}</span>
           )}
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/60 bg-amber-500/20 px-3 py-1.5 text-xs sm:text-sm font-extrabold text-amber-200 hover:bg-amber-500/30 active:scale-95 transition"
+          >
+            <PlayCircle className="h-4 w-4 shrink-0 text-amber-300" />
+            <span>사용법</span>
+          </button>
         </div>
       </div>
 

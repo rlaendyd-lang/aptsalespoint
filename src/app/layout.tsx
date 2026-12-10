@@ -11,13 +11,13 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'AI 부동산 분양성·입지 스코어링',
+  title: '랜드 인사이트 | 실전 부동산 개발·입지·사업수지 AI',
   description:
-    '대한민국 전국 어디든 실시간 공공·시장·여론 데이터를 종합해 100점 만점 분양 성공 가능성 점수와 전략을 도출하는 AI 부동산 인텔리전스 대시보드',
+    '대한민국 전국 어디든 실시간 공공·시장·지적도 데이터를 종합해 분양성 점수와 가설계·사업수지를 도출하는 랜드 인사이트',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'AI 분양스코어',
+    title: '랜드 인사이트',
   },
   icons: {
     icon: '/icon.svg',

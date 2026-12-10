@@ -26,6 +26,7 @@ import RegionSearchBar from '@/components/RegionSearchBar';
 import ReliabilityModal from '@/components/ReliabilityModal';
 import ScoreOverviewCard from '@/components/ScoreOverviewCard';
 import TimelineAndForecast from '@/components/TimelineAndForecast';
+import VideoGuideModal from '@/components/VideoGuideModal';
 import {
   ANSEONG_WONGOK_HISTORY,
   ANSEONG_WONGOK_SAMPLE,
@@ -84,6 +85,7 @@ export default function HomePage() {
   const [isReliabilityOpen, setIsReliabilityOpen] = useState<boolean>(false);
   const [isReportOpen, setIsReportOpen] = useState<boolean>(false);
   const [isRecommendOpen, setIsRecommendOpen] = useState<boolean>(false);
+  const [isGuideOpen, setIsGuideOpen] = useState<boolean>(false);
   const [activeChapter, setActiveChapter] = useState<1 | 2 | 3 | 4>(1);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lastFailedQuery, setLastFailedQuery] = useState<{
@@ -416,6 +418,7 @@ export default function HomePage() {
           onOpenReliability={() => setIsReliabilityOpen(true)}
           onOpenReport={() => setIsReportOpen(true)}
           onOpenRecommend={() => setIsRecommendOpen(true)}
+          onOpenGuide={() => setIsGuideOpen(true)}
         />
 
         {/* ①-1 5대 부동산 유형 선택 바 (유형별 10년 실거래 API & 전용 채점 전환) */}
@@ -794,6 +797,12 @@ export default function HomePage() {
             true
           );
         }}
+      />
+
+      {/* 음성 동영상 사용법 가이드 모달 */}
+      <VideoGuideModal
+        isOpen={isGuideOpen}
+        onClose={() => setIsGuideOpen(false)}
       />
     </main>
   );

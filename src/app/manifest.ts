@@ -2,10 +2,10 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'AI 부동산 분양성·입지 스코어링',
-    short_name: 'AI 분양스코어',
+    name: '랜드 인사이트',
+    short_name: '랜드 인사이트',
     description:
-      '전국 실시간 공공·시장·여론 데이터 기반 AI 부동산 청약·분양성 스코어링 대시보드',
+      '전국 실시간 공공·시장·지적도 데이터 기반 부동산 개발·분양성 스코어링 플랫폼',
     start_url: '/',
     display: 'standalone',
     background_color: '#0F172A',
