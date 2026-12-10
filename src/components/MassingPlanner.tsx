@@ -1,7 +1,11 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Building2, Compass, Layers, Ruler } from 'lucide-react';
+import { Building2, Calculator, Compass, Layers, Ruler } from 'lucide-react';
+import {
+  calculateProjectFeasibility,
+  getDefaultBuildCostPerPyeong,
+} from '@/lib/feasibilityEngine';
 import {
   buildMassingSimulation,
   getDefaultLandPyeongByType,
@@ -26,17 +30,45 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     getDefaultLandPyeongByType(propertyType)
   );
 
+  // 사업수지 계산기 입력값
+  const defaultSalePerPyeong = Math.max(
+    600,
+    Math.round((data.priceBenchmark?.defaultTargetPrice84 || 45000) / 34)
+  );
+  const defaultLandPerPyeong =
+    data.officialData?.landAvgPerPyeongManwon ||
+    (vworld?.officialLandPricePerPyeongManwon
+      ? Math.round(vworld.officialLandPricePerPyeongManwon * 2.5)
+      : 350);
+
+  const [landPerPyeong, setLandPerPyeong] = useState<number>(defaultLandPerPyeong);
+  const [salePerPyeong, setSalePerPyeong] = useState<number>(defaultSalePerPyeong);
+  const [buildCostPerPyeong, setBuildCostPerPyeong] = useState<number>(() =>
+    getDefaultBuildCostPerPyeong(propertyType)
+  );
+
   const sim = useMemo(
     () =>
       buildMassingSimulation({
         propertyType,
         landUseZones: vworld?.landUseZones || [],
         realPolygon: vworld?.parcelPolygonMeters,
+        realPolygons: vworld?.parcelPolygonsMeters,
         realAreaSqm: vworld?.parcelAreaSqm,
         customAreaPyeong: customPyeong,
         donationRatePercent: donationRate,
       }),
     [propertyType, vworld, customPyeong, donationRate]
+  );
+
+  const feasibility = useMemo(
+    () =>
+      calculateProjectFeasibility(sim, {
+        landPricePerPyeongManwon: landPerPyeong,
+        salePricePerFloorPyeongManwon: salePerPyeong,
+        buildCostPerFloorPyeongManwon: buildCostPerPyeong,
+      }),
+    [sim, landPerPyeong, salePerPyeong, buildCostPerPyeong]
   );
 
   // SVG viewBox 계산 (실제 미터 좌표 기준 여백 포함)
@@ -52,18 +84,18 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     const pad = Math.max(width, height) * 0.14;
 
     // SVG Y축은 아래가 +이므로 미터 좌표 Y를 반전해 북쪽(N)이 위로 오도록 변환
-    const polyPoints = sim.polygon
-      .map((p) => `${p.x},${-p.y}`)
-      .join(' ');
+    const polyStrings = sim.polygons.map((poly) =>
+      poly.map((p) => `${p.x},${-p.y}`).join(' ')
+    );
 
     return {
       viewBox: `${minX - pad} ${-maxY - pad} ${width + pad * 2} ${height + pad * 2}`,
-      polyPoints,
+      polyStrings,
       widthMeters: Math.round(width),
       heightMeters: Math.round(height),
       fontScale: Math.max(1.4, Math.min(6, Math.max(width, height) * 0.032)),
     };
-  }, [sim.polygon]);
+  }, [sim.polygon, sim.polygons]);
 
   return (
     <section className="rounded-2xl border border-cyan-500/40 bg-[#1E293B] p-4 sm:p-5 shadow-lg space-y-4">
@@ -91,8 +123,8 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           }`}
         >
           {sim.isRealPolygon
-            ? '실제 브이월드 지적도 모양 적용됨'
-            : '표준 필지 시뮬레이션 (상세 지번 입력 시 실제 모양 적용)'}
+            ? `실제 지적도 ${sim.polygons.length > 1 ? `${sim.polygons.length}필지 합필` : '모양 적용됨'}`
+            : '표준 필지 시뮬레이션 (쉼표로 다필지 입력 가능)'}
         </span>
       </div>
 
@@ -116,14 +148,17 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
             role="img"
             aria-label="지적도 기반 자동 가설계 배치도"
           >
-            {/* 대지 경계 다각형 */}
-            <polygon
-              points={svgMeta.polyPoints}
-              fill="rgba(16, 185, 129, 0.12)"
-              stroke="#10B981"
-              strokeWidth={svgMeta.fontScale * 0.45}
-              strokeLinejoin="round"
-            />
+            {/* 대지 경계 다각형 (단일 또는 다필지 합필) */}
+            {svgMeta.polyStrings.map((pts, idx) => (
+              <polygon
+                key={idx}
+                points={pts}
+                fill="rgba(16, 185, 129, 0.12)"
+                stroke="#10B981"
+                strokeWidth={svgMeta.fontScale * 0.45}
+                strokeLinejoin="round"
+              />
+            ))}
 
             {/* 자동 배치 건물 주동 */}
             {sim.buildings.map((b) => {
@@ -265,6 +300,98 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
             {sim.requiredParkingSpaces.toLocaleString('ko-KR')}대
           </span>
           <span className="text-[10px] text-slate-400">지하/옥외 주차 확보 필요</span>
+        </div>
+      </div>
+
+      {/* 가설계 연동 예상 사업수지(수익성) 자동 계산기 */}
+      <div className="rounded-2xl border border-amber-400/40 bg-[#0F172A]/90 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-sm font-extrabold text-amber-300 flex items-center gap-1.5">
+            <Calculator className="h-4 w-4" />
+            <span>가설계 연동 예상 사업수지 (매출 · 원가 · 순이익)</span>
+          </h4>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
+              feasibility.verdict === '우수'
+                ? 'bg-emerald-500 text-slate-950'
+                : feasibility.verdict === '적정'
+                ? 'bg-amber-400 text-slate-950'
+                : 'bg-rose-500 text-white'
+            }`}
+          >
+            사업성 {feasibility.verdict} (이익률 {feasibility.profitMarginPercent}%)
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div className="space-y-1">
+            <label className="block font-bold text-slate-300">
+              원토지 매입가 (평당 만원)
+            </label>
+            <input
+              type="number"
+              step={10}
+              value={landPerPyeong}
+              onChange={(e) => setLandPerPyeong(Number(e.target.value) || 0)}
+              className="w-full min-h-[40px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-1.5 text-sm font-bold text-white tabular-nums"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block font-bold text-slate-300">
+              예상 분양/매각가 (평당 만원)
+            </label>
+            <input
+              type="number"
+              step={50}
+              value={salePerPyeong}
+              onChange={(e) => setSalePerPyeong(Number(e.target.value) || 0)}
+              className="w-full min-h-[40px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-1.5 text-sm font-bold text-white tabular-nums"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block font-bold text-slate-300">
+              표준 건축비 (평당 만원)
+            </label>
+            <input
+              type="number"
+              step={20}
+              value={buildCostPerPyeong}
+              onChange={(e) => setBuildCostPerPyeong(Number(e.target.value) || 0)}
+              className="w-full min-h-[40px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-1.5 text-sm font-bold text-white tabular-nums"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-800 tabular-nums">
+          <div>
+            <span className="block text-[10px] text-slate-400">예상 총 매출</span>
+            <span className="text-sm font-extrabold text-sky-300">
+              {feasibility.totalRevenueEok.toLocaleString('ko-KR')}억 원
+            </span>
+          </div>
+          <div>
+            <span className="block text-[10px] text-slate-400">토지 + 건축비</span>
+            <span className="text-sm font-bold text-slate-200">
+              {(feasibility.landCostEok + feasibility.constructionCostEok).toFixed(1)}억 원
+            </span>
+          </div>
+          <div>
+            <span className="block text-[10px] text-slate-400">금융·간접비(18%)</span>
+            <span className="text-sm font-bold text-slate-300">
+              {feasibility.indirectAndFinanceCostEok.toLocaleString('ko-KR')}억 원
+            </span>
+          </div>
+          <div>
+            <span className="block text-[10px] text-slate-400">예상 개발 순이익</span>
+            <span
+              className={`text-base font-black ${
+                feasibility.netProfitEok >= 0 ? 'text-emerald-400' : 'text-rose-400'
+              }`}
+            >
+              {feasibility.netProfitEok >= 0 ? '+' : ''}
+              {feasibility.netProfitEok.toLocaleString('ko-KR')}억 원
+            </span>
+          </div>
         </div>
       </div>
     </section>

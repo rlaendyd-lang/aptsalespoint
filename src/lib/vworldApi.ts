@@ -28,6 +28,8 @@ export interface VWorldLandSnapshot {
   officialLandPricePerPyeongManwon?: number | null;
   /** 브이월드 연속지적도 실제 필지 경계 좌표 (미터 단위 상대 좌표) */
   parcelPolygonMeters?: Array<{ x: number; y: number }>;
+  /** 다필지 합필 시 각 필지별 경계 좌표 배열 */
+  parcelPolygonsMeters?: Array<Array<{ x: number; y: number }>>;
   /** 지적도 폴리곤 계산 면적 (㎡) */
   parcelAreaSqm?: number | null;
   /** 실제 GPS 직선거리(m) 측정 주요 시설 */
@@ -200,7 +202,9 @@ async function fetchRegulatoryZones(
 async function fetchOfficialLandPriceAndPolygon(
   apiKey: string,
   lat: number,
-  lng: number
+  lng: number,
+  originLat = lat,
+  originLng = lng
 ): Promise<{
   perSqm: number | null;
   perPyeongManwon: number | null;
@@ -248,7 +252,7 @@ async function fetchOfficialLandPriceAndPolygon(
     const rawPrice = Number(props?.pblntf_pclnd ?? props?.jiga ?? 0);
     const hasPrice = Number.isFinite(rawPrice) && rawPrice > 0;
 
-    // Polygon / MultiPolygon 외곽 링 추출 후 미터 단위 상대 좌표 변환
+    // Polygon / MultiPolygon 외곽 링 추출 후 공통 기준점(originLat, originLng) 대비 미터 단위 상대 좌표 변환
     let ring: number[][] = [];
     const geom = feature.geometry;
     if (geom?.type === 'Polygon' && Array.isArray(geom.coordinates)) {
@@ -263,10 +267,10 @@ async function fetchOfficialLandPriceAndPolygon(
 
     if (ring.length >= 3) {
       const metersPerLat = 111320;
-      const metersPerLng = 111320 * Math.cos((lat * Math.PI) / 180);
+      const metersPerLng = 111320 * Math.cos((originLat * Math.PI) / 180);
       const pts = ring.map(([px, py]) => ({
-        x: Number(((px - lng) * metersPerLng).toFixed(2)),
-        y: Number(((py - lat) * metersPerLat).toFixed(2)),
+        x: Number(((px - originLng) * metersPerLng).toFixed(2)),
+        y: Number(((py - originLat) * metersPerLat).toFixed(2)),
       }));
 
       // Shoelace 공식으로 실제 대지 면적(㎡) 계산
@@ -371,7 +375,7 @@ async function searchNearbyFacilities(
 }
 
 /**
- * 지역명(+지번)으로 브이월드 좌표, 용도지역, 주변 시설 직선거리(m) 일괄 조회
+ * 지역명(+단일 또는 쉼표 구분 다필지 지번)으로 브이월드 좌표, 용도지역, 공시지가, 폴리곤, 직선거리(m) 일괄 조회
  */
 export async function fetchVWorldLandSnapshot(
   region: string,
@@ -380,30 +384,82 @@ export async function fetchVWorldLandSnapshot(
   const apiKey = process.env.VWORLD_API_KEY;
   if (!apiKey) return null;
 
-  const targetAddress = lotAddress ? `${region} ${lotAddress}` : region;
-  let geo = await geocodeWithVWorld(apiKey, targetAddress);
-  if (!geo && lotAddress) {
+  // 쉼표(,)로 구분된 다필지 지번 파싱 (최대 5개)
+  const rawLots = lotAddress
+    ? lotAddress
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 5)
+    : [];
+
+  // 첫 지번에 리/동 이름이 있으면 뒤 지번 숫자만 입력해도 자동 상속 (예: "칠곡리 285, 286")
+  const firstParts = rawLots[0]?.split(/\s+/) || [];
+  const prefixRi = firstParts.length >= 2 ? firstParts.slice(0, -1).join(' ') : '';
+  const expandedLots = rawLots.map((lot, idx) => {
+    if (idx > 0 && prefixRi && /^[0-9-]+$/.test(lot)) {
+      return `${prefixRi} ${lot}`;
+    }
+    return lot;
+  });
+
+  const primaryAddress = expandedLots[0] ? `${region} ${expandedLots[0]}` : region;
+  let geo = await geocodeWithVWorld(apiKey, primaryAddress);
+  if (!geo && expandedLots.length > 0) {
     geo = await geocodeWithVWorld(apiKey, region);
   }
   if (!geo) return null;
 
-  const [landUseZones, regulatoryAlerts, landData, nearbyMeasuredFacilities] = await Promise.all([
-    fetchLandUseZones(apiKey, geo.lat, geo.lng),
-    fetchRegulatoryZones(apiKey, geo.lat, geo.lng),
-    fetchOfficialLandPriceAndPolygon(apiKey, geo.lat, geo.lng),
-    searchNearbyFacilities(apiKey, geo.lat, geo.lng),
-  ]);
+  const extraLotGeos =
+    expandedLots.length > 1
+      ? await Promise.all(
+          expandedLots
+            .slice(1)
+            .map((lot) => geocodeWithVWorld(apiKey, `${region} ${lot}`))
+        )
+      : [];
+
+  const [landUseZones, regulatoryAlerts, primaryLandData, extraLandDatas, nearbyMeasuredFacilities] =
+    await Promise.all([
+      fetchLandUseZones(apiKey, geo.lat, geo.lng),
+      fetchRegulatoryZones(apiKey, geo.lat, geo.lng),
+      fetchOfficialLandPriceAndPolygon(apiKey, geo.lat, geo.lng, geo.lat, geo.lng),
+      Promise.all(
+        extraLotGeos.map((g) =>
+          g
+            ? fetchOfficialLandPriceAndPolygon(apiKey, g.lat, g.lng, geo.lat, geo.lng)
+            : Promise.resolve(null)
+        )
+      ),
+      searchNearbyFacilities(apiKey, geo.lat, geo.lng),
+    ]);
+
+  const allPolygons: Array<Array<{ x: number; y: number }>> = [];
+  if (primaryLandData?.polygonMeters) {
+    allPolygons.push(primaryLandData.polygonMeters);
+  }
+  let totalAreaSqm = primaryLandData?.areaSqm || 0;
+  for (const ex of extraLandDatas) {
+    if (ex?.polygonMeters) {
+      allPolygons.push(ex.polygonMeters);
+      totalAreaSqm += ex.areaSqm || 0;
+    }
+  }
 
   return {
-    address: geo.refinedAddress,
+    address:
+      expandedLots.length > 1
+        ? `${geo.refinedAddress} 외 ${expandedLots.length - 1}필지 합필`
+        : geo.refinedAddress,
     lat: Number(geo.lat.toFixed(6)),
     lng: Number(geo.lng.toFixed(6)),
     landUseZones,
     regulatoryAlerts,
-    officialLandPricePerSqm: landData?.perSqm ?? null,
-    officialLandPricePerPyeongManwon: landData?.perPyeongManwon ?? null,
-    parcelPolygonMeters: landData?.polygonMeters,
-    parcelAreaSqm: landData?.areaSqm ?? null,
+    officialLandPricePerSqm: primaryLandData?.perSqm ?? null,
+    officialLandPricePerPyeongManwon: primaryLandData?.perPyeongManwon ?? null,
+    parcelPolygonMeters: primaryLandData?.polygonMeters,
+    parcelPolygonsMeters: allPolygons.length > 0 ? allPolygons : undefined,
+    parcelAreaSqm: totalAreaSqm > 0 ? totalAreaSqm : null,
     nearbyMeasuredFacilities,
   };
 }

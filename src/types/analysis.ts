@@ -281,6 +281,8 @@ export interface RegionAnalysisResult {
       officialLandPricePerPyeongManwon?: number | null;
       /** 브이월드 연속지적도 실제 필지 경계 좌표 (미터 단위 상대 좌표) */
       parcelPolygonMeters?: Array<{ x: number; y: number }>;
+      /** 다필지 합필 시 각 필지별 경계 좌표 배열 */
+      parcelPolygonsMeters?: Array<Array<{ x: number; y: number }>>;
       /** 지적도 폴리곤 계산 면적 (㎡) */
       parcelAreaSqm?: number | null;
       nearbyMeasuredFacilities: Array<{

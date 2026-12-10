@@ -99,6 +99,17 @@ export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
 export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
   {
     date: '2026-12-10',
+    version: 'v3.6',
+    title: '다필지 합필 가설계 · 사업수지 계산기 · A4 PDF/인쇄 보고서 탑재',
+    impactBadge: '시행 실무 완전체',
+    items: [
+      '쉼표(,) 구분 다필지 지번 입력 시 브이월드 연속지적도 합필 도면 및 통합 세대수 산출',
+      '가설계 연면적 연동 예상 사업수지(총 매출 − 토지비 − 건축비 − 금융·간접비 = 순이익) 계산기 추가',
+      '브라우저 [A4 보고서 인쇄·PDF] 원클릭 요약 리포트 출력 기능 추가',
+    ],
+  },
+  {
+    date: '2026-12-10',
     version: 'v3.5',
     title: '브이월드 지적도 폴리곤 기반 AI 자동 가설계 도면·규모 산출 추가',
     impactBadge: '사전 가설계 탑재',

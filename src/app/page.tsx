@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
+  Printer,
   RefreshCw,
   Sliders,
 } from 'lucide-react';
@@ -17,6 +18,7 @@ import HistoryTrendChart from '@/components/HistoryTrendChart';
 import InteractiveSimulator from '@/components/InteractiveSimulator';
 import MassingPlanner from '@/components/MassingPlanner';
 import MonitoringReportModal from '@/components/MonitoringReportModal';
+import PrintableSummarySheet from '@/components/PrintableSummarySheet';
 import RecommendSitesModal from '@/components/RecommendSitesModal';
 import RegionSearchBar from '@/components/RegionSearchBar';
 import ReliabilityModal from '@/components/ReliabilityModal';
@@ -385,8 +387,9 @@ export default function HomePage() {
   const currentHistory = historyMap[currentData.region] || [];
 
   return (
-    <main className="min-h-screen bg-[#0F172A] text-slate-100 overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
-      <div className="mx-auto max-w-3xl p-4 space-y-4">
+    <main className="min-h-screen bg-[#0F172A] text-slate-100 overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[calc(2.5rem+env(safe-area-inset-bottom))] print:bg-white print:text-black print:p-0">
+      <PrintableSummarySheet data={currentData} simulatedTotal={simulation.totalScore} />
+      <div className="mx-auto max-w-3xl p-4 space-y-4 print:hidden">
         {/* ① 상단 지역 검색 & 즐겨찾기 바 */}
         <RegionSearchBar
           currentRegion={currentData.region}
@@ -484,8 +487,8 @@ export default function HomePage() {
               onResetSimulation={handleResetSimulation}
             />
 
-            {/* 어르신 맞춤: 고급 기능(시뮬레이터 · 20년 타임머신 · 자동 가설계)은 필요할 때만 펼쳐보기 */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {/* 어르신 맞춤: 고급 기능(시뮬레이터 · 20년 타임머신 · 자동 가설계 · PDF 인쇄) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <button
                 type="button"
                 onClick={() => setShowSimulator((v) => !v)}
@@ -544,6 +547,15 @@ export default function HomePage() {
                 ) : (
                   <ChevronDown className="h-5 w-5" />
                 )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="min-h-[54px] flex items-center justify-center gap-2 rounded-2xl border border-amber-400/50 bg-amber-500/15 px-4 py-3 text-base font-bold text-amber-200 transition hover:bg-amber-500/25"
+              >
+                <Printer className="h-5 w-5 text-amber-300" />
+                A4 보고서 인쇄·PDF
               </button>
             </div>
 

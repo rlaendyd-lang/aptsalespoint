@@ -36,6 +36,8 @@ export interface MassingSimulationResult {
   estimatedHouseholds: number;
   requiredParkingSpaces: number;
   polygon: Point2D[];
+  /** 다필지 합필 시 모든 필지 경계 배열 */
+  polygons: Point2D[][];
   buildings: BuildingBlock[];
 }
 
@@ -164,6 +166,7 @@ export function buildMassingSimulation(params: {
   propertyType?: PropertyType;
   landUseZones?: string[];
   realPolygon?: Point2D[];
+  realPolygons?: Point2D[][];
   realAreaSqm?: number | null;
   customAreaPyeong?: number | null;
   donationRatePercent?: number;
@@ -171,16 +174,23 @@ export function buildMassingSimulation(params: {
   const propertyType = params.propertyType || 'apt_large';
   const zoningRule = resolveZoningRule(params.landUseZones || [], propertyType);
 
-  const hasRealPolygon =
-    Array.isArray(params.realPolygon) &&
-    params.realPolygon.length >= 3 &&
-    Boolean(params.realAreaSqm && params.realAreaSqm > 20);
+  const rawPolygons =
+    Array.isArray(params.realPolygons) && params.realPolygons.length > 0
+      ? params.realPolygons.filter((p) => p.length >= 3)
+      : params.realPolygon && params.realPolygon.length >= 3
+      ? [params.realPolygon]
+      : [];
 
+  const hasRealPolygon =
+    rawPolygons.length > 0 && Boolean(params.realAreaSqm && params.realAreaSqm > 20);
+
+  let polygons: Point2D[][];
   let polygon: Point2D[];
   let grossLandSqm: number;
 
-  if (hasRealPolygon && params.realPolygon && params.realAreaSqm) {
-    polygon = params.realPolygon;
+  if (hasRealPolygon && params.realAreaSqm) {
+    polygons = rawPolygons;
+    polygon = rawPolygons.flat();
     grossLandSqm = params.realAreaSqm;
   } else {
     const pyeong =
@@ -191,12 +201,14 @@ export function buildMassingSimulation(params: {
     // 표준 직사각형 필지(약 1.4 : 1 비율) 생성
     const w = Math.round(Math.sqrt(grossLandSqm * 1.4));
     const h = Math.round(grossLandSqm / w);
-    polygon = [
+    const stdPoly = [
       { x: -w / 2, y: -h / 2 },
       { x: w / 2, y: -h / 2 },
       { x: w / 2, y: h / 2 },
       { x: -w / 2, y: h / 2 },
     ];
+    polygons = [stdPoly];
+    polygon = stdPoly;
   }
 
   const donationRate = Math.min(40, Math.max(0, params.donationRatePercent ?? 15));
@@ -276,7 +288,7 @@ export function buildMassingSimulation(params: {
   for (let y = minY + gapY * 0.4; y + blockH <= maxY - gapY * 0.2; y += blockH + gapY) {
     for (let x = minX + gapX * 0.4; x + blockW <= maxX - gapX * 0.2; x += blockW + gapX) {
       if (buildings.length >= maxBuildings) break;
-      if (isRectInsidePolygon(x, y, blockW, blockH, polygon)) {
+      if (polygons.some((poly) => isRectInsidePolygon(x, y, blockW, blockH, poly))) {
         const prefix =
           propertyType === 'factory_warehouse'
             ? '창고/공장'
@@ -334,6 +346,7 @@ export function buildMassingSimulation(params: {
     estimatedHouseholds,
     requiredParkingSpaces,
     polygon,
+    polygons,
     buildings,
   };
 }
