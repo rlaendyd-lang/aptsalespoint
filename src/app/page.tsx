@@ -553,9 +553,16 @@ export default function HomePage() {
               </div>
             </nav>
 
-            {/* 1장: 종합 분양성 점수 카드 + 인쇄/PDF */}
+            {/* 1장: 종합 분양성 점수 카드 */}
             {activeChapter === 1 && (
               <div className="space-y-4">
+                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">
+                  <strong className="text-emerald-300">1단계 · 현재 점수 확인:</strong>{' '}
+                  <strong>{currentData.region}</strong>
+                  {currentData.lotAddress ? ` (${currentData.lotAddress})` : ''}의{' '}
+                  <strong>{getPropertyTypeMeta(propertyType).shortLabel}</strong> 기준 종합 점수는{' '}
+                  <strong className="text-white">{simulation.totalScore}점</strong>입니다. 아래에서 왜 이 점수가 나왔는지 순서대로 확인하세요.
+                </div>
                 <ScoreOverviewCard
                   data={currentData}
                   simulatedTotal={simulation.totalScore}
@@ -564,24 +571,35 @@ export default function HomePage() {
                   isSimulated={isSimulated}
                   onResetSimulation={handleResetSimulation}
                 />
-
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="w-full min-h-[54px] flex items-center justify-center gap-2 rounded-2xl border border-amber-400/50 bg-amber-500/15 px-4 py-3 text-base font-extrabold text-amber-200 transition hover:bg-amber-500/25"
-                >
-                  <Printer className="h-5 w-5 text-amber-300" />
-                  A4 보고서 인쇄 · PDF로 저장하기
-                </button>
               </div>
             )}
 
             {/* 2장: 상세 분석 탭 (공고·인프라·용도지역 / 시장·실거래·경쟁권 / 심리·전략) */}
-            {activeChapter === 2 && <DetailTabs data={currentData} />}
+            {activeChapter === 2 && (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm text-sky-100">
+                  <strong className="text-sky-300">2단계 · 점수 근거 검증:</strong> 1장에서 보신{' '}
+                  <strong className="text-white">{simulation.totalScore}점</strong>을 결정한 실제{' '}
+                  <strong>국토부 실거래가 · 용도지역 · 정부 공고 · 주변 거리</strong> 내역입니다.
+                </div>
+                <DetailTabs data={currentData} />
+              </div>
+            )}
 
             {/* 3장: 과거 10년 · 미래 10년 예측 시계열 + 누적 변화 차트 */}
             {activeChapter === 3 && (
               <div className="space-y-4">
+                <div className="rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-3 text-sm text-violet-100">
+                  <strong className="text-violet-300">3단계 · 20년 가치 변화 확인:</strong> 2장에서 본 공고·입주물량·10년 실거래 흐름을 바탕으로, 현재{' '}
+                  <strong className="text-white">{simulation.totalScore}점</strong>에서{' '}
+                  {currentData.forecast5Y
+                    ? `5년 뒤 ${currentData.forecast5Y.targetScore}점`
+                    : '향후 5~10년'}
+                  {currentData.forecast10Y
+                    ? ` · 10년 뒤 ${currentData.forecast10Y.targetScore}점`
+                    : ''}
+                  까지 어떻게 변하는지 확인하세요.
+                </div>
                 <TimelineAndForecast data={currentData} />
                 <HistoryTrendChart region={currentData.region} history={currentHistory} />
               </div>
@@ -590,6 +608,11 @@ export default function HomePage() {
             {/* 4장: 분양가·조건 시뮬레이터 + 지적도 자동 가설계·사업수지 */}
             {activeChapter === 4 && (
               <div className="space-y-4">
+                <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 text-sm text-cyan-100">
+                  <strong className="text-cyan-300">4단계 · 실전 가설계 &amp; 수익 계산:</strong>{' '}
+                  앞서 확인한 입지·시세·미래 가치를 바탕으로, 실제 땅 모양 위에 건물을 올려보고{' '}
+                  <strong>예상 세대수와 순이익</strong>을 바로 계산합니다.
+                </div>
                 <MassingPlanner data={currentData} />
                 <InteractiveSimulator
                   data={currentData}
@@ -605,8 +628,8 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* 하단 책장 넘기기 (이전 장 / 다음 장 큰 버튼) */}
-            <div className="grid grid-cols-2 gap-3 pt-1">
+            {/* 하단 맥락형 책장 넘기기 (이전 장 / 다음 장 또는 최종 A4 보고서 인쇄) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
               <button
                 type="button"
                 disabled={activeChapter === 1}
@@ -617,21 +640,37 @@ export default function HomePage() {
                 className="min-h-[54px] flex items-center justify-center gap-2 rounded-2xl border border-[#475569] bg-[#1E293B] px-4 py-3 text-base font-extrabold text-slate-100 hover:border-slate-400 disabled:opacity-35"
               >
                 <ChevronLeft className="h-5 w-5" />
-                이전 장 보기
+                이전 장
               </button>
 
-              <button
-                type="button"
-                disabled={activeChapter === 4}
-                onClick={() => {
-                  setActiveChapter((c) => Math.min(4, c + 1) as 1 | 2 | 3 | 4);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="min-h-[54px] flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 text-base font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-35"
-              >
-                다음 장 보기
-                <ChevronRight className="h-5 w-5" />
-              </button>
+              {activeChapter < 4 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveChapter((c) => Math.min(4, c + 1) as 1 | 2 | 3 | 4);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="sm:col-span-2 min-h-[54px] flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 text-sm sm:text-base font-extrabold text-slate-950 hover:bg-emerald-400"
+                >
+                  <span>
+                    {activeChapter === 1
+                      ? `2장 · 왜 ${simulation.totalScore}점인지 상세 근거 보기`
+                      : activeChapter === 2
+                      ? '3장 · 그래서 5년·10년 뒤 몇 점까지 오를까?'
+                      : '4장 · 실제로 지으면 몇 세대·얼마 남을까?'}
+                  </span>
+                  <ChevronRight className="h-5 w-5 shrink-0" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="sm:col-span-2 min-h-[54px] flex items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 py-3 text-base font-extrabold text-slate-950 hover:bg-amber-300"
+                >
+                  <Printer className="h-5 w-5 shrink-0" />
+                  <span>최종 A4 보고서 인쇄 · PDF로 저장하기</span>
+                </button>
+              )}
             </div>
 
             {/* 검색 그라운딩 출처 푸터 */}
