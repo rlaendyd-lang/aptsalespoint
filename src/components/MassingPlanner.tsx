@@ -26,6 +26,14 @@ interface MassingPlannerProps {
   data: RegionAnalysisResult;
 }
 
+interface RecommendedParcelBundle {
+  rank: 1 | 2 | 3;
+  keyword: string;
+  summary: string;
+  pnuList: string[];
+  totalPyeong: number;
+}
+
 function getPolygonCenter(poly: Array<{ x: number; y: number }>): { x: number; y: number } {
   if (poly.length === 0) return { x: 0, y: 0 };
   const sum = poly.reduce((acc, p) => ({ x: acc.x + p.x, y: acc.y + p.y }), { x: 0, y: 0 });
@@ -54,6 +62,128 @@ function getAutoAssembleTargetPyeong(propertyType: string): number {
 }
 
 /**
+ * 기준 필지 풀에서 서로 다른 입지·장점을 가진 최대 3개의 추천 합필 조합(추천 1, 2, 3) 생성
+ */
+function buildRecommendedBundles(
+  parcels: NearbyParcelItem[],
+  propertyType: string
+): RecommendedParcelBundle[] {
+  if (parcels.length === 0) return [];
+
+  const targetSqm = getAutoAssembleTargetPyeong(propertyType) * 3.3058;
+  const withCenter = parcels.map((p) => ({
+    parcel: p,
+    center: getPolygonCenter(p.polygonMeters),
+  }));
+
+  const assembleFromSeed = (seed: { parcel: NearbyParcelItem; center: { x: number; y: number } }) => {
+    const sorted = [...withCenter].sort((a, b) => {
+      const da =
+        (a.center.x - seed.center.x) ** 2 + (a.center.y - seed.center.y) ** 2;
+      const db =
+        (b.center.x - seed.center.x) ** 2 + (b.center.y - seed.center.y) ** 2;
+      return da - db;
+    });
+    const picked: NearbyParcelItem[] = [];
+    let accSqm = 0;
+    for (const item of sorted) {
+      picked.push(item.parcel);
+      accSqm += item.parcel.areaSqm;
+      if (accSqm >= targetSqm) break;
+    }
+    return {
+      pnuList: picked.map((p) => p.pnu),
+      totalPyeong: Math.round(accSqm / 3.3058),
+      picked,
+    };
+  };
+
+  const bundles: RecommendedParcelBundle[] = [];
+  const usedSignatures = new Set<string>();
+  const toSignature = (pnuList: string[]) => [...pnuList].sort().join(',');
+
+  // 추천 1: 대표 지번 최인접 핵심 구역
+  const byOrigin = [...withCenter].sort(
+    (a, b) =>
+      a.center.x * a.center.x +
+      a.center.y * a.center.y -
+      (b.center.x * b.center.x + b.center.y * b.center.y)
+  );
+  const seed1 = byOrigin[0];
+  const res1 = assembleFromSeed(seed1);
+  usedSignatures.add(toSignature(res1.pnuList));
+  bundles.push({
+    rank: 1,
+    keyword: '핵심 중심지',
+    summary: '대표 지번 바로 인접 · 개발 호재 및 도로·생활권 접근성 최우수',
+    pnuList: res1.pnuList,
+    totalPyeong: res1.totalPyeong,
+  });
+
+  // 추천 2: 토지비 절감(저지가 우선) 또는 외곽 대안 블록
+  const nonSeed1 = withCenter.filter((w) => w.parcel.pnu !== seed1.parcel.pnu);
+  if (nonSeed1.length > 0) {
+    const withPrice = nonSeed1.filter(
+      (w) => w.parcel.officialPricePerPyeongManwon != null && w.parcel.officialPricePerPyeongManwon > 0
+    );
+    const seed2Candidates =
+      withPrice.length > 0
+        ? [...withPrice].sort(
+            (a, b) =>
+              (a.parcel.officialPricePerPyeongManwon || 999999) -
+              (b.parcel.officialPricePerPyeongManwon || 999999)
+          )
+        : [...nonSeed1].sort((a, b) => {
+            const da = (a.center.x - seed1.center.x) ** 2 + (a.center.y - seed1.center.y) ** 2;
+            const db = (b.center.x - seed1.center.x) ** 2 + (b.center.y - seed1.center.y) ** 2;
+            return db - da;
+          });
+
+    for (const cand of seed2Candidates) {
+      const res2 = assembleFromSeed(cand);
+      const sig = toSignature(res2.pnuList);
+      if (!usedSignatures.has(sig)) {
+        usedSignatures.add(sig);
+        const hasPriceAdvantage = withPrice.length > 0;
+        bundles.push({
+          rank: 2,
+          keyword: hasPriceAdvantage ? '토지비 절감' : '대안 블록',
+          summary: hasPriceAdvantage
+            ? '주변 대비 낮은 공시지가 · 초기 매입비 절감 및 사업 수익성 우수'
+            : '인접 대안 구역 · 1안과 분리된 블록으로 매입 협상 대안 확보',
+          pnuList: res2.pnuList,
+          totalPyeong: res2.totalPyeong,
+        });
+        break;
+      }
+    }
+  }
+
+  // 추천 3: 대필지 위주 (필지 수·지주 수 최소화)
+  if (nonSeed1.length > 0) {
+    const byLargest = [...nonSeed1].sort((a, b) => b.parcel.areaSqm - a.parcel.areaSqm);
+    for (const cand of byLargest) {
+      const res3 = assembleFromSeed(cand);
+      const sig = toSignature(res3.pnuList);
+      if (!usedSignatures.has(sig)) {
+        usedSignatures.add(sig);
+        const nextRank = (bundles.length + 1) as 2 | 3;
+        bundles.push({
+          rank: nextRank,
+          keyword: '대필지·매입수월',
+          summary: '대형 필지 위주 구성 · 소유주·필지 수 최소화로 토지 작업 유리',
+          pnuList: res3.pnuList,
+          totalPyeong: res3.totalPyeong,
+        });
+        break;
+      }
+    }
+  }
+
+  return bundles;
+}
+
+/**
  * 브이월드 지적도 터치 합필 + AI 자동 가설계 도면 + 예상 사업수지 패널
  */
 export default function MassingPlanner({ data }: MassingPlannerProps) {
@@ -70,6 +200,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
   // 주변 인접 필지 목록 & 터치 합필 선택 상태
   const [nearbyParcels, setNearbyParcels] = useState<NearbyParcelItem[]>([]);
   const [selectedPnus, setSelectedPnus] = useState<string[]>([]);
+  const [activeBundleRank, setActiveBundleRank] = useState<number | null>(null);
   const [isLoadingNearby, setIsLoadingNearby] = useState<boolean>(false);
 
   // 사업수지 계산기 입력값
@@ -124,25 +255,21 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         setNearbyParcels(list);
 
         if (list.length > 0) {
-          // 중심 좌표(0,0) 기준 거리순 정렬
-          const sortedByDist = [...list].sort((a, b) => {
-            const ca = getPolygonCenter(a.polygonMeters);
-            const cb = getPolygonCenter(b.polygonMeters);
-            return ca.x * ca.x + ca.y * ca.y - (cb.x * cb.x + cb.y * cb.y);
-          });
-
           if (data.isRecommendedAutoAssemble) {
-            const targetSqm = getAutoAssembleTargetPyeong(propertyType) * 3.3058;
-            const picked: string[] = [];
-            let accSqm = 0;
-            for (const p of sortedByDist) {
-              picked.push(p.pnu);
-              accSqm += p.areaSqm;
-              if (accSqm >= targetSqm) break;
+            const bundles = buildRecommendedBundles(list, propertyType);
+            if (bundles.length > 0) {
+              setSelectedPnus(bundles[0].pnuList);
+              setActiveBundleRank(bundles[0].rank);
             }
-            setSelectedPnus(picked);
           } else {
+            // 중심 좌표(0,0) 기준 거리순 정렬 후 첫 필지 선택
+            const sortedByDist = [...list].sort((a, b) => {
+              const ca = getPolygonCenter(a.polygonMeters);
+              const cb = getPolygonCenter(b.polygonMeters);
+              return ca.x * ca.x + ca.y * ca.y - (cb.x * cb.x + cb.y * cb.y);
+            });
             setSelectedPnus([sortedByDist[0].pnu]);
+            setActiveBundleRank(null);
           }
         }
       })
@@ -157,6 +284,11 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
       cancelled = true;
     };
   }, [vworld?.lat, vworld?.lng, propertyType, data.isRecommendedAutoAssemble]);
+
+  const recommendedBundles = useMemo(
+    () => buildRecommendedBundles(nearbyParcels, propertyType),
+    [nearbyParcels, propertyType]
+  );
 
   const selectedParcelObjects = useMemo(
     () => nearbyParcels.filter((p) => selectedPnus.includes(p.pnu)),
@@ -203,6 +335,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
   );
 
   const handleToggleParcel = (pnu: string) => {
+    setActiveBundleRank(null);
     setSelectedPnus((prev) => {
       if (prev.includes(pnu)) {
         if (prev.length <= 1) return prev; // 최소 1필지는 유지
@@ -277,6 +410,63 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
             : '표준 필지 모드'}
         </span>
       </div>
+
+      {/* 추천 합필 부지 1~3안 선택 (추천 후보지 진입 또는 다필지 조회 시) */}
+      {recommendedBundles.length > 0 && (data.isRecommendedAutoAssemble || nearbyParcels.length >= 4) && (
+        <div className="rounded-xl border border-emerald-500/30 bg-[#0F172A]/80 p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-extrabold text-emerald-300">
+              추천 합필 부지 1~3안 (누르면 지도와 예상 수익이 바뀝니다)
+            </span>
+            <span className="text-[11px] text-slate-400">
+              목표 면적 {getAutoAssembleTargetPyeong(propertyType).toLocaleString('ko-KR')}평 기준
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            {recommendedBundles.map((bundle) => {
+              const isActive = activeBundleRank === bundle.rank;
+              return (
+                <button
+                  key={bundle.rank}
+                  type="button"
+                  onClick={() => {
+                    setSelectedPnus(bundle.pnuList);
+                    setActiveBundleRank(bundle.rank);
+                  }}
+                  className={`w-full flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition ${
+                    isActive
+                      ? 'border-emerald-400 bg-emerald-500/20 shadow-sm'
+                      : 'border-[#334155] bg-[#1E293B] hover:border-slate-500'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className={`rounded-lg px-2 py-0.5 text-xs font-extrabold ${
+                        isActive
+                          ? 'bg-emerald-500 text-slate-950'
+                          : 'bg-slate-700 text-slate-200'
+                      }`}
+                    >
+                      추천 {bundle.rank}
+                    </span>
+                    <span className="text-xs font-extrabold text-white tabular-nums">
+                      {bundle.pnuList.length}필지 · {bundle.totalPyeong.toLocaleString('ko-KR')}평
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span className="rounded-md border border-sky-400/40 bg-sky-500/15 px-2 py-0.5 text-[11px] font-bold text-sky-300 shrink-0">
+                      #{bundle.keyword}
+                    </span>
+                    <span className="text-xs text-slate-300 truncate sm:whitespace-normal">
+                      {bundle.summary}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* 인터랙티브 주변 필지 터치 합필 SVG 도면 */}
       <div className="relative rounded-2xl border border-[#334155] bg-[#0B1220] p-3 overflow-hidden space-y-2">
