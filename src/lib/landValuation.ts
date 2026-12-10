@@ -58,7 +58,7 @@ export function calculateMaxLandPrice(
 
   const maxLandPricePerPyeong = Math.max(
     50,
-    Math.round(residualPerFloorPyeong * effectiveFarRatio * 1.15 * usableLandRatio * financeFactor)
+    Math.round(residualPerFloorPyeong * effectiveFarRatio * usableLandRatio * financeFactor)
   );
 
   const asking = Math.max(1, input.askingLandPricePerPyeong);

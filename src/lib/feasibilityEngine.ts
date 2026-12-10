@@ -37,18 +37,18 @@ export function getDefaultBuildCostPerPyeong(propertyType: PropertyType = 'apt_l
   switch (propertyType) {
     case 'apt_large':
     case 'apt_small':
-      return 820; // 아파트 평당 820만원
+      return 780; // 아파트 실무 표준 도급공사비 평당 780만원 (지하포함 1.18배 환산 시 지상기준 약 920만원)
     case 'villa':
     case 'house':
       return 700;
     case 'factory_warehouse':
       return 480;
     case 'data_center':
-      return 1350; // 특수 전력·냉각 설비 포함
+      return 1450; // 특수 수변전·UPS·냉각 설비 포함
     case 'land':
       return 550;
     default:
-      return 800;
+      return 780;
   }
 }
 
@@ -67,7 +67,7 @@ export function calculateProjectFeasibility(
     pType === 'apt_large' || pType === 'apt_small'
       ? 1.18
       : pType === 'data_center'
-      ? 1.22
+      ? 1.2
       : pType === 'villa'
       ? 1.08
       : pType === 'factory_warehouse'
@@ -80,7 +80,8 @@ export function calculateProjectFeasibility(
   const totalRevenueManwon = grossFloorPyeong * input.salePricePerFloorPyeongManwon;
   const landCostManwon = massing.grossLandPyeong * input.landPricePerPyeongManwon;
   const constructionCostManwon = totalBuildPyeong * input.buildCostPerFloorPyeongManwon;
-  const indirectRate = (input.indirectAndFinanceRatePercent ?? 18) / 100;
+  // 브릿지·PF 금융이자 + 취득세·설계·분양경비·신탁수수료 실무 표준 20%
+  const indirectRate = (input.indirectAndFinanceRatePercent ?? 20) / 100;
   const indirectAndFinanceManwon = Math.round(
     (landCostManwon + constructionCostManwon) * indirectRate
   );
@@ -95,7 +96,7 @@ export function calculateProjectFeasibility(
 
   let verdict: FeasibilityResult['verdict'] = '적정';
   if (profitMarginPercent >= 15) verdict = '우수';
-  else if (profitMarginPercent < 6) verdict = '부족';
+  else if (profitMarginPercent < 8) verdict = '부족';
 
   return {
     totalRevenueEok: toEok(totalRevenueManwon),

@@ -107,9 +107,9 @@ export function resolveZoningRule(
 export function getDefaultLandPyeongByType(propertyType: PropertyType = 'apt_large'): number {
   switch (propertyType) {
     case 'apt_large':
-      return 12000;
+      return 20000;
     case 'apt_small':
-      return 2500;
+      return 5000;
     case 'villa':
       return 200;
     case 'house':
@@ -224,31 +224,40 @@ export function buildMassingSimulation(params: {
   );
   const maxTotalFloorAreaPyeong = Math.round(maxTotalFloorAreaSqm / 3.3058);
 
-  // 예상 층수: 용적률 / 건폐율 기반 또는 용도지역 상한 중 현실적 값
+  // 예상 층수: 아파트는 동간거리·조경으로 실질 건폐율 약 30% 수준만 활용하므로 이에 맞춰 산출
+  const isApartment = propertyType === 'apt_large' || propertyType === 'apt_small';
+  const effectiveCoverage = isApartment
+    ? Math.max(14, zoningRule.coverageLimitPercent * 0.3)
+    : Math.max(20, zoningRule.coverageLimitPercent * 0.7);
   const impliedFloors = Math.max(
     1,
-    Math.round(zoningRule.farLimitPercent / Math.max(15, zoningRule.coverageLimitPercent * 0.45))
+    Math.round(zoningRule.farLimitPercent / effectiveCoverage)
   );
   const estimatedFloors = Math.min(zoningRule.typicalFloors, Math.max(2, impliedFloors));
 
-  // 예상 세대수 (아파트 84㎡ 공급 112㎡ 기준, 빌라 60㎡ 기준, 단독 1~4가구)
+  // 예상 세대수: 지상 용적률 적용 연면적(전용+주거공용) 기준 부대공용 6% 제외 후 산출
   const unitSupplySqm =
-    propertyType === 'villa' ? 62 : propertyType === 'house' ? 95 : 112;
+    propertyType === 'villa' ? 72 : propertyType === 'house' ? 130 : 112;
+  const netSaleEfficiency = propertyType === 'villa' ? 0.95 : 0.94;
   const estimatedHouseholds =
     propertyType === 'land' ||
     propertyType === 'factory_warehouse' ||
     propertyType === 'data_center'
       ? 0
-      : Math.max(1, Math.round((maxTotalFloorAreaSqm * 0.78) / unitSupplySqm));
+      : propertyType === 'house'
+      ? Math.min(4, Math.max(1, Math.round(maxTotalFloorAreaSqm / unitSupplySqm)))
+      : Math.max(1, Math.round((maxTotalFloorAreaSqm * netSaleEfficiency) / unitSupplySqm));
 
-  // 주차장법 시행령 [별표 1] 시설별 법정 부설주차장 설치기준 반영
+  // 주차장법 시행령 [별표 1] 및 실무 심의 기준 반영
   let requiredParkingSpaces: number;
   if (estimatedHouseholds > 0) {
     const ratioPerHousehold =
       propertyType === 'apt_large'
-        ? 1.35
+        ? 1.4
         : propertyType === 'apt_small'
-        ? 1.15
+        ? 1.2
+        : propertyType === 'house'
+        ? 1.5
         : 1.0;
     requiredParkingSpaces = Math.round(estimatedHouseholds * ratioPerHousehold);
   } else if (propertyType === 'factory_warehouse') {

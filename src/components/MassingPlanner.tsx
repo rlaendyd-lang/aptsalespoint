@@ -195,8 +195,15 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
   const vworld = data.officialData?.vworldLandInfo;
   const propertyType = data.propertyType || 'apt_large';
 
-  const [donationRate, setDonationRate] = useState<number>(
-    propertyType === 'apt_large' || propertyType === 'apt_small' ? 15 : 5
+  const getDefaultDonationRate = (pt: string) =>
+    pt === 'apt_large' || pt === 'apt_small'
+      ? 15
+      : pt === 'factory_warehouse' || pt === 'data_center'
+      ? 5
+      : 0;
+
+  const [donationRate, setDonationRate] = useState<number>(() =>
+    getDefaultDonationRate(propertyType)
   );
   const [customPyeong, setCustomPyeong] = useState<number>(() =>
     getDefaultLandPyeongByType(propertyType)
@@ -238,7 +245,13 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
 
   // 지역 또는 부동산 유형이 바뀔 때 입력값 리셋
   useEffect(() => {
-    setDonationRate(propertyType === 'apt_large' || propertyType === 'apt_small' ? 15 : 5);
+    setDonationRate(
+      propertyType === 'apt_large' || propertyType === 'apt_small'
+        ? 15
+        : propertyType === 'factory_warehouse' || propertyType === 'data_center'
+        ? 5
+        : 0
+    );
     setCustomPyeong(getDefaultLandPyeongByType(propertyType));
     setLandPerPyeong(defaultLandPerPyeong);
     setSalePerPyeong(defaultSalePerPyeong);
