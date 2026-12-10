@@ -84,8 +84,17 @@ export function applyDeterministicCalibration(
         notes.push(`[빌라] 전세가율 ${ratio}% (보통 수준 · 0점)`);
       }
     }
-  } else if (propertyType === 'land' || propertyType === 'factory_warehouse') {
-    const tag = propertyType === 'factory_warehouse' ? '[공장·물류]' : '[토지]';
+  } else if (
+    propertyType === 'land' ||
+    propertyType === 'factory_warehouse' ||
+    propertyType === 'data_center'
+  ) {
+    const tag =
+      propertyType === 'data_center'
+        ? '[데이터센터·AI]'
+        : propertyType === 'factory_warehouse'
+        ? '[공장·물류]'
+        : '[토지]';
     if (
       officialData?.landAvgPerPyeongManwon &&
       vworldInfo?.officialLandPricePerPyeongManwon &&
@@ -143,7 +152,24 @@ export function applyDeterministicCalibration(
     const transit = vworldInfo.nearbyMeasuredFacilities.find((f) => f.category === '교통');
     const nimby = vworldInfo.nearbyMeasuredFacilities.find((f) => f.category === '기피시설');
 
-    if (propertyType === 'apt_small' || propertyType === 'villa') {
+    if (propertyType === 'data_center') {
+      // 데이터센터는 변전소 인접이 핵심 전력 호재(+3점), 초등학교 초근접은 전자파·소음 민원 감점(-3점)
+      const substation = vworldInfo.nearbyMeasuredFacilities.find((f) =>
+        f.name.includes('변전소')
+      );
+      if (substation && substation.distanceMeters <= 2000) {
+        locDelta += 3;
+        notes.push(
+          `[데이터센터 전력] 브이월드 실측 ${substation.name} ${substation.distanceMeters}m (전력 계통 연계 유리 +3점)`
+        );
+      }
+      if (school && school.distanceMeters <= 350) {
+        locDelta -= 3;
+        notes.push(
+          `[데이터센터 민원] ${school.name} ${school.distanceMeters}m 초근접 (전자파·소음 민원 위험 -3점)`
+        );
+      }
+    } else if (propertyType === 'apt_small' || propertyType === 'villa') {
       if (transit && transit.distanceMeters <= 500) {
         locDelta += 2;
         notes.push(`브이월드 실측 ${transit.name} ${transit.distanceMeters}m (초역세권 500m 이내 +2점)`);
@@ -162,13 +188,24 @@ export function applyDeterministicCalibration(
       }
     }
 
-    if (nimby && nimby.distanceMeters <= 1000) {
+    if (nimby && nimby.distanceMeters <= 1000 && propertyType !== 'data_center') {
       locDelta -= 2;
       notes.push(`브이월드 실측 기피시설(${nimby.name}) ${nimby.distanceMeters}m 근접 (입지 -2점)`);
     }
 
     // 3. 브이월드 용도지역 & 인허가 규제지역 채점
-    if (propertyType === 'factory_warehouse') {
+    if (propertyType === 'data_center') {
+      const zoneText = vworldInfo.landUseZones.join(' ');
+      if (/공업|상업|유통|계획관리/.test(zoneText)) {
+        policyDelta += 3;
+        notes.push(`[데이터센터 법령 적합] 용도지역(${zoneText}) 방송통신시설 설치 허용 (+3점)`);
+      } else if (/주거|보전|농림|자연녹지|자연환경/.test(zoneText)) {
+        policyDelta -= 8;
+        notes.push(
+          `[법령 부적격 경고] 용도지역(${zoneText}) 데이터센터 인허가 불가/엄격 제한 (-8점)`
+        );
+      }
+    } else if (propertyType === 'factory_warehouse') {
       const zoneText = vworldInfo.landUseZones.join(' ');
       if (/공업|계획관리|유통/.test(zoneText)) {
         policyDelta += 3;
@@ -190,10 +227,16 @@ export function applyDeterministicCalibration(
 
     if (vworldInfo.regulatoryAlerts && vworldInfo.regulatoryAlerts.length > 0) {
       const penalty =
-        propertyType === 'land' || propertyType === 'factory_warehouse' ? 4 : 2;
+        propertyType === 'data_center'
+          ? 8
+          : propertyType === 'land' || propertyType === 'factory_warehouse'
+          ? 4
+          : 2;
       policyDelta -= penalty;
       notes.push(
-        `브이월드 규제지역(${vworldInfo.regulatoryAlerts.join(', ')}) 확인 · 인허가 주의 (정책 -${penalty}점)`
+        `브이월드 규제지역(${vworldInfo.regulatoryAlerts.join(', ')}) 확인 · ${
+          propertyType === 'data_center' ? '법령상 설치 불가/부적격 위험' : '인허가 주의'
+        } (정책 -${penalty}점)`
       );
     }
   }
@@ -216,7 +259,8 @@ export function applyDeterministicCalibration(
   if (
     officialData?.aging20PlusRatioPercent != null &&
     propertyType !== 'land' &&
-    propertyType !== 'factory_warehouse'
+    propertyType !== 'factory_warehouse' &&
+    propertyType !== 'data_center'
   ) {
     const aging = officialData.aging20PlusRatioPercent;
     if (propertyType === 'villa') {

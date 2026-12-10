@@ -134,11 +134,20 @@ export async function POST(request: NextRequest) {
       : '';
     const histBenchmarks = getHistoricalBenchmarksPrompt(areaScope);
 
+    const isDataCenterFocus = focus.includes('데이터센터') || focus.includes('AI');
+    const dataCenterRuleBlock = isDataCenterFocus
+      ? `\n[데이터센터·AI시설 엄격 법령 준수 필터 (필수)]
+- 반드시 국토계획법·건축법상 데이터센터(방송통신시설) 설치가 법적으로 허용된 용도지역(준공업·일반공업·도시첨단산단·상업·허용 계획관리지역)만 추천하세요.
+- 개발제한구역(그린벨트), 상수원보호구역, 군사보호구역, 전용주거/1종주거, 학교 300m 이내 등 법령 위반·민원 불가 지역은 절대 제외하세요.
+- 분산에너지 특별법 전력계통영향평가 통과 가능성(변전소·송전망 여유, 비수도권 전력 특구 또는 산단)과 공업용수·통신망 확보가 검증된 곳만 선정하세요.`
+      : '';
+
     const ai = new GoogleGenAI({ apiKey });
     const prompt = `당신은 대한민국 부동산 개발·토지 투자·분양성 전문 애널리스트입니다.
 대상 권역: "${areaScope}"
 탐색 전략: "${focus}"
 ${pulseNote}
+${dataCenterRuleBlock}
 
 ${histBenchmarks}
 

@@ -55,7 +55,9 @@ function extractXmlItems(
     const block = m[1];
     const amtMatch = block.match(/<dealAmount>\s*([^<]+?)\s*<\/dealAmount>/);
     const areaMatch =
-      propertyType === 'land' || propertyType === 'factory_warehouse'
+      propertyType === 'land' ||
+      propertyType === 'factory_warehouse' ||
+      propertyType === 'data_center'
         ? block.match(/<dealArea>\s*([^<]+?)\s*<\/dealArea>/)
         : propertyType === 'house'
         ? block.match(/<totalFloorAr>\s*([^<]+?)\s*<\/totalFloorAr>/) ||
@@ -90,6 +92,11 @@ function getTradeEndpoint(propertyType: PropertyType): { url: string; label: str
         url: 'https://apis.data.go.kr/1613000/RTMSDataSvcSHTrade/getRTMSDataSvcSHTrade',
         label: '단독·다가구 실거래가',
       };
+    case 'data_center':
+      return {
+        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade',
+        label: '데이터센터·AI 부지(토지) 실거래가',
+      };
     case 'factory_warehouse':
       return {
         url: 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade',
@@ -116,6 +123,7 @@ function getRentEndpoint(propertyType: PropertyType): string | null {
       return 'https://apis.data.go.kr/1613000/RTMSDataSvcSHRent/getRTMSDataSvcSHRent';
     case 'land':
     case 'factory_warehouse':
+    case 'data_center':
       return null;
     default:
       return 'https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent';
@@ -149,9 +157,18 @@ async function fetchSingleMonthTradeAvg(
     const trades = extractXmlItems(xmlText, propertyType);
     if (trades.length === 0) return null;
 
-    if (propertyType === 'land' || propertyType === 'factory_warehouse') {
-      // 토지 및 공장·물류창고 부지는 1평(3.3058㎡)당 가격(만원) 계산
-      const minArea = propertyType === 'factory_warehouse' ? 150 : 30;
+    if (
+      propertyType === 'land' ||
+      propertyType === 'factory_warehouse' ||
+      propertyType === 'data_center'
+    ) {
+      // 토지, 공장·물류, 데이터센터 부지는 1평(3.3058㎡)당 가격(만원) 계산
+      const minArea =
+        propertyType === 'data_center'
+          ? 300
+          : propertyType === 'factory_warehouse'
+          ? 150
+          : 30;
       const perPyeongList = trades
         .filter((t) => t.area >= minArea && t.area <= 50000)
         .map((t) => (t.dealAmount / t.area) * 3.3058);
@@ -338,6 +355,7 @@ export async function fetchOfficialPublicData(
   const jeonseRatioPercent =
     propertyType !== 'land' &&
     propertyType !== 'factory_warehouse' &&
+    propertyType !== 'data_center' &&
     tradeAvg84 &&
     jeonseAvg84 &&
     tradeAvg84 > 0

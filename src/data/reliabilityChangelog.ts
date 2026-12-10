@@ -99,6 +99,18 @@ export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
 export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
   {
     date: '2026-12-10',
+    version: 'v3.4',
+    title: '데이터센터·AI시설 전용 법령 준수 & 전력·민원 채점 추가',
+    impactBadge: '7대 유형 · 법령 필터',
+    items: [
+      '데이터센터·AI 인프라 부지 유형 추가 및 국토부 중대형 부지(300㎡+) 10년 실거래 연동',
+      '주거·보전·농림·그린벨트·상수원·군사보호구역 법령 부적격 시 -8점 대폭 감점 차단',
+      '변전소 2km 이내 전력 연계 가점(+3점) 및 학교 350m 이내 전자파·소음 민원 감점(-3점)',
+      '유망 후보지 추천에 [데이터센터·AI시설 (법령 적합·전력 여유·비주거)] 전용 탐색 추가',
+    ],
+  },
+  {
+    date: '2026-12-10',
     version: 'v3.3',
     title: '공장 및 물류창고 부지 전용 10년 실거래·용도지역 채점 추가',
     impactBadge: '6대 전 유형 확장',
