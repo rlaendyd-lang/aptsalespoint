@@ -59,8 +59,8 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
     );
   };
 
-  const minMonthStr = `${now.getFullYear() - 5}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const maxMonthStr = `${now.getFullYear() + 5}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const minMonthStr = `${now.getFullYear() - 10}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const maxMonthStr = `${now.getFullYear() + 10}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
   return (
     <section className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 shadow-lg space-y-4">
@@ -72,10 +72,10 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
           </div>
           <div>
             <h3 className="text-sm font-bold text-white">
-              과거 5년 · 미래 예측 시계열 (6개월 단위)
+              과거 10년 · 미래 10년 예측 시계열 (총 20년 궤적)
             </h3>
             <p className="text-[11px] text-slate-400">
-              {data.region}의 5년 전 궤적과 지정 미래 시점 예측 점수
+              {data.region}의 10년 전 실거래·청약 궤적과 향후 10년 예측 점수
             </p>
           </div>
         </div>
@@ -108,11 +108,13 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
         {/* 빠른 시점 선택 칩 */}
         <div className="flex flex-wrap gap-1.5">
           {[
-            { label: '+6개월', months: 6 },
+            { label: '-10년', months: -120 },
+            { label: '-5년', months: -60 },
             { label: '+1년', months: 12 },
-            { label: '+2년', months: 24 },
             { label: '+3년', months: 36 },
             { label: '+5년', months: 60 },
+            { label: '+7년', months: 84 },
+            { label: '+10년', months: 120 },
           ].map((btn) => (
             <button
               key={btn.label}
@@ -208,7 +210,7 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
             <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
             <XAxis
               dataKey="label"
-              interval={1}
+              interval={3}
               tick={{ fill: '#94A3B8', fontSize: 10 }}
             />
             <YAxis domain={[20, 100]} tick={{ fill: '#94A3B8', fontSize: 10 }} />

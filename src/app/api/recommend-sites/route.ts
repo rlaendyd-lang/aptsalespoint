@@ -30,6 +30,7 @@ const RECOMMEND_SCHEMA = {
           'representativeLot',
           'currentScore',
           'futureScore5Y',
+          'futureScore10Y',
           'scoreJumpReason',
           'recommendedPrice84',
           'catalystSummary',
@@ -56,6 +57,10 @@ const RECOMMEND_SCHEMA = {
           futureScore5Y: {
             type: 'number',
             description: '5년 뒤 공시·인프라·수급 개선 반영 예상 점수 (80~90점대)',
+          },
+          futureScore10Y: {
+            type: 'number',
+            description: '10년 뒤 장기 도시계획·광역교통·배후수요 성숙 반영 예상 점수 (85~95점대)',
           },
           scoreJumpReason: {
             type: 'string',
@@ -144,7 +149,8 @@ Google Search와 위 [실제 청약홈 2020~2026 과거 이력 데이터]를 바
 [핵심 기준]
 1. currentScore: 현재 엄격 루브릭(입지30+가격30+정책20+심리20) + 과거 실데이터 추이 합산 기준 현실 점수 (45~68점대).
 2. futureScore5Y: 5년 뒤 공시·인프라·수급 개선 완료 시 예상 점수 (80~90점대).
-3. scoreJumpReason: 현재는 낮지만 5년 뒤 80점 이상으로 오르는 구체적 공시·인프라 근거 및 과거 유사 반등 지역 비교 (2문장 이내 간결히).
+3. futureScore10Y: 10년 뒤 장기 도시기본계획·광역교통망·배후수요 정착 시 예상 점수 (85~95점대).
+4. scoreJumpReason: 현재는 낮지만 5~10년 뒤 80점 이상으로 오르는 구체적 공시·인프라 근거 및 과거 유사 반등 지역 비교 (2문장 이내 간결히).
 4. 반드시 1,000세대 이상 대단지(1.5만~2만평+) 가용지 일대 선정 + 토지이음 조회용 중심 대표 지번(representativeLot) 제시.`;
 
     let sites: RecommendedSite[] = [];

@@ -115,7 +115,7 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
                 1,200건 백테스팅 신뢰도 검증 &amp; 책정 기준
               </h2>
               <p className="text-[11px] text-slate-400">
-                동일 루브릭(30/30/20/20) 기준 분양 5년 전~분양 시점 시계열 검증
+                동일 루브릭(30/30/20/20) 기준 분양 10년 전~분양 시점 시계열 검증
               </p>
             </div>
           </div>
@@ -400,10 +400,10 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
                 </div>
               </div>
 
-              {/* 5년 전 ~ 분양 시점 6개월 단위 평균 점수 궤적 */}
+              {/* 10년 전 ~ 분양 시점 1년 단위 평균 점수 궤적 */}
               <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 space-y-2.5">
                 <h3 className="text-sm font-bold text-white">
-                  5년 시계열(-5년 → 분양) 패턴별 평균 점수 궤적
+                  10년 시계열(-10년 → 분양) 패턴별 평균 점수 궤적
                 </h3>
                 <div className="h-56 w-full rounded-xl bg-[#0F172A]/80 p-2.5">
                   <ResponsiveContainer width="100%" height="100%">

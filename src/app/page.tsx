@@ -176,7 +176,7 @@ export default function HomePage() {
       region: string,
       forceRefresh = false,
       lotAddress = '',
-      futureOverride?: { targetScore: number; catalyst: string }
+      futureOverride?: { targetScore: number; catalyst: string; targetScore10Y?: number }
     ) => {
       const cleanRegion = region.trim();
       if (!cleanRegion) return;
@@ -197,7 +197,20 @@ export default function HomePage() {
             const entry = cacheObj[cacheKey];
             if (entry && Date.now() - entry.cachedAt < CLIENT_CACHE_TTL_MS) {
               const mergedCached: RegionAnalysisResult = futureOverride
-                ? { ...entry.data, forecast5Y: futureOverride, isCached: true }
+                ? {
+                    ...entry.data,
+                    forecast5Y: {
+                      targetScore: futureOverride.targetScore,
+                      catalyst: futureOverride.catalyst,
+                    },
+                    forecast10Y: futureOverride.targetScore10Y
+                      ? {
+                          targetScore: futureOverride.targetScore10Y,
+                          catalyst: futureOverride.catalyst,
+                        }
+                      : entry.data.forecast10Y,
+                    isCached: true,
+                  }
                 : { ...entry.data, isCached: true };
               setCurrentData(mergedCached);
               setAnalysisCacheMap((prev) => ({
@@ -244,7 +257,19 @@ export default function HomePage() {
         }
 
         const result: RegionAnalysisResult = futureOverride
-          ? { ...payload.result, forecast5Y: futureOverride }
+          ? {
+              ...payload.result,
+              forecast5Y: {
+                targetScore: futureOverride.targetScore,
+                catalyst: futureOverride.catalyst,
+              },
+              forecast10Y: futureOverride.targetScore10Y
+                ? {
+                    targetScore: futureOverride.targetScore10Y,
+                    catalyst: futureOverride.catalyst,
+                  }
+                : payload.result.forecast10Y,
+            }
           : payload.result;
         setCurrentData(result);
         setAnalysisCacheMap((prev) => ({ ...prev, [result.region]: result }));
@@ -441,7 +466,7 @@ export default function HomePage() {
               >
                 <span className="flex items-center gap-2">
                   <CalendarClock className="h-5 w-5 text-violet-400" />
-                  과거 5년 · 미래 점수 보기
+                  과거 10년 · 미래 10년 점수 보기
                 </span>
                 {showTimeline ? (
                   <ChevronUp className="h-5 w-5" />

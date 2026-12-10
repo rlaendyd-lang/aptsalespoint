@@ -9,6 +9,7 @@ export const REGION_ANALYSIS_JSON_SCHEMA = {
     'summary',
     'scores',
     'forecast5Y',
+    'forecast10Y',
     'crossBorderCompetitors',
     'schoolCapacity',
     'positiveInfraFactors',
@@ -93,6 +94,20 @@ export const REGION_ANALYSIS_JSON_SCHEMA = {
         catalyst: {
           type: 'string',
           description: '5년 뒤 점수가 상승/유지/하락하는 핵심 공시·인프라·수급 근거 1~2문장',
+        },
+      },
+    },
+    forecast10Y: {
+      type: 'object',
+      required: ['targetScore', 'catalyst'],
+      properties: {
+        targetScore: {
+          type: 'number',
+          description: '10년 뒤(2036년) 장기 도시기본계획·국가철도망·배후수요 성숙 반영 예상 종합 점수 (0~100)',
+        },
+        catalyst: {
+          type: 'string',
+          description: '10년 뒤 장기 도시계획·광역교통·인구구조 반영 핵심 근거 1~2문장',
         },
       },
     },

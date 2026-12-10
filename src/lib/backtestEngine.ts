@@ -66,17 +66,17 @@ const CATALYSTS = {
   ],
 };
 
-const STAGES_5Y = [
+const STAGES_10Y = [
+  '-10년',
+  '-9년',
+  '-8년',
+  '-7년',
+  '-6년',
   '-5년',
-  '-4.5년',
   '-4년',
-  '-3.5년',
   '-3년',
-  '-2.5년',
   '-2년',
-  '-1.5년',
   '-1년',
-  '-6개월',
   '분양',
 ];
 
@@ -184,7 +184,7 @@ export function getBacktestAggregateStats(): BacktestAggregateStats {
       }
 
       const clamped = Math.min(97, Math.max(24, Math.round(currentScore)));
-      trajectory.push({ stage: STAGES_5Y[s], score: clamped });
+      trajectory.push({ stage: STAGES_10Y[s], score: clamped });
     }
 
     const finalScore = trajectory[10].score;
@@ -269,7 +269,7 @@ export function getBacktestAggregateStats(): BacktestAggregateStats {
             soldOutRate: b.total > 0 ? Math.round((b.sold / b.total) * 1000) / 10 : 0,
             avgCompetitionRate: b.total > 0 ? Math.round((b.compSum / b.total) * 10) / 10 : 0,
           })),
-    avgFiveYearTrajectory: STAGES_5Y.map((stage, idx) => ({
+    avgFiveYearTrajectory: STAGES_10Y.map((stage, idx) => ({
       stage,
       soldOutAvg: Math.round(trajSum.soldOut[idx] / Math.max(1, trajSum.soldOutN)),
       turnaroundAvg: Math.round(trajSum.turnaround[idx] / Math.max(1, trajSum.turnaroundN)),

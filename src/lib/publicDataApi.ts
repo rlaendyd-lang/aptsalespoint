@@ -194,8 +194,20 @@ export async function fetchOfficialPublicData(
     };
   }
 
-  // 최근 확정월 매매 + 전세 + 과거 1~5년 동월 매매(총 7개 요청) 병렬 조회
-  const targetYears = [baseYear, baseYear - 1, baseYear - 2, baseYear - 3, baseYear - 4, baseYear - 5];
+  // 최근 확정월 매매 + 전세 + 과거 1~10년 동월 매매(총 11개 연도) 병렬 조회
+  const targetYears = [
+    baseYear,
+    baseYear - 1,
+    baseYear - 2,
+    baseYear - 3,
+    baseYear - 4,
+    baseYear - 5,
+    baseYear - 6,
+    baseYear - 7,
+    baseYear - 8,
+    baseYear - 9,
+    baseYear - 10,
+  ];
   const [results, jeonseAvg84] = await Promise.all([
     Promise.all(
       targetYears.map(async (yr) => {

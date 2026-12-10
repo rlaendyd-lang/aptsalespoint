@@ -34,7 +34,7 @@ interface RecommendSitesModalProps {
   onClose: () => void;
   onSelectRegion: (
     region: string,
-    futureOverride?: { targetScore: number; catalyst: string }
+    futureOverride?: { targetScore: number; catalyst: string; targetScore10Y?: number }
   ) => void;
 }
 
@@ -914,6 +914,11 @@ export default function RecommendSitesModal({
                           >
                             5년 뒤 {site.futureScore5Y}점 ({scoreDiff >= 0 ? `+${scoreDiff}` : scoreDiff}▲)
                           </span>
+                          {site.futureScore10Y && (
+                            <span className="rounded-xl border border-violet-400/50 bg-violet-500/15 px-2.5 py-1 text-xs font-extrabold text-violet-200">
+                              10년 뒤 {site.futureScore10Y}점
+                            </span>
+                          )}
                         </div>
                         <span className="text-[11px] text-slate-400">
                           ※ 정밀 분석 시 현재 점수는 실시간 4단계 데이터로 재계산됩니다
@@ -956,6 +961,7 @@ export default function RecommendSitesModal({
                           onSelectRegion(site.region, {
                             targetScore: site.futureScore5Y,
                             catalyst: site.scoreJumpReason,
+                            targetScore10Y: site.futureScore10Y,
                           });
                           onClose();
                         }}

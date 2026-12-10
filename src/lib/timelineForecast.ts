@@ -50,8 +50,8 @@ function formatOffsetLabel(monthOffset: number): string {
 }
 
 /**
- * 지역 분석 데이터를 기반으로 과거 5년(-60m) ~ 현재(0m) ~ 미래 5년(+60m)까지
- * 6개월 단위 21개 시점의 점수 변화 및 미래 예측 궤적을 생성합니다.
+ * 지역 분석 데이터를 기반으로 과거 10년(-120m) ~ 현재(0m) ~ 미래 10년(+120m)까지
+ * 6개월 단위 41개 시점의 점수 변화 및 미래 예측 궤적을 생성합니다.
  */
 export function buildFiveYearTimelineAndForecast(
   data: RegionAnalysisResult,
@@ -97,7 +97,7 @@ export function buildFiveYearTimelineAndForecast(
 
   const points: HalfYearTrajectoryPoint[] = [];
 
-  // 미래 10개 시점(6개월~60개월)의 연도별 실제 인프라·공고·입주물량 이벤트 사전 매핑
+  // 미래 20개 시점(6개월~120개월, +10년)의 연도별 실제 인프라·공고·입주물량 이벤트 사전 매핑
   const infraItems = data.tab1Infra.infraItems || [];
   const sources = data.sources || [];
   const supplyByYear = new Map<number, { households: number; appropriateDemand: number }>();
@@ -121,7 +121,7 @@ export function buildFiveYearTimelineAndForecast(
   }
 
   const futureMetas: FutureStepMeta[] = [];
-  for (let offset = 6; offset <= 60; offset += 6) {
+  for (let offset = 6; offset <= 120; offset += 6) {
     const ym = formatYearMonth(baseDate, offset);
     const pointYear = Number(ym.slice(0, 4));
     const stepIdx = offset / 6; // 1 ~ 10
@@ -188,6 +188,9 @@ export function buildFiveYearTimelineAndForecast(
       if (offset === 60 && data.forecast5Y?.catalyst) {
         milestoneTag = '5년 목표 도달';
         catalyst = data.forecast5Y.catalyst;
+      } else if (offset === 120 && data.forecast10Y?.catalyst) {
+        milestoneTag = '10년 장기 목표';
+        catalyst = data.forecast10Y.catalyst;
       } else if (offset <= 12) {
         milestoneTag = supplyImproving ? '수급 정상화' : '단기 물량 소화';
         catalyst = supplyImproving
@@ -198,14 +201,21 @@ export function buildFiveYearTimelineAndForecast(
         catalyst = infraNames[0]
           ? `${infraNames[0]} 추진 가시화 및 ${supplyImproving ? '신규 공급 감소' : '공급 균형 탐색'}`
           : '핵심 인프라 단계별 공정 진척 반영';
-      } else {
+      } else if (offset <= 60) {
         milestoneTag = '배후 수요 성숙';
         catalyst =
           data.forecast5Y?.catalyst ||
           '중장기 산업·교통 인프라 정착 및 배후 주거 수요 성숙기 전망';
+      } else {
+        milestoneTag = '10년 장기 성장';
+        catalyst =
+          data.forecast10Y?.catalyst ||
+          '2035/2040 도시기본계획 및 광역교통망 정착에 따른 장기 주거지 성숙 구간';
       }
     } else if (offset === 60 && data.forecast5Y?.catalyst) {
       catalyst = `${catalyst} · ${data.forecast5Y.catalyst}`;
+    } else if (offset === 120 && data.forecast10Y?.catalyst) {
+      catalyst = `${catalyst} · ${data.forecast10Y.catalyst}`;
     }
 
     futureMetas.push({
@@ -218,30 +228,34 @@ export function buildFiveYearTimelineAndForecast(
     });
   }
 
-  const totalFutureWeight = futureMetas.reduce((acc, m) => acc + m.weight, 0) || 1;
-  let runningWeight = 0;
+  const totalWeight1To5 =
+    futureMetas.slice(0, 10).reduce((acc, m) => acc + m.weight, 0) || 1;
+  const totalWeight6To10 =
+    futureMetas.slice(10, 20).reduce((acc, m) => acc + m.weight, 0) || 1;
+  let runningWeight1To5 = 0;
+  let runningWeight6To10 = 0;
 
-  // 국토부 과거 5년 연도별 실거래가 추이 맵
+  // 국토부 과거 10년 연도별 실거래가 추이 맵
   const tradeByYear = new Map<number, { avg84: number; count: number }>();
   for (const pt of data.officialData?.yearlyTradeAvg84 || []) {
     tradeByYear.set(pt.year, { avg84: pt.avg84, count: pt.count });
   }
   const latestTradeAvg84 = data.officialData?.aptTradeAvg84 || 0;
 
-  for (let offset = -60; offset <= 60; offset += 6) {
+  for (let offset = -120; offset <= 120; offset += 6) {
     const yearMonth = formatYearMonth(baseDate, offset);
     const pointYear = Number(yearMonth.slice(0, 4));
     const label = formatOffsetLabel(offset);
 
     if (offset < 0) {
-      // 과거 5년: 실제 청약홈 연도별 데이터 + 국토부 연도별 실거래가 추이 합산 반영
-      const stepsBack = Math.abs(offset) / 6; // 1 ~ 10
-      const locDelta = Math.round(stepsBack * (avgInfraProgress > 60 ? 0.55 : 0.35));
-      const policyDelta = Math.round(stepsBack * (curPolicy >= 14 ? 0.45 : 0.25));
+      // 과거 10년: 실제 청약홈 연도별 데이터 + 국토부 10년 연도별 실거래가 추이 합산 반영
+      const stepsBack = Math.abs(offset) / 6; // 1 ~ 20
+      const locDelta = Math.min(11, Math.round(stepsBack * (avgInfraProgress > 60 ? 0.45 : 0.28)));
+      const policyDelta = Math.min(7, Math.round(stepsBack * (curPolicy >= 14 ? 0.32 : 0.2)));
       let priceDelta = unsoldDecreasing
-        ? Math.round(stepsBack * 0.25)
-        : -Math.round(stepsBack * 0.2);
-      let sentDelta = Math.round(stepsBack * 0.3);
+        ? Math.min(6, Math.round(stepsBack * 0.2))
+        : -Math.min(5, Math.round(stepsBack * 0.16));
+      let sentDelta = Math.min(6, Math.round(stepsBack * 0.22));
 
       const realTradeYear = tradeByYear.get(pointYear);
       if (realTradeYear && latestTradeAvg84 > 0) {
@@ -352,11 +366,11 @@ export function buildFiveYearTimelineAndForecast(
         sourceUrl: sources[0]?.url,
       });
     } else {
-      // 미래 6개월 ~ +5년(+60개월) 예측 (연도별 실제 인프라·수급 이벤트 가중치 연동)
-      const stepsForward = offset / 6; // 1 ~ 10
+      // 미래 6개월 ~ +10년(+120개월) 예측 (1~5년차: forecast5Y, 6~10년차: forecast10Y 연동)
+      const stepsForward = offset / 6; // 1 ~ 20
       const meta = futureMetas[stepsForward - 1];
-      runningWeight += meta.weight;
       const forecast5Y = data.forecast5Y;
+      const forecast10Y = data.forecast10Y;
 
       let loc = curLoc;
       let price = curPrice;
@@ -365,9 +379,24 @@ export function buildFiveYearTimelineAndForecast(
       let total = curTotal;
 
       if (forecast5Y && Number.isFinite(forecast5Y.targetScore)) {
-        const clampedTarget = Math.min(96, Math.max(20, Math.round(forecast5Y.targetScore)));
-        const progress = stepsForward === 10 ? 1 : runningWeight / totalFutureWeight;
-        const targetTotal = Math.round(curTotal + (clampedTarget - curTotal) * progress);
+        const clampedTarget5Y = Math.min(96, Math.max(20, Math.round(forecast5Y.targetScore)));
+        const clampedTarget10Y =
+          forecast10Y && Number.isFinite(forecast10Y.targetScore)
+            ? Math.min(98, Math.max(20, Math.round(forecast10Y.targetScore)))
+            : Math.min(96, clampedTarget5Y + (clampedTarget5Y >= 80 ? 3 : 2));
+
+        let targetTotal: number;
+        if (stepsForward <= 10) {
+          runningWeight1To5 += meta.weight;
+          const progress = stepsForward === 10 ? 1 : runningWeight1To5 / totalWeight1To5;
+          targetTotal = Math.round(curTotal + (clampedTarget5Y - curTotal) * progress);
+        } else {
+          runningWeight6To10 += meta.weight;
+          const progress = stepsForward === 20 ? 1 : runningWeight6To10 / totalWeight6To10;
+          targetTotal = Math.round(
+            clampedTarget5Y + (clampedTarget10Y - clampedTarget5Y) * progress
+          );
+        }
         const delta = targetTotal - curTotal;
 
         const caps = [
@@ -476,7 +505,7 @@ export function predictScoreForTargetDate(
 } {
   const rawOffset =
     (targetYear - baseDate.getFullYear()) * 12 + (targetMonth - (baseDate.getMonth() + 1));
-  const clampedOffset = Math.min(60, Math.max(-60, rawOffset));
+  const clampedOffset = Math.min(120, Math.max(-120, rawOffset));
 
   // 가장 가까운 6개월 포인트 또는 선형 보간
   let lower = timeline[0];

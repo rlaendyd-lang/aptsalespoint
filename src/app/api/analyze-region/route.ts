@@ -269,9 +269,10 @@ ${histPromptBlock}
 [Step 3: 인프라] 철도(GTX, 국가철도망), 고속도로, 산업단지, 대학·병원·대형상권 등 핵심 앵커 시설 착공/준공 일정
 [Step 4: 언론 보도자료 & 커뮤니티 여론] 최근 3개월 부동산 뉴스·지자체 보도자료(긍정/부정 논조) 및 수요자 커뮤니티(호갱노노, 네이버 부동산 카페, 아실 등) 핵심 이슈·고분양가 비판/흥행 기대 여론 추출
 
-[5년 뒤(2031년) 예상 점수(forecast5Y) 필수 산출]
+[5년 뒤(2031년) 및 10년 뒤(2036년) 예상 점수(forecast5Y, forecast10Y) 필수 산출]
 - 현재 시점 점수(scores.totalScore)와 별개로, 이 지역에 확정·추진 중인 국가산단·철도·고속도로 개통, 도시개발 완공 및 향후 입주 물량 소화를 반영한 **5년 뒤 예상 점수(forecast5Y.targetScore)**와 **핵심 근거(forecast5Y.catalyst)**를 현실적으로 산출하세요.
-- 예: 현재 비역세권·미성숙으로 55~62점이라도 용인 반도체 국가산단이나 GTX/철도·신도시 착공이 확정된 지역이라면 5년 뒤 82~90점으로 상승할 수 있습니다. 반대로 추가 호재가 없으면 +2~+5점 수준으로 유지됩니다.
+- 또한 2035/2040 도시기본계획, 제5차 국가철도망, 노후계획도시·신도시 2단계 성숙 및 장기 배후수요 변화를 반영한 **10년 뒤(2036년) 장기 예상 점수(forecast10Y.targetScore)**와 **핵심 근거(forecast10Y.catalyst)**도 함께 산출하세요.
+- 예: 현재 비역세권·미성숙으로 55~62점이라도 용인 반도체 국가산단이나 GTX/철도·신도시 착공이 확정된 지역이라면 5년 뒤 82~88점, 10년 뒤 88~93점으로 성숙할 수 있습니다. 반대로 추가 호재가 없으면 +2~+5점 수준으로 유지됩니다.
 
 [행정구역 경계 밖 실질 경쟁 생활권 비교(crossBorderCompetitors) 필수 작성]
 - 수요자는 행정구역이 아니라 생활권으로 움직입니다. "${region}" 반경 5~10km 내에 행정구역(타 시/군/구)이 다르더라도 실제로 수요가 겹쳐 경쟁하는 신도시·택지·신축 단지 2~3곳(예: 안성 원곡면 -> 평택 브레인시티·고덕, 용인 이동읍 -> 화성 동탄2 등)의 84㎡ 가격과 거리, 경쟁력 우위/열위를 작성하고 priceSupply 점수에 반영하세요.
@@ -420,6 +421,12 @@ ${histPromptBlock}
       sanitized.forecast5Y = {
         targetScore: Math.min(96, Math.max(20, Math.round(sanitized.forecast5Y.targetScore))),
         catalyst: sanitized.forecast5Y.catalyst,
+      };
+    }
+    if (sanitized.forecast10Y) {
+      sanitized.forecast10Y = {
+        targetScore: Math.min(98, Math.max(20, Math.round(sanitized.forecast10Y.targetScore))),
+        catalyst: sanitized.forecast10Y.catalyst,
       };
     }
     sanitized.sources = sources.length > 0 ? sources : sanitized.sources;

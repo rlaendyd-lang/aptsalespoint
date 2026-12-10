@@ -228,6 +228,11 @@ export interface RegionAnalysisResult {
     targetScore: number;
     catalyst: string;
   };
+  /** 10년 뒤 장기 도시기본계획·국가철도망·배후수요 성숙 반영 예상 점수 및 근거 */
+  forecast10Y?: {
+    targetScore: number;
+    catalyst: string;
+  };
   /** 행정구역 경계 밖 실질 경쟁 생활권 비교 */
   crossBorderCompetitors?: CrossBorderCompetitor[];
   /** 초등학교 신설·배정 및 학군 수용 진단 */
@@ -247,7 +252,7 @@ export interface RegionAnalysisResult {
     /** 20년 이상 노후 아파트 거래 비율 (%) - 갈아타기 수요 지표 */
     aging20PlusRatioPercent?: number | null;
     sourceLabel: string;
-    /** 과거 5년 연도별 국토부 실거래 84㎡ 환산 평균가 */
+    /** 과거 10년 연도별 국토부 실거래 84㎡ 환산 평균가 */
     yearlyTradeAvg84?: Array<{ year: number; avg84: number; count: number }>;
     /** 브이월드 공간정보 API 실측 용도지역, 공시지가, 규제지역 및 시설 직선거리 */
     vworldLandInfo?: {
@@ -357,11 +362,11 @@ export interface ScoringRubricItem {
   minusFactors: string[];
 }
 
-/** 5년 전 ~ 현재 ~ 미래 6개월 단위 시계열 포인트 */
+/** 10년 전 ~ 현재 ~ 미래 10년 6개월 단위 시계열 포인트 */
 export interface HalfYearTrajectoryPoint {
-  /** 시점 라벨 (예: '-5년', '-4.5년', ..., '현재', '+6개월', '+1년', '+2년') */
+  /** 시점 라벨 (예: '-10년', '-5년', ..., '현재', '+5년', '+10년') */
   label: string;
-  /** 현재 기준 개월 오프셋 (-60 ~ +60) */
+  /** 현재 기준 개월 오프셋 (-120 ~ +120) */
   monthOffset: number;
   /** 해당 시점 연월 (예: '2021.12', '2026.12', '2028.12') */
   yearMonth: string;
@@ -506,6 +511,8 @@ export interface RecommendedSite {
   currentScore: number;
   /** 5년 뒤 정부 공시·인프라 반영 예상 점수 (예: 83) */
   futureScore5Y: number;
+  /** 10년 뒤 장기 도시계획·배후수요 성숙 반영 예상 점수 (예: 88) */
+  futureScore10Y?: number;
   /** 현재 점수가 낮지만 5년 뒤 80점+로 오르는 핵심 근거 */
   scoreJumpReason: string;
   recommendedPrice84: string;

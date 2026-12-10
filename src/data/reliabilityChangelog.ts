@@ -36,12 +36,12 @@ export const CURRENT_RELIABILITY_OVERVIEW = {
 export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
   {
     id: 'molit-trade-api',
-    title: '1. 전국 250+ 시군구 국토부 실거래가 & 과거 5년 연도별 추이 API',
+    title: '1. 전국 250+ 시군구 국토부 실거래가 & 과거 10년 연도별 추이 API',
     sourceOrg: '국토교통부 · 공공데이터포털',
-    syncCycle: '조회 시 최근 확정월 + 과거 5년 동월 병렬 호출',
-    weightRole: '가격·수급(30점) 및 과거 5년 궤적 실데이터 고정',
+    syncCycle: '조회 시 최근 확정월 + 과거 10년(2016~2026) 동월 병렬 호출',
+    weightRole: '가격·수급(30점) 및 과거 10년 사이클 실데이터 고정',
     description:
-      '전국 250여 개 시군구 법정동 코드를 통해 최근 실거래가와 과거 5년 연도별 실거래 변동률을 직접 조회해 점수 궤적에 반영합니다.',
+      '전국 250여 개 시군구 법정동 코드를 통해 최근 매매·전세 실거래가와 과거 10년 연도별 실거래 변동률을 직접 조회해 점수 궤적에 반영합니다.',
     reliabilityLevel: '공식 확정치',
   },
   {
@@ -86,17 +86,28 @@ export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
   },
   {
     id: 'future-milestone-supply',
-    title: '6. 연도별 입주 물량·인프라 준공 연동 5년 미래 예측 & 토지 역산',
-    sourceOrg: '향후 3년 입주물량 + 사업 조건/토지이음',
-    syncCycle: '6개월 단위 10년 궤적 실시간 계산',
-    weightRole: '미래 5년 점수 + 분상제/세대수/기부채납·이자 보정',
+    title: '6. 연도별 입주 물량·인프라 준공 연동 10년 미래 예측 & 토지 역산',
+    sourceOrg: '향후 3년 입주물량 + 5년·10년 도시계획/토지이음',
+    syncCycle: '6개월 단위 20년(-10년~+10년) 궤적 실시간 계산',
+    weightRole: '미래 5~10년 점수 + 분상제/세대수/기부채납·이자 보정',
     description:
-      '입주 물량 과잉(적정 수요 1.25배↑) 구간은 보수적으로, 물량 해소·인프라 준공 연도는 탄력적으로 반영하며 토지 매입가는 기부채납·금융이자까지 차감합니다.',
+      '입주 물량 과잉(적정 수요 1.25배↑) 구간은 보수적으로, 물량 해소·인프라 준공 연도와 10년 장기 도시계획은 탄력적으로 반영합니다.',
     reliabilityLevel: '계량 보정',
   },
 ];
 
 export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
+  {
+    date: '2026-12-10',
+    version: 'v3.0',
+    title: '과거 10년 실거래 사이클 & 미래 10년 장기 예측 전면 개편',
+    impactBadge: '20년 장기 체계',
+    items: [
+      '국토부 실거래가 API 조회 범위를 5년에서 과거 10년(2016~2026년 전체 사이클)으로 확대',
+      '시계열 타임머신 및 백테스팅 궤적을 -10년 ~ 현재 ~ +10년(총 20년 궤적)으로 개편',
+      '정밀 분석 및 유망 후보지 추천에 5년 뒤(2031년) + 10년 뒤(2036년) 장기 예측 점수 동시 산출',
+    ],
+  },
   {
     date: '2026-12-09',
     version: 'v2.9',
