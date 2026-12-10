@@ -142,7 +142,7 @@ export default function AccessPage() {
         </form>
 
         <div className="mt-6 pt-5 border-t border-slate-800 text-center text-xs text-slate-400 space-y-1">
-          <p>한 번 인증하시면 같은 기기에서 영구적으로 자동 유지됩니다.</p>
+          <p>발급받으신 사용키(영구 또는 7일 이용권)에 따라 이용 기간이 자동 적용됩니다.</p>
           <p>사용키를 분실하셨거나 추가 발급이 필요하시면 관리자에게 문의해 주세요.</p>
         </div>
       </div>

@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   AUTH_COOKIE_NAME,
   AUTH_COOKIE_TTL_SEC,
+  WEEKLY_COOKIE_TTL_SEC,
   createAccessAuthToken,
   getSigningSecret,
-  isValidAccessKey,
+  resolveAccessKeyType,
 } from '@/lib/accessAuth';
 
 // 무작위 대입(브루트포스) 방지를 위한 IP별 실패 횟수 기록 (1분당 최대 10회)
@@ -46,7 +47,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!isValidAccessKey(rawKey)) {
+    const keyType = resolveAccessKeyType(rawKey);
+    if (!keyType) {
       return NextResponse.json(
         { ok: false, error: '유효하지 않은 사용키입니다. 관리자에게 발급받은 5자리 키를 확인해 주세요.' },
         { status: 401 }
@@ -54,15 +56,17 @@ export async function POST(request: NextRequest) {
     }
 
     const secret = getSigningSecret();
-    const token = await createAccessAuthToken(rawKey, secret);
+    const token = await createAccessAuthToken(rawKey, secret, keyType);
+    const cookieMaxAge =
+      keyType === 'weekly' ? WEEKLY_COOKIE_TTL_SEC : AUTH_COOKIE_TTL_SEC;
 
-    const response = NextResponse.json({ ok: true });
+    const response = NextResponse.json({ ok: true, keyType });
     response.cookies.set(AUTH_COOKIE_NAME, token, {
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',
       path: '/',
-      maxAge: AUTH_COOKIE_TTL_SEC,
+      maxAge: cookieMaxAge,
     });
 
     return response;
