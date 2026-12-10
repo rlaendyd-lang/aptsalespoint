@@ -101,6 +101,65 @@ async function geocodeWithVWorld(
       // 다음 타입 시도
     }
   }
+
+  // getCoord 실패 시 V-World Search API(지번 -> 장소/행정구역명)로 2차·3차 좌표 조회
+  for (const searchCfg of [
+    { type: 'address', category: 'parcel' },
+    { type: 'place', category: '' },
+  ]) {
+    try {
+      const params = new URLSearchParams({
+        service: 'search',
+        request: 'search',
+        version: '2.0',
+        crs: 'EPSG:4326',
+        size: '1',
+        page: '1',
+        query: fullAddress,
+        type: searchCfg.type,
+        format: 'json',
+        key: apiKey,
+        domain: DEFAULT_DOMAIN,
+      });
+      if (searchCfg.category) {
+        params.set('category', searchCfg.category);
+      }
+
+      const res = await fetch(`https://api.vworld.kr/req/search?${params.toString()}`, {
+        signal: AbortSignal.timeout(3000),
+        cache: 'no-store',
+      });
+      if (!res.ok) continue;
+
+      const json = (await res.json()) as {
+        response?: {
+          status?: string;
+          result?: {
+            items?: Array<{
+              title?: string;
+              point?: { x?: string; y?: string };
+            }>;
+          };
+        };
+      };
+
+      const item = json.response?.result?.items?.[0];
+      if (json.response?.status === 'OK' && item?.point) {
+        const lng = Number(item.point.x);
+        const lat = Number(item.point.y);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          return {
+            lat,
+            lng,
+            refinedAddress: item.title || fullAddress,
+          };
+        }
+      }
+    } catch {
+      // 다음 검색 시도
+    }
+  }
+
   return null;
 }
 
@@ -403,10 +462,29 @@ export async function fetchVWorldLandSnapshot(
     return lot;
   });
 
-  const primaryAddress = expandedLots[0] ? `${region} ${expandedLots[0]}` : region;
+  // region 끝 토큰(예: "용두리")과 lot 앞 토큰(예: "용두리 755")이 중복되지 않도록 결합
+  const combineAddress = (baseRegion: string, lotStr?: string) => {
+    if (!lotStr) return baseRegion;
+    const regionTail = baseRegion.trim().split(/\s+/).pop() || '';
+    const lotHead = lotStr.trim().split(/\s+/)[0] || '';
+    if (regionTail && lotHead && regionTail === lotHead) {
+      const rest = lotStr.trim().slice(lotHead.length).trim();
+      return rest ? `${baseRegion} ${rest}` : baseRegion;
+    }
+    return `${baseRegion} ${lotStr}`;
+  };
+
+  const primaryAddress = expandedLots[0] ? combineAddress(region, expandedLots[0]) : region;
   let geo = await geocodeWithVWorld(apiKey, primaryAddress);
   if (!geo && expandedLots.length > 0) {
     geo = await geocodeWithVWorld(apiKey, region);
+  }
+  if (!geo) {
+    // 읍·면·리 단위 검색이 실패하면 상위 시/군/구 단위(앞 2~3토큰)로 fallback
+    const tokens = region.trim().split(/\s+/);
+    if (tokens.length >= 3) {
+      geo = await geocodeWithVWorld(apiKey, tokens.slice(0, 3).join(' '));
+    }
   }
   if (!geo) return null;
 

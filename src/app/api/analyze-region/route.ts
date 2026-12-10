@@ -177,12 +177,40 @@ export async function POST(request: NextRequest) {
 
     // 1. 24시간 캐시 확인 (메모리//tmp -> Supabase DB 순차 조회)
     if (!forceRefresh) {
+      const enrichVworldIfMissing = async (
+        item: NonNullable<ReturnType<typeof getCachedRegionAnalysis>>
+      ) => {
+        if (!item.officialData?.vworldLandInfo?.lat) {
+          const vw = await fetchVWorldLandSnapshot(region, lotAddress || undefined).catch(() => null);
+          if (vw) {
+            const updated: typeof item = {
+              ...item,
+              officialData: {
+                ...(item.officialData || {
+                  lawdCd: '',
+                  dealYmd: '',
+                  aptTradeAvg84: null,
+                  aptTradeCount: 0,
+                  sourceLabel: '브이월드 지적·공간정보',
+                  recentTrades: [],
+                }),
+                vworldLandInfo: vw,
+              },
+            };
+            setCachedRegionAnalysis(cacheKey, updated);
+            return updated;
+          }
+        }
+        return item;
+      };
+
       const cached = getCachedRegionAnalysis(cacheKey);
       if (cached) {
+        const enriched = await enrichVworldIfMissing(cached);
         const history = getRegionHistory(region);
         return NextResponse.json(
           encryptPayload({
-            result: cached,
+            result: enriched,
             history,
           })
         );
@@ -190,10 +218,11 @@ export async function POST(request: NextRequest) {
 
       const dbCached = await getRegionCacheFromDb(cacheKey);
       if (dbCached) {
-        setCachedRegionAnalysis(cacheKey, dbCached.data);
+        const enriched = await enrichVworldIfMissing(dbCached.data);
+        setCachedRegionAnalysis(cacheKey, enriched);
         return NextResponse.json(
           encryptPayload({
-            result: dbCached.data,
+            result: enriched,
             history: dbCached.history,
           })
         );
