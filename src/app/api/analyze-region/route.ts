@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { encryptPayload } from '@/lib/payloadCipher';
+
+export const preferredRegion = 'icn1';
 import {
   getCachedRegionAnalysis,
   getRegionHistory,

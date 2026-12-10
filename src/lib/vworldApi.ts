@@ -73,7 +73,7 @@ async function geocodeWithVWorld(
       });
 
       const res = await fetch(`https://api.vworld.kr/req/address?${params.toString()}`, {
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.timeout(6500),
         cache: 'no-store',
       });
       if (!res.ok) continue;
@@ -126,7 +126,7 @@ async function geocodeWithVWorld(
       }
 
       const res = await fetch(`https://api.vworld.kr/req/search?${params.toString()}`, {
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.timeout(6500),
         cache: 'no-store',
       });
       if (!res.ok) continue;
@@ -236,7 +236,7 @@ async function fetchRegulatoryZones(
           size: '2',
         });
         const res = await fetch(`https://api.vworld.kr/req/data?${params.toString()}`, {
-          signal: AbortSignal.timeout(2500),
+          signal: AbortSignal.timeout(6500),
           cache: 'no-store',
         });
         if (!res.ok) return null;
@@ -283,7 +283,7 @@ async function fetchOfficialLandPriceAndPolygon(
     });
 
     const res = await fetch(`https://api.vworld.kr/req/data?${params.toString()}`, {
-      signal: AbortSignal.timeout(2800),
+      signal: AbortSignal.timeout(6500),
       cache: 'no-store',
     });
     if (!res.ok) return null;
@@ -390,7 +390,7 @@ async function searchNearbyFacilities(
         });
 
         const res = await fetch(`https://api.vworld.kr/req/search?${params.toString()}`, {
-          signal: AbortSignal.timeout(2800),
+          signal: AbortSignal.timeout(6500),
           cache: 'no-store',
         });
         if (!res.ok) return [];

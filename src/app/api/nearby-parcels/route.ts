@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { encryptPayload } from '@/lib/payloadCipher';
 
+export const preferredRegion = 'icn1';
+
 export interface NearbyParcelItem {
   pnu: string;
   jibun: string;
@@ -85,7 +87,7 @@ export async function GET(request: NextRequest) {
     });
 
     const res = await fetch(`https://api.vworld.kr/req/data?${params.toString()}`, {
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(6500),
       cache: 'no-store',
     });
 

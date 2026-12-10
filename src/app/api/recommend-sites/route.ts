@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
+
+export const preferredRegion = 'icn1';
 import {
   findHistoricalRegionStats,
   getHistoricalBenchmarksPrompt,
