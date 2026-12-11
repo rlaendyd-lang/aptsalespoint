@@ -280,7 +280,9 @@ export async function POST(request: NextRequest) {
     const histRecord = findHistoricalRegionStats(region);
     const histAdj = histRecord ? getHistoricalScoreAdjustment(histRecord) : null;
 
-    const officialPromptBlock = officialData?.aptTradeAvg84
+    const officialPromptBlock = officialData?.landAvgPerPyeongManwon
+      ? `[국토부 토지·부지 실거래가 정밀 집계치 (${officialData.dealYmd})]\n- 개발용지 평당 기준가: ${officialData.landAvgPerPyeongManwon.toLocaleString('ko-KR')}만 원/평 (${officialData.landFilterNote || '읍면동·개발용지 우선'})\n- 참고: 삼성·하이닉스 국가산단 등 대형 개발호재 및 토지거래허가구역 지역은 실거래 신고 시차와 임야·농지 혼입으로 인해 실제 현장 중개 호가가 국토부 과거 평균보다 20~50% 이상 높게 형성될 수 있습니다. 반드시 Google Search로 최근 3개월 현장 매물·평당 호가를 확인해 실제 호가 수준을 defaultTargetPrice84 및 nearbyNewAvg84에 반영하고 실거래 평균과의 괴리를 설명하세요.`
+      : officialData?.aptTradeAvg84
       ? `[국토부 아파트 매매·전세 실거래가 Open API 직접 조회 확정치 (${officialData.dealYmd})]\n최근 실거래 ${officialData.aptTradeCount}건 기준 전용 84㎡ 환산 평균 매매 실거래가는 ${officialData.aptTradeAvg84.toLocaleString('ko-KR')}만 원${
           officialData.aptJeonseAvg84
             ? `, 전세 평균 ${officialData.aptJeonseAvg84.toLocaleString('ko-KR')}만 원 (실제 전세가율 ${officialData.jeonseRatioPercent}%)`
@@ -621,6 +623,8 @@ ${histPromptBlock}
       aptTradeCount: officialData?.aptTradeCount ?? 0,
       aptJeonseAvg84: officialData?.aptJeonseAvg84 ?? null,
       landAvgPerPyeongManwon: officialData?.landAvgPerPyeongManwon ?? null,
+      landRawAvgPerPyeongManwon: officialData?.landRawAvgPerPyeongManwon ?? null,
+      landFilterNote: officialData?.landFilterNote ?? null,
       jeonseRatioPercent: officialData?.jeonseRatioPercent ?? null,
       tradeVolumeChangePercent: officialData?.tradeVolumeChangePercent ?? null,
       aging20PlusRatioPercent: officialData?.aging20PlusRatioPercent ?? null,

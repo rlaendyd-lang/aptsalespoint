@@ -160,6 +160,14 @@ export default function DetailTabs({ data }: DetailTabsProps) {
           <span className="mt-0.5 block text-sm sm:text-base font-extrabold text-emerald-600 tabular-nums truncate">
             {tradePriceDisplay}
           </span>
+          {data.officialData?.landFilterNote && (
+            <span
+              className="mt-0.5 block text-[10px] text-slate-400 truncate"
+              title={data.officialData.landFilterNote}
+            >
+              {data.officialData.landFilterNote}
+            </span>
+          )}
         </div>
         <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm">
           <span className="block text-[11px] font-semibold text-slate-500">전세가율</span>

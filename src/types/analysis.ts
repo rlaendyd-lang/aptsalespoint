@@ -263,8 +263,12 @@ export interface RegionAnalysisResult {
     aptTradeCount: number;
     /** 국토부 아파트 전세 실거래 84㎡ 환산 평균가 (만원) */
     aptJeonseAvg84?: number | null;
-    /** 토지 실거래 평당 평균가 (만원, 소규모 토지 유형 시) */
+    /** 토지 실거래 평당 평균가 (만원, 읍면동·개발용지·절사평균 반영) */
     landAvgPerPyeongManwon?: number | null;
+    /** 참고용 시군구 전체 토지 단순 평균 (임야·농지 포함, 만원) */
+    landRawAvgPerPyeongManwon?: number | null;
+    /** 토지 단가 필터링 기준 설명 */
+    landFilterNote?: string | null;
     /** 실제 전세가율 (%) */
     jeonseRatioPercent?: number | null;
     /** 전년 동월 대비 거래량 증감률 (%) */

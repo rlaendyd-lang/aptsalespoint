@@ -24,8 +24,12 @@ export interface OfficialPublicDataSnapshot {
   aptTradeCount: number;
   /** 국토부 전세 실거래 84㎡ 환산 평균가 (만원) */
   aptJeonseAvg84?: number | null;
-  /** 토지 실거래 평당 평균가 (만원, 소규모 토지 유형 시) */
+  /** 토지 실거래 평당 평균가 (만원, 읍면동·개발용지·절사평균 반영) */
   landAvgPerPyeongManwon?: number | null;
+  /** 참고용 시군구 전체 토지 단순 평균 (임야·농지 포함, 만원) */
+  landRawAvgPerPyeongManwon?: number | null;
+  /** 토지 단가 필터링 기준 설명 */
+  landFilterNote?: string | null;
   /** 실제 전세가율 (%) */
   jeonseRatioPercent?: number | null;
   /** 전년 동월 대비 거래량 증감률 (%) */
@@ -42,12 +46,136 @@ export function resolveLawdCode(region: string): { code: string; label: string }
   return resolveLawdCodeFromAll(region);
 }
 
-/** XML 태그 값 목록 추출 (유형별 면적 태그 대응) */
+interface ParsedTradeItem {
+  dealAmount: number;
+  area: number;
+  buildYear: number | null;
+  umdNm: string;
+  jimok: string;
+  isShareDeal: boolean;
+}
+
+/** 지역명에서 읍·면·동 이름을 추출합니다. */
+function extractTargetEmd(region: string): string | null {
+  const parts = region.trim().split(/\s+/).filter(Boolean);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    if (/(읍|면|동|가)$/.test(parts[i])) {
+      return parts[i];
+    }
+  }
+  return null;
+}
+
+const NON_DEVELOPABLE_JIMOK = ['도로', '하천', '구거', '제방', '묘지', '철도', '수도', '유지'];
+const DEVELOPABLE_PRIORITY_JIMOK = ['대', '공장', '창고', '잡종', '주유소', '주차장', '체육'];
+
+/**
+ * 토지·공장·상업·데이터센터 부지 평당가 계산:
+ * 1) 읍·면·동 매칭 우선
+ * 2) 지분거래 및 도로·하천 등 비개발 지목 제외
+ * 3) 대지·공장·잡종지 등 개발 가능 지목 우선 (임야·농지 저가 왜곡 차단)
+ * 4) 하위 20% 초저가(맹지·특수거래) 절사 평균
+ */
+function computeFilteredLandStats(
+  trades: ParsedTradeItem[],
+  propertyType: PropertyType,
+  targetEmd: string | null
+): {
+  avgPerPyeong: number;
+  rawAvgPerPyeong: number;
+  filterNote: string;
+} {
+  const minArea =
+    propertyType === 'data_center'
+      ? 300
+      : propertyType === 'factory_warehouse'
+      ? 150
+      : 30;
+
+  const sized = trades.filter((t) => t.area >= minArea && t.area <= 50000);
+  const baseList = sized.length > 0 ? sized : trades;
+  const rawRates = baseList.map((t) => (t.dealAmount / t.area) * 3.3058);
+  const rawAvgPerPyeong = Math.round(
+    rawRates.reduce((a, b) => a + b, 0) / rawRates.length
+  );
+
+  const noteParts: string[] = [];
+
+  // 1) 지분거래 & 도로·하천 등 비개발 지목 제거
+  let filtered = baseList.filter(
+    (t) =>
+      !t.isShareDeal &&
+      !NON_DEVELOPABLE_JIMOK.some((kw) => t.jimok.includes(kw))
+  );
+  if (filtered.length < 2) filtered = baseList;
+
+  // 2) 읍·면·동 필터
+  if (targetEmd) {
+    const emdPrefix = targetEmd.replace(/(읍|면|동|가)$/, '');
+    const emdMatched = filtered.filter(
+      (t) =>
+        t.umdNm &&
+        (t.umdNm.includes(targetEmd) || (emdPrefix.length >= 2 && t.umdNm.includes(emdPrefix)))
+    );
+    if (emdMatched.length >= 2) {
+      filtered = emdMatched;
+      noteParts.push(`${targetEmd} 실거래`);
+    } else {
+      noteParts.push('시군구 권역');
+    }
+  }
+
+  // 3) 개발 가능 지목(대·공장·창고·잡종지) 우선 필터
+  const devMatched = filtered.filter((t) =>
+    DEVELOPABLE_PRIORITY_JIMOK.some((kw) => t.jimok.includes(kw))
+  );
+  if (devMatched.length >= 2) {
+    filtered = devMatched;
+    noteParts.push('개발용지(대·공장·잡종지)');
+  } else {
+    // 임야/농지 제외 시도 (최소 2건 남을 때)
+    const nonForestFarm = filtered.filter(
+      (t) => t.jimok && !/^(임야|전|답)$/.test(t.jimok)
+    );
+    if (nonForestFarm.length >= 2) {
+      filtered = nonForestFarm;
+      noteParts.push('임야·농지 제외');
+    }
+  }
+
+  // 4) 하위 20% 초저가(맹지·특수저가) 절사 평균
+  const sortedRates = filtered
+    .map((t) => (t.dealAmount / t.area) * 3.3058)
+    .sort((a, b) => a - b);
+
+  let trimmed = sortedRates;
+  if (sortedRates.length >= 5) {
+    const cut = Math.floor(sortedRates.length * 0.2);
+    trimmed = sortedRates.slice(cut);
+    noteParts.push('하위 20% 맹지·저가 제외');
+  } else if (sortedRates.length >= 3) {
+    trimmed = sortedRates.slice(1);
+    noteParts.push('최저가 1건 제외');
+  }
+
+  const avgPerPyeong = Math.round(
+    trimmed.reduce((a, b) => a + b, 0) / trimmed.length
+  );
+
+  const filterNote =
+    noteParts.length > 0
+      ? `${noteParts.join(' · ')} 기준 (전체 단순평균 평당 ${rawAvgPerPyeong.toLocaleString('ko-KR')}만 원)`
+      : `시군구 평균 평당 ${rawAvgPerPyeong.toLocaleString('ko-KR')}만 원`;
+
+  return { avgPerPyeong, rawAvgPerPyeong, filterNote };
+}
+
+/** XML 태그 값 목록 추출 (유형별 면적·읍면동·지목·지분여부 태그 대응) */
 function extractXmlItems(
   xml: string,
   propertyType: PropertyType
-): Array<{ dealAmount: number; area: number; buildYear: number | null }> {
-  const results: Array<{ dealAmount: number; area: number; buildYear: number | null }> = [];
+): ParsedTradeItem[] {
+  const results: ParsedTradeItem[] = [];
   const itemRegex = /<item>([\s\S]*?)<\/item>/g;
   let m: RegExpExecArray | null;
 
@@ -67,16 +195,27 @@ function extractXmlItems(
           block.match(/<plottageAr>\s*([^<]+?)\s*<\/plottageAr>/)
         : block.match(/<excluUseAr>\s*([^<]+?)\s*<\/excluUseAr>/);
     const yearMatch = block.match(/<buildYear>\s*([^<]+?)\s*<\/buildYear>/);
+    const umdMatch = block.match(/<umdNm>\s*([^<]+?)\s*<\/umdNm>/);
+    const jimokMatch = block.match(/<jimok>\s*([^<]+?)\s*<\/jimok>/);
+    const shareMatch = block.match(/<shareDealingType>\s*([^<]+?)\s*<\/shareDealingType>/);
     if (!amtMatch || !areaMatch) continue;
 
     const dealAmount = Number(amtMatch[1].replace(/,/g, '').trim());
     const area = Number(areaMatch[1].trim());
     const buildYear = yearMatch ? Number(yearMatch[1].trim()) : null;
+    const umdNm = umdMatch ? umdMatch[1].trim() : '';
+    const jimok = jimokMatch ? jimokMatch[1].trim() : '';
+    const shareVal = shareMatch ? shareMatch[1].trim() : '';
+    const isShareDeal = Boolean(shareVal && shareVal !== 'N' && shareVal !== '-');
+
     if (Number.isFinite(dealAmount) && dealAmount > 0 && Number.isFinite(area) && area > 5) {
       results.push({
         dealAmount,
         area,
         buildYear: buildYear && Number.isFinite(buildYear) ? buildYear : null,
+        umdNm,
+        jimok,
+        isShareDeal,
       });
     }
   }
@@ -151,16 +290,20 @@ async function fetchSingleMonthTradeAvg(
   encodedKey: string,
   lawdCd: string,
   dealYmd: string,
-  propertyType: PropertyType
+  propertyType: PropertyType,
+  targetEmd: string | null = null,
+  numOfRows = 80
 ): Promise<{
   avg84: number;
   count: number;
   aging20PlusRatioPercent: number | null;
   landPerPyeong: number | null;
+  landRawPerPyeong?: number | null;
+  landFilterNote?: string | null;
 } | null> {
   try {
     const endpoint = getTradeEndpoint(propertyType);
-    const url = `${endpoint.url}?serviceKey=${encodedKey}&LAWD_CD=${lawdCd}&DEAL_YMD=${dealYmd}&numOfRows=60&pageNo=1`;
+    const url = `${endpoint.url}?serviceKey=${encodedKey}&LAWD_CD=${lawdCd}&DEAL_YMD=${dealYmd}&numOfRows=${numOfRows}&pageNo=1`;
 
     const res = await fetch(url, {
       method: 'GET',
@@ -179,23 +322,14 @@ async function fetchSingleMonthTradeAvg(
       propertyType === 'data_center' ||
       propertyType === 'commercial'
     ) {
-      // 토지, 공장·물류, 데이터센터 부지는 1평(3.3058㎡)당 가격(만원) 계산
-      const minArea =
-        propertyType === 'data_center'
-          ? 300
-          : propertyType === 'factory_warehouse'
-          ? 150
-          : 30;
-      const perPyeongList = trades
-        .filter((t) => t.area >= minArea && t.area <= 50000)
-        .map((t) => (t.dealAmount / t.area) * 3.3058);
-      const list = perPyeongList.length > 0 ? perPyeongList : trades.map((t) => (t.dealAmount / t.area) * 3.3058);
-      const avgPerPyeong = Math.round(list.reduce((a, b) => a + b, 0) / list.length);
+      const landStats = computeFilteredLandStats(trades, propertyType, targetEmd);
       return {
-        avg84: avgPerPyeong * 30, // 30평 기준 환산값으로 시계열 변동률 비교용
+        avg84: landStats.avgPerPyeong * 30, // 30평 기준 환산값으로 시계열 변동률 비교용
         count: trades.length,
         aging20PlusRatioPercent: null,
-        landPerPyeong: avgPerPyeong,
+        landPerPyeong: landStats.avgPerPyeong,
+        landRawPerPyeong: landStats.rawAvgPerPyeong,
+        landFilterNote: landStats.filterNote,
       };
     }
 
@@ -301,9 +435,17 @@ export async function fetchOfficialPublicData(
   const monthStr = String(prevMonth.getMonth() + 1).padStart(2, '0');
   const dealYmd = `${baseYear}${monthStr}`;
   const endpointInfo = getTradeEndpoint(propertyType);
+  const targetEmd = extractTargetEmd(region);
 
   if (!includeTenYearHistory) {
-    const latest = await fetchSingleMonthTradeAvg(encodedKey, lawd.code, dealYmd, propertyType);
+    const latest = await fetchSingleMonthTradeAvg(
+      encodedKey,
+      lawd.code,
+      dealYmd,
+      propertyType,
+      targetEmd,
+      120
+    );
     if (!latest) return null;
     return {
       lawdCd: lawd.code,
@@ -311,6 +453,8 @@ export async function fetchOfficialPublicData(
       aptTradeAvg84: latest.avg84,
       aptTradeCount: latest.count,
       landAvgPerPyeongManwon: latest.landPerPyeong,
+      landRawAvgPerPyeongManwon: latest.landRawPerPyeong ?? null,
+      landFilterNote: latest.landFilterNote ?? null,
       aging20PlusRatioPercent: latest.aging20PlusRatioPercent,
       sourceLabel: `국토교통부 ${endpointInfo.label} API (${lawd.label} · ${dealYmd})`,
     };
@@ -332,9 +476,16 @@ export async function fetchOfficialPublicData(
 
   const [results, jeonseAvg84] = await Promise.all([
     Promise.all(
-      targetYears.map(async (yr) => {
+      targetYears.map(async (yr, idx) => {
         const ym = `${yr}${monthStr}`;
-        const stat = await fetchSingleMonthTradeAvg(encodedKey, lawd.code, ym, propertyType);
+        const stat = await fetchSingleMonthTradeAvg(
+          encodedKey,
+          lawd.code,
+          ym,
+          propertyType,
+          targetEmd,
+          idx === 0 ? 120 : 60
+        );
         return stat
           ? {
               year: yr,
@@ -342,6 +493,8 @@ export async function fetchOfficialPublicData(
               count: stat.count,
               aging20PlusRatioPercent: stat.aging20PlusRatioPercent,
               landPerPyeong: stat.landPerPyeong,
+              landRawPerPyeong: stat.landRawPerPyeong ?? null,
+              landFilterNote: stat.landFilterNote ?? null,
             }
           : null;
       })
@@ -361,6 +514,8 @@ export async function fetchOfficialPublicData(
         count: number;
         aging20PlusRatioPercent: number | null;
         landPerPyeong: number | null;
+        landRawPerPyeong: number | null;
+        landFilterNote: string | null;
       } => r !== null
     )
     .map(({ year, avg84, count }) => ({ year, avg84, count }))
@@ -392,6 +547,8 @@ export async function fetchOfficialPublicData(
     aptTradeCount: latest?.count ?? 0,
     aptJeonseAvg84: jeonseAvg84,
     landAvgPerPyeongManwon: latest?.landPerPyeong ?? null,
+    landRawAvgPerPyeongManwon: latest?.landRawPerPyeong ?? null,
+    landFilterNote: latest?.landFilterNote ?? null,
     jeonseRatioPercent,
     tradeVolumeChangePercent,
     aging20PlusRatioPercent: latest?.aging20PlusRatioPercent ?? null,
