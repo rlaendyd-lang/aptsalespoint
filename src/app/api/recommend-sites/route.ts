@@ -11,6 +11,10 @@ import { getRegionalPulseForRegion } from '@/lib/liveMarketCalibration';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
 import { getPropertyTypeMeta } from '@/lib/propertyTypes';
 import { fetchFutureLeadingIndicators } from '@/lib/futureIndicatorsApi';
+import {
+  evaluateOnbidScoreDelta,
+  fetchOnbidAuctionBenchmark,
+} from '@/lib/onbidAuctionApi';
 import { fetchOfficialPublicData } from '@/lib/publicDataApi';
 import { encryptPayload } from '@/lib/payloadCipher';
 import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
@@ -291,9 +295,10 @@ ${scaleInstruction}`;
       sites.slice(0, 8).map(async (site) => {
         const histRecord = findHistoricalRegionStats(site.region);
         const histAdj = histRecord ? getHistoricalScoreAdjustment(histRecord) : null;
-        const [official, vworld] = await Promise.all([
+        const [official, vworld, onbid] = await Promise.all([
           fetchOfficialPublicData(site.region, false, propertyType),
           fetchVWorldLandSnapshot(site.region, site.representativeLot).catch(() => null),
+          fetchOnbidAuctionBenchmark(site.region).catch(() => null),
         ]);
         const futureIndicators = await fetchFutureLeadingIndicators(
           official?.lawdCd,
@@ -405,19 +410,38 @@ ${scaleInstruction}`;
           }
         }
 
+        // 온비드 공매 감정가·유찰률 실측 보정 (일반 검색과 동일 기준 적용)
+        const onbidEval = evaluateOnbidScoreDelta(onbid);
+        if (onbidEval.delta !== 0 && onbid) {
+          futureLeadNotes.push(
+            `온비드 공매 최저가율 ${onbid.avgMinBidRatePercent}%`
+          );
+        }
+
         const calibratedCurrent = Math.min(
           78,
-          Math.max(38, Math.round(site.currentScore + histDelta + typeDataDelta))
+          Math.max(
+            38,
+            Math.round(site.currentScore + histDelta + typeDataDelta + onbidEval.delta)
+          )
         );
         const calibratedFuture5Y = Math.min(
           96,
-          Math.max(80, calibratedCurrent + 8, Math.round(site.futureScore5Y + futureLeadDelta))
+          Math.max(
+            80,
+            calibratedCurrent + 8,
+            Math.round(site.futureScore5Y + futureLeadDelta + onbidEval.delta)
+          )
         );
         const calibratedFuture10Y = Math.min(
           98,
           Math.max(
             calibratedFuture5Y + 3,
-            Math.round((site.futureScore10Y || calibratedFuture5Y + 5) + futureLeadDelta)
+            Math.round(
+              (site.futureScore10Y || calibratedFuture5Y + 5) +
+                futureLeadDelta +
+                onbidEval.delta
+            )
           )
         );
         const updatedJumpReason =

@@ -21,7 +21,10 @@ import { applyDeterministicCalibration } from '@/lib/deterministicScoring';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
 import { getPropertyTypeMeta } from '@/lib/propertyTypes';
 import { fetchFutureLeadingIndicators } from '@/lib/futureIndicatorsApi';
-import { fetchOnbidAuctionBenchmark } from '@/lib/onbidAuctionApi';
+import {
+  evaluateOnbidScoreDelta,
+  fetchOnbidAuctionBenchmark,
+} from '@/lib/onbidAuctionApi';
 import { fetchOfficialPublicData } from '@/lib/publicDataApi';
 import { getScoreGradeInfo } from '@/lib/scoring';
 import { getRegionCacheFromDb, upsertRegionCacheToDb } from '@/lib/supabaseStore';
@@ -542,29 +545,36 @@ ${histPromptBlock}
       }
     }
 
-    // 캠코 온비드 공매 감정평가·유찰률 실측 보정 (거품 제거 기준가 반영)
-    if (onbidAuction.sourceStatus === 'live_onbid' && onbidAuction.sampleCount > 0) {
-      if (onbidAuction.avgMinBidRatePercent < 70 || onbidAuction.avgFailedCount >= 3) {
-        sanitized.scores.sentimentMomentum.score = Math.max(
-          0,
-          sanitized.scores.sentimentMomentum.score - 2
+    // 캠코 온비드 공매 감정평가·유찰률 실측 보정 (현재 점수 + 5·10년 미래 예측 동시 반영)
+    const onbidEval = evaluateOnbidScoreDelta(onbidAuction);
+    if (onbidEval.delta < 0) {
+      sanitized.scores.sentimentMomentum.score = Math.max(
+        0,
+        sanitized.scores.sentimentMomentum.score + onbidEval.delta
+      );
+    } else if (onbidEval.delta > 0) {
+      sanitized.scores.priceSupply.score = Math.min(
+        30,
+        sanitized.scores.priceSupply.score + onbidEval.delta
+      );
+    }
+    if (onbidEval.note) {
+      deterministic.notes.push(onbidEval.note);
+    }
+    if (onbidEval.delta !== 0) {
+      if (sanitized.forecast5Y) {
+        sanitized.forecast5Y.targetScore = Math.min(
+          96,
+          Math.max(25, sanitized.forecast5Y.targetScore + onbidEval.delta)
         );
-        deterministic.notes.push(
-          `[온비드 공매 실측] ${onbidAuction.sampleCount}건 평균 최저가율 ${onbidAuction.avgMinBidRatePercent}% · 평균 유찰 ${onbidAuction.avgFailedCount}회 → 시장 소화력 보수 보정(-2점)`
+        sanitized.forecast5Y.catalyst = `${sanitized.forecast5Y.catalyst} [공매 최저가율 ${onbidAuction.avgMinBidRatePercent}% 반영]`;
+      }
+      if (sanitized.forecast10Y) {
+        sanitized.forecast10Y.targetScore = Math.min(
+          98,
+          Math.max(25, sanitized.forecast10Y.targetScore + onbidEval.delta)
         );
-      } else if (
-        onbidAuction.avgMinBidRatePercent >= 88 &&
-        onbidAuction.avgFailedCount <= 1
-      ) {
-        sanitized.scores.priceSupply.score = Math.min(
-          30,
-          sanitized.scores.priceSupply.score + 2
-        );
-        deterministic.notes.push(
-          `[온비드 공매 실측] ${onbidAuction.sampleCount}건 평균 최저가율 ${onbidAuction.avgMinBidRatePercent}% · 유찰 ${onbidAuction.avgFailedCount}회 → 감정가 하방 지지 확인(+2점)`
-        );
-      } else {
-        deterministic.notes.push(`[온비드 공매 실측] ${onbidAuction.summaryNote}`);
+        sanitized.forecast10Y.catalyst = `${sanitized.forecast10Y.catalyst} [공매 최저가율 ${onbidAuction.avgMinBidRatePercent}% 반영]`;
       }
     }
 

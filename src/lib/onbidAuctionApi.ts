@@ -267,6 +267,22 @@ export async function fetchOnbidAuctionBenchmark(
 
   const { sido, sgk, emd } = splitRegionTokens(regionName);
 
+  // 시·도/시·군·구/읍·면·동 토큰이 하나도 없으면 전국 무작위 물건 오염을 막기 위해 조회 중단
+  if (!sido && !sgk && !emd) {
+    return {
+      sampleCount: 0,
+      avgAppraisalManwon: 0,
+      avgMinBidManwon: 0,
+      avgMinBidRatePercent: 0,
+      avgFailedCount: 0,
+      appraisalPricePerPyeong: null,
+      minBidPricePerPyeong: null,
+      sampleItems: [],
+      sourceStatus: 'live_onbid',
+      summaryNote: `${regionName} 행정구역 단위 매칭이 부족해 공매 비교를 생략했습니다.`,
+    };
+  }
+
   // 1차: 읍면동 포함 정밀 조회
   let res = await queryOnbidV2(encodedKey, sido, sgk, emd);
 
@@ -384,5 +400,36 @@ export async function fetchOnbidAuctionBenchmark(
     sampleItems,
     sourceStatus: 'live_onbid',
     summaryNote: `온비드 공매 ${sampleCount}건 실측: 감정가 대비 최저입찰가율 ${avgMinBidRatePercent}% · 평균 유찰 ${avgFailedCount}회`,
+  };
+}
+
+/**
+ * 온비드 공매 실측 지표를 기반으로 현재/미래 점수 보정치(±2점)와 근거 메모를 산출합니다.
+ * 일반 지역 분석과 유망 후보지 추천에서 동일한 기준을 공유합니다.
+ */
+export function evaluateOnbidScoreDelta(
+  benchmark: OnbidAuctionBenchmark | null | undefined
+): { delta: number; note: string | null } {
+  if (!benchmark || benchmark.sourceStatus !== 'live_onbid' || benchmark.sampleCount === 0) {
+    return { delta: 0, note: null };
+  }
+
+  if (benchmark.avgMinBidRatePercent < 70 || benchmark.avgFailedCount >= 3) {
+    return {
+      delta: -2,
+      note: `[온비드 공매 실측] ${benchmark.sampleCount}건 평균 최저가율 ${benchmark.avgMinBidRatePercent}% · 평균 유찰 ${benchmark.avgFailedCount}회 → 시장 소화력 보수 보정(-2점)`,
+    };
+  }
+
+  if (benchmark.avgMinBidRatePercent >= 88 && benchmark.avgFailedCount <= 1) {
+    return {
+      delta: 2,
+      note: `[온비드 공매 실측] ${benchmark.sampleCount}건 평균 최저가율 ${benchmark.avgMinBidRatePercent}% · 유찰 ${benchmark.avgFailedCount}회 → 감정가 하방 지지 확인(+2점)`,
+    };
+  }
+
+  return {
+    delta: 0,
+    note: `[온비드 공매 실측] ${benchmark.summaryNote}`,
   };
 }
