@@ -374,8 +374,8 @@ export default function DiscoMapExplorer({
           </div>
         )}
 
-        <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[400] rounded-lg bg-slate-950/80 border border-slate-700 px-2.5 py-1 text-[11px] text-slate-200 flex items-center gap-1.5">
-          <MousePointerClick className="h-3.5 w-3.5 text-amber-300" />
+        <div className="pointer-events-none absolute bottom-7 left-3 z-[400] rounded-lg bg-slate-950/85 border border-slate-700 px-2.5 py-1 text-[11px] text-slate-200 flex items-center gap-1.5 shadow">
+          <MousePointerClick className="h-3.5 w-3.5 text-amber-300 shrink-0" />
           <span>지도 위 필지를 클릭하면 상세 정보가 열립니다</span>
         </div>
       </div>

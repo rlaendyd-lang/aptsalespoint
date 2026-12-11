@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ChevronDown,
+  ChevronUp,
   Compass,
   FileSpreadsheet,
-  Info,
   KeyRound,
   MapPin,
   PlayCircle,
@@ -36,7 +37,7 @@ interface RegionSearchBarProps {
 }
 
 /**
- * 70세 어르신 아이폰 맞춤: 큰 글씨, 넓은 터치 영역, 쉬운 안내 문구
+ * 모바일 퍼스트 슬림 상단 검색 · 액션 · 즐겨찾기 바
  */
 export default function RegionSearchBar({
   currentRegion,
@@ -58,12 +59,33 @@ export default function RegionSearchBar({
 }: RegionSearchBarProps) {
   const [query, setQuery] = useState(currentRegion);
   const [lotAddress, setLotAddress] = useState(currentLotAddress);
+  const [isLotOpen, setIsLotOpen] = useState(Boolean(currentLotAddress));
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [formattedTime, setFormattedTime] = useState<string>('');
+
+  // 서버/클라이언트 타임존 차이로 인한 Hydration Mismatch 방지
+  useEffect(() => {
+    if (!analyzedAt) {
+      setFormattedTime('');
+      return;
+    }
+    setFormattedTime(
+      new Date(analyzedAt).toLocaleString('ko-KR', {
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    );
+  }, [analyzedAt]);
 
   // 외부(유망 후보지 추천 등)에서 지역이 바뀔 때 검색창·지번창 자동 동기화
   useEffect(() => {
     setQuery(currentRegion);
     setLotAddress(currentLotAddress);
+    if (currentLotAddress) {
+      setIsLotOpen(true);
+    }
   }, [currentRegion, currentLotAddress]);
 
   const isPinned = pinnedRegions.includes(currentRegion);
@@ -94,62 +116,50 @@ export default function RegionSearchBar({
     onSearch(region, false, '');
   };
 
-  const formattedTime = analyzedAt
-    ? new Date(analyzedAt).toLocaleString('ko-KR', {
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : '';
-
   return (
-    <section className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 shadow-lg space-y-4">
-      {/* 타이틀 */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400">
-            <MapPin className="h-5 w-5" />
+    <section className="rounded-2xl border border-[#334155] bg-[#1E293B] p-3.5 sm:p-4 shadow-lg space-y-2.5">
+      {/* 컴팩트 1줄 헤더 */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400">
+            <MapPin className="h-4 w-4" />
           </div>
-          <div>
-            <h1 className="text-xl font-extrabold text-white leading-tight">
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="text-base sm:text-lg font-extrabold text-white truncate">
               랜드 인사이트
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300">
-              실전 부동산 개발 · 입지·지적도·사업수지 AI
-            </p>
+            {isSampleData ? (
+              <span className="shrink-0 rounded-full border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                예시
+              </span>
+            ) : isCached ? (
+              <span className="shrink-0 rounded-full border border-sky-400/50 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-200">
+                캐시 {formattedTime}
+              </span>
+            ) : formattedTime ? (
+              <span className="hidden sm:inline text-[11px] text-slate-400 tabular-nums">
+                {formattedTime}
+              </span>
+            ) : null}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isSampleData && (
-            <span className="rounded-full border border-amber-400/50 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-200">
-              기본 예시
-            </span>
-          )}
-          {isCached && !isSampleData && (
-            <span className="rounded-full border border-sky-400/50 bg-sky-500/15 px-3 py-1 text-xs font-semibold text-sky-200">
-              최근 조회
-            </span>
-          )}
-          {formattedTime && (
-            <span className="text-xs text-slate-300 tabular-nums">{formattedTime}</span>
-          )}
+        <div className="flex items-center gap-1.5 shrink-0">
           {showAdminTools && onOpenApiKeys && (
             <button
               type="button"
               onClick={onOpenApiKeys}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold active:scale-95 transition ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold active:scale-95 transition ${
                 apiKeyAlertCount > 0
-                  ? 'border-rose-400/70 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30 animate-pulse'
-                  : 'border-slate-600 bg-slate-800/70 text-slate-200 hover:border-emerald-400/60 hover:text-emerald-200'
+                  ? 'border-rose-400/70 bg-rose-500/20 text-rose-200 animate-pulse'
+                  : 'border-slate-600 bg-slate-800/70 text-slate-200'
               }`}
               title="API 키 유효기간 및 재발급 관리"
             >
               <KeyRound className="h-3.5 w-3.5 shrink-0" />
-              <span>API 키</span>
+              <span>API</span>
               {apiKeyAlertCount > 0 && (
-                <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                <span className="rounded-full bg-rose-500 px-1 text-[10px] font-extrabold text-white">
                   {apiKeyAlertCount}
                 </span>
               )}
@@ -158,19 +168,19 @@ export default function RegionSearchBar({
           <button
             type="button"
             onClick={onOpenGuide}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/60 bg-amber-500/20 px-3 py-1.5 text-xs sm:text-sm font-extrabold text-amber-200 hover:bg-amber-500/30 active:scale-95 transition"
+            className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-200 hover:bg-amber-500/25 active:scale-95 transition"
           >
-            <PlayCircle className="h-4 w-4 shrink-0 text-amber-300" />
+            <PlayCircle className="h-3.5 w-3.5 shrink-0 text-amber-300" />
             <span>사용법</span>
           </button>
         </div>
       </div>
 
-      {/* 지역 검색 & 지번 입력 */}
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <div className="relative flex flex-col sm:flex-row gap-2.5">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-300" />
+      {/* 지역 검색 1줄 + 지번 토글 */}
+      <form onSubmit={handleSubmit} className="space-y-2">
+        <div className="relative flex items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={query}
@@ -180,9 +190,9 @@ export default function RegionSearchBar({
                 setQuery(e.target.value);
                 setIsDropdownOpen(true);
               }}
-              placeholder="동네 이름 입력 (예: 원곡면, 탕정면)"
+              placeholder="읍·면·동 검색 (예: 원곡면, 탕정면)"
               disabled={isLoading}
-              className="w-full min-h-[52px] rounded-xl border-2 border-[#475569] bg-[#0F172A] py-3 pl-11 pr-10 text-base font-medium text-white placeholder:text-slate-400 focus:border-emerald-400 focus:outline-none disabled:opacity-60"
+              className="w-full h-[46px] rounded-xl border border-[#475569] bg-[#0F172A] py-2 pl-9 pr-8 text-sm sm:text-base font-medium text-white placeholder:text-slate-400 focus:border-emerald-400 focus:outline-none disabled:opacity-60"
             />
             {query && (
               <button
@@ -192,18 +202,15 @@ export default function RegionSearchBar({
                   setIsDropdownOpen(false);
                 }}
                 aria-label="검색어 지우기"
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-300 hover:text-white"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             )}
 
             {/* 자동완성 드롭다운 */}
             {isDropdownOpen && suggestions.length > 0 && (
-              <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-72 overflow-y-auto rounded-xl border-2 border-emerald-500/50 bg-[#0F172A] p-1.5 shadow-2xl">
-                <div className="px-3 py-1.5 text-xs font-bold text-emerald-300">
-                  아래에서 정확한 동네를 눌러주세요
-                </div>
+              <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-emerald-500/50 bg-[#0F172A] p-1 shadow-2xl">
                 {suggestions.map((opt) => (
                   <button
                     key={opt.fullName}
@@ -212,10 +219,10 @@ export default function RegionSearchBar({
                       e.preventDefault();
                       handleSelectSuggestion(opt.fullName);
                     }}
-                    className="flex w-full min-h-[48px] items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-base font-semibold text-white hover:bg-emerald-500/20"
+                    className="flex w-full min-h-[42px] items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-white hover:bg-emerald-500/20"
                   >
-                    <span>{opt.fullName}</span>
-                    <span className="shrink-0 rounded-md bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
+                    <span className="truncate">{opt.fullName}</span>
+                    <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-300">
                       {opt.type}
                     </span>
                   </button>
@@ -227,99 +234,117 @@ export default function RegionSearchBar({
           <button
             type="submit"
             disabled={isLoading || !query.trim()}
-            className="min-h-[52px] shrink-0 rounded-xl bg-emerald-500 px-6 py-3 text-base font-extrabold text-slate-950 transition hover:bg-emerald-400 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-[46px] shrink-0 rounded-xl bg-emerald-500 px-4 sm:px-5 text-sm font-extrabold text-slate-950 transition hover:bg-emerald-400 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            점수 보기
+            분석
           </button>
         </div>
 
-        {/* 선택적 상세 지번 입력 */}
-        <div className="rounded-xl border border-[#475569] bg-[#0F172A]/75 p-3 space-y-2">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-            <span className="shrink-0 text-sm font-bold text-slate-200">
-              상세 지번 <span className="text-slate-400 font-normal">(모르면 비워두세요)</span>
+        {/* 지번 입력 토글 및 입력칸 */}
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setIsLotOpen((prev) => !prev)}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-300 hover:text-sky-300 transition"
+          >
+            {isLotOpen ? (
+              <ChevronUp className="h-3.5 w-3.5 text-sky-400" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+            )}
+            <span>
+              {lotAddress
+                ? `상세 지번: ${lotAddress}`
+                : '상세 지번 추가 (선택 · 기피시설/가설계 정밀분석)'}
             </span>
+          </button>
+        </div>
+
+        {isLotOpen && (
+          <div className="flex items-center gap-2 rounded-xl border border-[#334155] bg-[#0F172A]/75 px-3 py-2 animate-fadeIn">
             <input
               type="text"
               value={lotAddress}
               onChange={(e) => setLotAddress(e.target.value)}
-              placeholder="예: 칠곡리 123-4"
+              placeholder="지번 입력 (예: 칠곡리 123-4)"
               disabled={isLoading}
-              className="flex-1 min-h-[44px] rounded-lg border border-[#475569] bg-[#1E293B] px-3 py-2 text-base text-white placeholder:text-slate-400 focus:border-sky-400 focus:outline-none disabled:opacity-60"
+              className="flex-1 min-w-0 bg-transparent text-sm text-white placeholder:text-slate-500 focus:outline-none disabled:opacity-60"
             />
+            {lotAddress && (
+              <button
+                type="button"
+                onClick={() => setLotAddress('')}
+                className="text-slate-400 hover:text-white p-0.5"
+                aria-label="지번 지우기"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
-
-          <p className="flex items-start gap-2 text-sm leading-relaxed text-slate-300">
-            <Info className="h-4 w-4 shrink-0 text-amber-400 mt-1" />
-            <span>
-              지번을 안 넣어도 점수는 나옵니다. 다만 주변{' '}
-              <strong className="text-amber-300">하수처리장·소각장 등 기피시설 거리</strong>를
-              정확히 보려면 지번을 넣는 것이 좋습니다.
-            </span>
-          </p>
-        </div>
+        )}
       </form>
 
-      {/* 크고 단순한 4개 주요 액션 버튼 (작은 화면·큰 글씨에서도 줄바꿈 깨짐 방지) */}
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => onTogglePin(currentRegion)}
-          className={`min-h-[48px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2.5 text-sm font-bold whitespace-nowrap transition ${
-            isPinned
-              ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
-              : 'border-[#475569] bg-[#0F172A] text-slate-200 hover:border-slate-400'
-          }`}
-        >
-          <Star className={`h-4 w-4 shrink-0 ${isPinned ? 'fill-amber-400 text-amber-400' : ''}`} />
-          <span>{isPinned ? '관심 동네 됨' : '관심 동네 저장'}</span>
-        </button>
+      {/* 빠른 액션 바 (가로 스크롤 1줄 + 우측 페이드 힌트) */}
+      <div className="relative">
+        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5 pr-6">
+          <button
+            type="button"
+            onClick={onOpenRecommend}
+            className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/60 bg-emerald-500/20 px-3 py-1.5 text-xs font-extrabold text-emerald-200 whitespace-nowrap transition active:scale-95"
+          >
+            <Compass className="h-3.5 w-3.5 text-emerald-300" />
+            <span>유망 후보지 추천</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => onSearch(currentRegion, true, lotAddress.trim())}
-          disabled={isLoading}
-          className="min-h-[48px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-2.5 text-sm font-bold text-emerald-300 whitespace-nowrap transition hover:bg-emerald-500/25 active:scale-[0.98] disabled:opacity-50"
-        >
-          <RefreshCw className={`h-4 w-4 shrink-0 ${isLoading ? 'animate-spin' : ''}`} />
-          <span>새로 분석</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => onTogglePin(currentRegion)}
+            className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition active:scale-95 ${
+              isPinned
+                ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                : 'border-[#475569] bg-[#0F172A] text-slate-200'
+            }`}
+          >
+            <Star className={`h-3.5 w-3.5 ${isPinned ? 'fill-amber-400 text-amber-400' : ''}`} />
+            <span>{isPinned ? '관심 저장됨' : '관심 저장'}</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={onOpenReliability}
-          className="min-h-[48px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-400/50 bg-sky-500/15 px-2.5 py-2.5 text-sm font-bold text-sky-200 whitespace-nowrap transition hover:bg-sky-500/25 active:scale-[0.98]"
-        >
-          <ShieldCheck className="h-4 w-4 shrink-0" />
-          <span>점수 기준</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => onSearch(currentRegion, true, lotAddress.trim())}
+            disabled={isLoading}
+            className="shrink-0 inline-flex items-center gap-1 rounded-full border border-[#475569] bg-[#0F172A] px-3 py-1.5 text-xs font-bold text-slate-200 whitespace-nowrap transition active:scale-95 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 text-emerald-400 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>새로 분석</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={onOpenReport}
-          className="min-h-[48px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/15 px-2.5 py-2.5 text-sm font-bold text-amber-200 whitespace-nowrap transition hover:bg-amber-500/25 active:scale-[0.98]"
-        >
-          <FileSpreadsheet className="h-4 w-4 shrink-0" />
-          <span>내 보고서</span>
-        </button>
+          <button
+            type="button"
+            onClick={onOpenReport}
+            className="shrink-0 inline-flex items-center gap-1 rounded-full border border-[#475569] bg-[#0F172A] px-3 py-1.5 text-xs font-bold text-slate-200 whitespace-nowrap transition active:scale-95"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-amber-300" />
+            <span>내 보고서</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={onOpenRecommend}
-          className="col-span-2 min-h-[50px] inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-400/60 bg-gradient-to-r from-emerald-500/20 to-sky-500/20 px-3 py-2.5 text-base font-extrabold text-emerald-200 whitespace-nowrap transition hover:from-emerald-500/30 hover:to-sky-500/30 active:scale-[0.99]"
-        >
-          <Compass className="h-5 w-5 shrink-0 text-emerald-300" />
-          <span>유망 개발 후보지 추천</span>
-        </button>
+          <button
+            type="button"
+            onClick={onOpenReliability}
+            className="shrink-0 inline-flex items-center gap-1 rounded-full border border-[#475569] bg-[#0F172A] px-3 py-1.5 text-xs font-bold text-slate-200 whitespace-nowrap transition active:scale-95"
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-sky-300" />
+            <span>점수 기준</span>
+          </button>
+        </div>
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[#1E293B] to-transparent" />
       </div>
 
-      {/* 자주 보는 관심 지역 칩 */}
+      {/* 자주 보는 관심 지역 칩 (가로 스크롤 1줄 + 우측 페이드 힌트) */}
       {pinnedRegions.length > 0 && (
-        <div className="space-y-2 pt-2 border-t border-slate-700/80">
-          <span className="block text-sm font-bold text-slate-300">
-            자주 보는 동네 (누르면 바로 이동)
-          </span>
-          <div className="flex flex-wrap gap-2">
+        <div className="relative pt-1.5 border-t border-slate-700/70">
+          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pr-6">
+            <span className="shrink-0 text-[11px] font-bold text-slate-400 mr-0.5">관심</span>
             {pinnedRegions.map((region) => {
               const active = region === currentRegion;
               return (
@@ -328,10 +353,10 @@ export default function RegionSearchBar({
                   type="button"
                   onClick={() => handleChipClick(region)}
                   disabled={isLoading}
-                  className={`min-h-[42px] rounded-full px-3.5 py-2 text-sm font-semibold transition ${
+                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap transition ${
                     active
                       ? 'bg-emerald-500 text-slate-950 font-extrabold shadow-sm'
-                      : 'border border-[#475569] bg-[#0F172A] text-slate-200 hover:border-slate-400'
+                      : 'border border-[#475569] bg-[#0F172A] text-slate-300 hover:border-slate-400'
                   }`}
                 >
                   {region}
@@ -339,6 +364,7 @@ export default function RegionSearchBar({
               );
             })}
           </div>
+          <div className="pointer-events-none absolute inset-y-1.5 right-0 w-7 bg-gradient-to-l from-[#1E293B] to-transparent" />
         </div>
       )}
     </section>

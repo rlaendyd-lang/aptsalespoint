@@ -1,7 +1,7 @@
 'use client';
 
 import { Sliders, RotateCcw } from 'lucide-react';
-import { DEFAULT_WEIGHTS, formatKoreanPrice } from '@/lib/scoring';
+import { DEFAULT_WEIGHTS, formatKoreanPrice, getScoreGradeInfo } from '@/lib/scoring';
 import {
   ProjectOptionConfig,
   PropertyType,
@@ -11,6 +11,7 @@ import {
 
 interface InteractiveSimulatorProps {
   data: RegionAnalysisResult;
+  simulatedTotal?: number;
   targetPrice84: number;
   priceGapPercent: number;
   weights: WeightConfig;
@@ -248,6 +249,7 @@ function formatTypePrice(
  */
 export default function InteractiveSimulator({
   data,
+  simulatedTotal,
   targetPrice84,
   priceGapPercent,
   weights,
@@ -309,6 +311,8 @@ export default function InteractiveSimulator({
   };
 
   const isPriceCheaper = priceGapPercent <= 0;
+  const liveScore = simulatedTotal ?? data.scores.totalScore;
+  const liveGrade = getScoreGradeInfo(liveScore);
 
   const weightItems: Array<{
     key: keyof WeightConfig;
@@ -360,11 +364,26 @@ export default function InteractiveSimulator({
         <button
           type="button"
           onClick={onReset}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#334155] bg-[#0F172A] px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:border-slate-500 hover:text-white"
+          className="whitespace-nowrap shrink-0 inline-flex items-center gap-1 rounded-lg border border-[#334155] bg-[#0F172A] px-3 py-1.5 text-[11px] font-medium text-slate-300 hover:border-slate-500 hover:text-white"
         >
-          <RotateCcw className="h-3 w-3" />
+          <RotateCcw className="h-3 w-3 shrink-0" />
           기본값
         </button>
+      </div>
+
+      {/* 실시간 시뮬레이션 예상 점수 뱃지 바 */}
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5">
+        <span className="text-xs font-bold text-slate-200">실시간 예상 점수</span>
+        <div className="flex items-center gap-2">
+          <span className={`text-lg font-black tabular-nums ${liveGrade.colorClass}`}>
+            {liveScore}점
+          </span>
+          <span
+            className={`rounded-lg border px-2 py-0.5 text-[11px] font-extrabold ${liveGrade.bgClass} ${liveGrade.borderClass} ${liveGrade.colorClass}`}
+          >
+            {liveGrade.grade} · {liveGrade.description}
+          </span>
+        </div>
       </div>
 
       {/* 1. 목표가 슬라이더 (유형별 맞춤 단위) */}
@@ -417,7 +436,7 @@ export default function InteractiveSimulator({
 
       {/* 2. 4대 항목 가중치 슬라이더 */}
       <div className="rounded-xl border border-[#334155] bg-[#0F172A]/70 p-3.5 space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-1 break-keep">
           <span className="text-xs font-semibold text-slate-200">
             사업 전략별 평가 가중치 조절
           </span>

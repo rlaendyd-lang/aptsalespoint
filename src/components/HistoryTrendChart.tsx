@@ -42,7 +42,7 @@ export default function HistoryTrendChart({ region, history }: HistoryTrendChart
 
       <div className="h-56 w-full rounded-xl border border-[#334155] bg-[#0F172A]/70 p-2.5">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={history} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
+          <LineChart data={history} margin={{ top: 24, right: 20, left: -16, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
             <XAxis dataKey="date" tick={{ fill: '#94A3B8', fontSize: 10 }} />
             <YAxis domain={[0, 100]} tick={{ fill: '#94A3B8', fontSize: 10 }} />

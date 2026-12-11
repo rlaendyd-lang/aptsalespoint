@@ -7,8 +7,10 @@ import {
   AlertTriangle,
   Building2,
   CalendarClock,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ExternalLink,
   FileText,
   Gauge,
@@ -96,6 +98,8 @@ export default function HomePage() {
   const [isAdminMode, setIsAdminMode] = useState<boolean>(false);
   const [apiKeySummary, setApiKeySummary] = useState<ApiKeyMonitorSummary | null>(null);
   const [activeChapter, setActiveChapter] = useState<1 | 2 | 3 | 4>(1);
+  const [isTopSearchExpanded, setIsTopSearchExpanded] = useState<boolean>(false);
+  const [isSourcesOpen, setIsSourcesOpen] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lastFailedQuery, setLastFailedQuery] = useState<{
     region: string;
@@ -467,107 +471,154 @@ export default function HomePage() {
 
   const currentHistory = historyMap[currentData.region] || [];
 
-  return (
-    <main className="min-h-screen bg-[#0F172A] text-slate-100 overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[calc(2.5rem+env(safe-area-inset-bottom))] print:bg-white print:text-black print:p-0">
-      <PrintableSummarySheet data={currentData} simulatedTotal={simulation.totalScore} />
-      <div className="mx-auto max-w-3xl p-4 space-y-4 print:hidden">
-        {/* ① 상단 지역 검색 & 즐겨찾기 바 */}
-        <RegionSearchBar
-          currentRegion={currentData.region}
-          currentLotAddress={currentData.lotAddress}
-          pinnedRegions={pinnedRegions}
-          isLoading={isLoading}
-          isCached={currentData.isCached}
-          isSampleData={currentData.isSampleData}
-          analyzedAt={currentData.analyzedAt}
-          onSearch={handleSearch}
-          onTogglePin={handleTogglePin}
-          onOpenReliability={() => setIsReliabilityOpen(true)}
-          onOpenReport={() => setIsReportOpen(true)}
-          onOpenRecommend={() => setIsRecommendOpen(true)}
-          onOpenGuide={() => setIsGuideOpen(true)}
-          onOpenApiKeys={() => setIsApiKeysOpen(true)}
-          apiKeyAlertCount={apiKeySummary?.alertCount || 0}
-          showAdminTools={isAdminMode}
-        />
+  const handleSelectChapter = useCallback((chapter: 1 | 2 | 3 | 4) => {
+    setActiveChapter(chapter);
+    setIsTopSearchExpanded(false);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
 
-        {/* ①-0 API 키 만료 1개월 전 사전 알림 배너 (관리자 전용 모드 ?admin=1 에서만 표시) */}
-        {isAdminMode && apiKeySummary && apiKeySummary.alertCount > 0 && (
-          <div
-            role="alert"
-            className="rounded-2xl border border-amber-400/60 bg-amber-500/15 p-3.5 sm:p-4 text-xs text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg"
-          >
-            <div className="flex items-start gap-2.5">
-              <AlertTriangle className="h-5 w-5 shrink-0 text-amber-300 mt-0.5 animate-pulse" />
-              <div className="space-y-1">
-                <p className="font-extrabold text-amber-200 text-xs sm:text-sm">
-                  API 키 유효기간 만료 사전 알림 ({apiKeySummary.alertCount}건 확인 필요)
-                </p>
-                <p className="text-amber-100/90 leading-relaxed">
-                  {[
-                    ...apiKeySummary.expiredOrMissingItems.map(
-                      (i) =>
-                        `${i.name}(${i.status === 'missing' ? '미등록' : '만료됨'})`
-                    ),
-                    ...apiKeySummary.expiringSoonItems.map(
-                      (i) => `${i.name}(D-${i.daysRemaining})`
-                    ),
-                  ].join(', ')}{' '}
-                  — 서비스 중단을 막기 위해 미리 연장·재발급받아 적용해 주세요.
-                </p>
-              </div>
+  return (
+    <main className="min-h-screen bg-[#0F172A] text-slate-100 overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[calc(5.2rem+env(safe-area-inset-bottom))] sm:pb-10 print:bg-white print:text-black print:p-0">
+      <PrintableSummarySheet data={currentData} simulatedTotal={simulation.totalScore} />
+      <div className="mx-auto max-w-3xl px-3 py-3 sm:p-4 space-y-3 sm:space-y-4 print:hidden">
+        {/* 2~4장에서는 상단 검색·유형 영역 1줄 컴팩트 바로 접기 (클릭 시 펼침) */}
+        {activeChapter !== 1 && !isTopSearchExpanded ? (
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#334155] bg-[#1E293B] px-3.5 py-2.5 shadow">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs sm:text-sm font-extrabold text-white truncate">
+                {currentData.region}
+                {currentData.lotAddress ? ` ${currentData.lotAddress}` : ''}
+              </span>
+              <span className="shrink-0 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
+                {getPropertyTypeMeta(propertyType).shortLabel}
+              </span>
             </div>
             <button
               type="button"
-              onClick={() => setIsApiKeysOpen(true)}
-              className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-extrabold text-slate-950 transition"
+              onClick={() => setIsTopSearchExpanded(true)}
+              className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-[#475569] bg-[#0F172A] px-2.5 py-1.5 text-xs font-bold text-slate-200 hover:border-emerald-400/60"
             >
-              <KeyRound className="h-3.5 w-3.5" />
-              재발급·만료일 관리
+              <span>검색/유형 열기</span>
+              <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
             </button>
           </div>
-        )}
-
-        {/* ①-1 5대 부동산 유형 선택 바 (유형별 10년 실거래 API & 전용 채점 전환) */}
-        <div className="rounded-2xl border border-[#334155] bg-[#1E293B]/90 p-3 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold text-slate-200">
-              부동산 유형 선택 (유형별 10년 실거래 API · 채점 기준 자동 전환)
-            </span>
-            <span className="text-[11px] text-emerald-300 font-semibold">
-              {getPropertyTypeMeta(propertyType).description}
-            </span>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
-            {PROPERTY_TYPES.map((pt) => {
-              const active = propertyType === pt.id;
-              return (
+        ) : (
+          <>
+            {activeChapter !== 1 && (
+              <div className="flex justify-end -mb-1">
                 <button
-                  key={pt.id}
                   type="button"
-                  disabled={isLoading}
-                  onClick={() => {
-                    setPropertyType(pt.id);
-                    handleSearch(
-                      currentData.region,
-                      false,
-                      currentData.lotAddress || '',
-                      undefined,
-                      pt.id
-                    );
-                  }}
-                  className={`min-h-[40px] rounded-xl border px-2 py-1.5 text-xs font-bold transition ${
-                    active
-                      ? 'border-emerald-400 bg-emerald-500 text-slate-950 font-extrabold shadow'
-                      : 'border-[#334155] bg-[#0F172A] text-slate-300 hover:border-slate-500'
-                  } disabled:opacity-50`}
+                  onClick={() => setIsTopSearchExpanded(false)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#334155] bg-[#1E293B] px-2.5 py-1 text-[11px] font-bold text-slate-300 hover:text-white"
                 >
-                  {pt.shortLabel}
+                  <span>검색/유형 접기</span>
+                  <ChevronUp className="h-3.5 w-3.5" />
                 </button>
-              );
-            })}
-          </div>
-        </div>
+              </div>
+            )}
+
+            {/* ① 상단 지역 검색 & 즐겨찾기 바 */}
+            <RegionSearchBar
+              currentRegion={currentData.region}
+              currentLotAddress={currentData.lotAddress}
+              pinnedRegions={pinnedRegions}
+              isLoading={isLoading}
+              isCached={currentData.isCached}
+              isSampleData={currentData.isSampleData}
+              analyzedAt={currentData.analyzedAt}
+              onSearch={handleSearch}
+              onTogglePin={handleTogglePin}
+              onOpenReliability={() => setIsReliabilityOpen(true)}
+              onOpenReport={() => setIsReportOpen(true)}
+              onOpenRecommend={() => setIsRecommendOpen(true)}
+              onOpenGuide={() => setIsGuideOpen(true)}
+              onOpenApiKeys={() => setIsApiKeysOpen(true)}
+              apiKeyAlertCount={apiKeySummary?.alertCount || 0}
+              showAdminTools={isAdminMode}
+            />
+
+            {/* ①-0 API 키 만료 1개월 전 사전 알림 배너 (관리자 전용 모드 ?admin=1 에서만 표시) */}
+            {isAdminMode && apiKeySummary && apiKeySummary.alertCount > 0 && (
+              <div
+                role="alert"
+                className="rounded-2xl border border-amber-400/60 bg-amber-500/15 p-3.5 sm:p-4 text-xs text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg"
+              >
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="h-5 w-5 shrink-0 text-amber-300 mt-0.5 animate-pulse" />
+                  <div className="space-y-1">
+                    <p className="font-extrabold text-amber-200 text-xs sm:text-sm">
+                      API 키 유효기간 만료 사전 알림 ({apiKeySummary.alertCount}건 확인 필요)
+                    </p>
+                    <p className="text-amber-100/90 leading-relaxed">
+                      {[
+                        ...apiKeySummary.expiredOrMissingItems.map(
+                          (i) =>
+                            `${i.name}(${i.status === 'missing' ? '미등록' : '만료됨'})`
+                        ),
+                        ...apiKeySummary.expiringSoonItems.map(
+                          (i) => `${i.name}(D-${i.daysRemaining})`
+                        ),
+                      ].join(', ')}{' '}
+                      — 서비스 중단을 막기 위해 미리 연장·재발급받아 적용해 주세요.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsApiKeysOpen(true)}
+                  className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-extrabold text-slate-950 transition"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  재발급·만료일 관리
+                </button>
+              </div>
+            )}
+
+            {/* ①-1 7대 부동산 유형 선택 바 (가로 스크롤 1줄 슬림 세그먼트 + 우측 페이드 힌트) */}
+            <div className="rounded-2xl border border-[#334155] bg-[#1E293B]/90 px-3 py-2.5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-slate-400 shrink-0">유형</span>
+                <span className="text-[11px] text-emerald-300 font-semibold truncate">
+                  {getPropertyTypeMeta(propertyType).description}
+                </span>
+              </div>
+              <div className="relative">
+                <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pr-6">
+                  {PROPERTY_TYPES.map((pt) => {
+                    const active = propertyType === pt.id;
+                    return (
+                      <button
+                        key={pt.id}
+                        type="button"
+                        disabled={isLoading}
+                        onClick={() => {
+                          setPropertyType(pt.id);
+                          handleSearch(
+                            currentData.region,
+                            false,
+                            currentData.lotAddress || '',
+                            undefined,
+                            pt.id
+                          );
+                        }}
+                        className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
+                          active
+                            ? 'border-emerald-400 bg-emerald-500 text-slate-950 font-extrabold shadow-sm'
+                            : 'border-[#334155] bg-[#0F172A] text-slate-300 hover:border-slate-500'
+                        } disabled:opacity-50`}
+                      >
+                        {pt.shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[#1E293B] to-transparent" />
+              </div>
+            </div>
+          </>
+        )}
 
         {/* 에러 알림 배너 + 재시도 버튼 */}
         {errorMessage && (
@@ -605,71 +656,63 @@ export default function HomePage() {
           <DashboardSkeleton stepIndex={loadingStep} />
         ) : (
           <>
-            {/* 70대 어르신 맞춤: 4개 챕터 책장 넘기기 메뉴 */}
+            {/* 데스크톱용 4개 챕터 세그먼트 탭 (모바일은 하단 고정 탭바 사용) */}
             <nav
               aria-label="분석 결과 챕터 이동"
-              className="rounded-2xl border border-[#334155] bg-[#1E293B] p-2.5 shadow-lg"
+              className="hidden sm:block rounded-2xl border border-[#334155] bg-[#1E293B] p-1.5 shadow-lg"
             >
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-4 gap-1.5">
                 {[
                   {
                     id: 1 as const,
-                    step: '1장',
-                    title: '종합 점수',
-                    sub: '이 동네 몇 점?',
+                    title: '요약 점수',
+                    sub: '종합 · 4대 영역',
                     icon: Gauge,
                   },
                   {
                     id: 2 as const,
-                    step: '2장',
                     title: '상세 근거',
-                    sub: '시세·공고·전략',
+                    sub: '실거래 · 공고 · 전략',
                     icon: FileText,
                   },
                   {
                     id: 3 as const,
-                    step: '3장',
-                    title: '20년 예측',
-                    sub: '과거10년·미래10년',
+                    title: '20년 전망',
+                    sub: '과거10년 · 미래10년',
                     icon: CalendarClock,
                   },
                   {
                     id: 4 as const,
-                    step: '4장',
-                    title: '가설계·수지',
-                    sub: '도면·예상 순이익',
+                    title: '지도 · 수지',
+                    sub: '지적도 · 가설계 · 수익',
                     icon: Building2,
                   },
                 ].map((ch) => {
                   const Icon = ch.icon;
                   const active = activeChapter === ch.id;
                   return (
-                    <button
-                      key={ch.id}
-                      type="button"
-                      onClick={() => setActiveChapter(ch.id)}
-                      className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition min-h-[60px] ${
+                      <button
+                        key={ch.id}
+                        type="button"
+                        onClick={() => handleSelectChapter(ch.id)}
+                      className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-left transition ${
                         active
-                          ? 'border-emerald-400 bg-emerald-500 text-slate-950 shadow-md'
-                          : 'border-[#334155] bg-[#0F172A] text-slate-200 hover:border-slate-500'
+                          ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                          : 'bg-[#0F172A]/70 text-slate-200 hover:bg-[#0F172A]'
                       }`}
                     >
                       <Icon
-                        className={`h-5 w-5 shrink-0 ${
+                        className={`h-4 w-4 shrink-0 ${
                           active ? 'text-slate-950' : 'text-emerald-400'
                         }`}
                       />
                       <div className="min-w-0">
-                        <span
-                          className={`block text-[11px] font-extrabold ${
-                            active ? 'text-slate-900' : 'text-emerald-400'
-                          }`}
-                        >
-                          {ch.step} · {ch.title}
+                        <span className="block text-xs font-extrabold truncate">
+                          {ch.title}
                         </span>
                         <span
-                          className={`block text-xs font-bold truncate ${
-                            active ? 'text-slate-950' : 'text-slate-300'
+                          className={`block text-[10px] truncate ${
+                            active ? 'text-slate-900 font-semibold' : 'text-slate-400'
                           }`}
                         >
                           {ch.sub}
@@ -683,51 +726,22 @@ export default function HomePage() {
 
             {/* 1장: 종합 분양성 점수 카드 */}
             {activeChapter === 1 && (
-              <div className="space-y-4">
-                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">
-                  <strong className="text-emerald-300">1단계 · 현재 점수 확인:</strong>{' '}
-                  <strong>{currentData.region}</strong>
-                  {currentData.lotAddress ? ` (${currentData.lotAddress})` : ''}의{' '}
-                  <strong>{getPropertyTypeMeta(propertyType).shortLabel}</strong> 기준 종합 점수는{' '}
-                  <strong className="text-white">{simulation.totalScore}점</strong>입니다. 아래에서 왜 이 점수가 나왔는지 순서대로 확인하세요.
-                </div>
-                <ScoreOverviewCard
-                  data={currentData}
-                  simulatedTotal={simulation.totalScore}
-                  adjustedPriceSupplyScore={simulation.adjustedPriceSupplyScore}
-                  weightedBreakdown={simulation.weightedBreakdown}
-                  isSimulated={isSimulated}
-                  onResetSimulation={handleResetSimulation}
-                />
-              </div>
+              <ScoreOverviewCard
+                data={currentData}
+                simulatedTotal={simulation.totalScore}
+                adjustedPriceSupplyScore={simulation.adjustedPriceSupplyScore}
+                weightedBreakdown={simulation.weightedBreakdown}
+                isSimulated={isSimulated}
+                onResetSimulation={handleResetSimulation}
+              />
             )}
 
             {/* 2장: 상세 분석 탭 (공고·인프라·용도지역 / 시장·실거래·경쟁권 / 심리·전략) */}
-            {activeChapter === 2 && (
-              <div className="space-y-4">
-                <div className="rounded-2xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm text-sky-100">
-                  <strong className="text-sky-300">2단계 · 점수 근거 검증:</strong> 1장에서 보신{' '}
-                  <strong className="text-white">{simulation.totalScore}점</strong>을 결정한 실제{' '}
-                  <strong>국토부 실거래가 · 용도지역 · 정부 공고 · 주변 거리</strong> 내역입니다.
-                </div>
-                <DetailTabs data={currentData} />
-              </div>
-            )}
+            {activeChapter === 2 && <DetailTabs data={currentData} />}
 
             {/* 3장: 과거 10년 · 미래 10년 예측 시계열 + 누적 변화 차트 */}
             {activeChapter === 3 && (
-              <div className="space-y-4">
-                <div className="rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-3 text-sm text-violet-100">
-                  <strong className="text-violet-300">3단계 · 20년 가치 변화 확인:</strong> 2장에서 본 공고·입주물량·10년 실거래 흐름을 바탕으로, 현재{' '}
-                  <strong className="text-white">{simulation.totalScore}점</strong>에서{' '}
-                  {currentData.forecast5Y
-                    ? `5년 뒤 ${currentData.forecast5Y.targetScore}점`
-                    : '향후 5~10년'}
-                  {currentData.forecast10Y
-                    ? ` · 10년 뒤 ${currentData.forecast10Y.targetScore}점`
-                    : ''}
-                  까지 어떻게 변하는지 확인하세요.
-                </div>
+              <div className="space-y-3">
                 <TimelineAndForecast data={currentData} />
                 <HistoryTrendChart region={currentData.region} history={currentHistory} />
               </div>
@@ -735,7 +749,7 @@ export default function HomePage() {
 
             {/* 4장: 디스코 스타일 위성·지적도 탐색기 + 분양가·조건 시뮬레이터 + 지적도 터치 합필 가설계·사업수지 */}
             {activeChapter === 4 && (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 <DiscoMapExplorer
                   data={currentData}
                   onSelectLotForAnalysis={(lotAddr) => {
@@ -743,24 +757,14 @@ export default function HomePage() {
                   }}
                 />
                 {currentData.lotAddress && currentData.lotAddress.trim() ? (
-                  <>
-                    <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 text-sm text-cyan-100">
-                      <strong className="text-cyan-300">4단계 · 실전 가설계 &amp; 수익 계산:</strong>{' '}
-                      지적도에서 주변 필지를 터치로 추가·합필해 실제 땅 모양 위에 건물을 올려보고{' '}
-                      <strong>예상 세대수와 순이익</strong>을 바로 계산합니다.
-                    </div>
-                    <MassingPlanner data={currentData} />
-                  </>
+                  <MassingPlanner data={currentData} />
                 ) : (
-                  <div className="rounded-2xl border-2 border-amber-400/50 bg-[#1E293B] p-5 space-y-3">
-                    <div className="space-y-1">
-                      <h3 className="text-base sm:text-lg font-extrabold text-amber-300 flex items-center gap-2">
-                        <Building2 className="h-5 w-5 shrink-0" />
-                        상세 지번을 입력해야 가설계 도면과 예상 순이익이 열립니다
+                  <div className="rounded-2xl border border-amber-400/40 bg-[#1E293B] p-4 space-y-2.5">
+                    <div className="flex items-center gap-2 text-amber-300">
+                      <Building2 className="h-4 w-4 shrink-0" />
+                      <h3 className="text-sm font-extrabold">
+                        상세 지번 입력 시 가설계 · 예상 순이익이 열립니다
                       </h3>
-                      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                        지금은 <strong>{currentData.region}</strong> 전체 평균으로 보고 계십니다. 정확한 땅 모양과 주변 필지를 터치로 묶어보려면 아래에 상세 지번(예: 칠곡리 285)을 입력해 주세요.
-                      </p>
                     </div>
                     <div className="flex flex-col sm:flex-row gap-2">
                       <input
@@ -768,7 +772,7 @@ export default function HomePage() {
                         value={quickLotInput}
                         onChange={(e) => setQuickLotInput(e.target.value)}
                         placeholder="예: 칠곡리 285 (또는 쉼표로 여러 지번)"
-                        className="flex-1 min-h-[48px] rounded-xl border border-[#475569] bg-[#0F172A] px-3.5 py-2 text-base font-bold text-white placeholder:text-slate-500"
+                        className="flex-1 min-h-[44px] py-2.5 px-3.5 rounded-xl border border-[#475569] bg-[#0F172A] text-sm font-semibold text-white placeholder:text-slate-500"
                       />
                       <button
                         type="button"
@@ -783,9 +787,9 @@ export default function HomePage() {
                             propertyType
                           );
                         }}
-                        className="min-h-[48px] rounded-xl bg-emerald-500 px-5 py-2.5 text-base font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-40"
+                        className="h-[44px] shrink-0 rounded-xl bg-emerald-500 px-4 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-40"
                       >
-                        이 지번으로 가설계 열기
+                        가설계 열기
                       </button>
                     </div>
                   </div>
@@ -793,6 +797,7 @@ export default function HomePage() {
 
                 <InteractiveSimulator
                   data={currentData}
+                  simulatedTotal={simulation.totalScore}
                   targetPrice84={targetPrice84}
                   priceGapPercent={simulation.priceGapPercent}
                   weights={weights}
@@ -805,8 +810,8 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* 하단 맥락형 책장 넘기기 (이전 장 / 다음 장 또는 최종 A4 보고서 인쇄) */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            {/* 하단 맥락형 책장 넘기기 (데스크톱: 이전/다음, 모바일: 인쇄 버튼은 4장만 표시) */}
+            <div className="hidden sm:grid grid-cols-3 gap-3 pt-1">
               <button
                 type="button"
                 disabled={activeChapter === 1}
@@ -814,9 +819,9 @@ export default function HomePage() {
                   setActiveChapter((c) => Math.max(1, c - 1) as 1 | 2 | 3 | 4);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="min-h-[54px] flex items-center justify-center gap-2 rounded-2xl border border-[#475569] bg-[#1E293B] px-4 py-3 text-base font-extrabold text-slate-100 hover:border-slate-400 disabled:opacity-35"
+                className="min-h-[48px] flex items-center justify-center gap-2 rounded-2xl border border-[#475569] bg-[#1E293B] px-4 py-2.5 text-sm font-extrabold text-slate-100 hover:border-slate-400 disabled:opacity-35"
               >
-                <ChevronLeft className="h-5 w-5" />
+                <ChevronLeft className="h-4 w-4" />
                 이전 장
               </button>
 
@@ -827,49 +832,73 @@ export default function HomePage() {
                     setActiveChapter((c) => Math.min(4, c + 1) as 1 | 2 | 3 | 4);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="sm:col-span-2 min-h-[54px] flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 text-sm sm:text-base font-extrabold text-slate-950 hover:bg-emerald-400"
+                  className="col-span-2 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400"
                 >
                   <span>
                     {activeChapter === 1
-                      ? `2장 · 왜 ${simulation.totalScore}점인지 상세 근거 보기`
+                      ? `2장 · ${simulation.totalScore}점 상세 근거 보기`
                       : activeChapter === 2
-                      ? '3장 · 그래서 5년·10년 뒤 몇 점까지 오를까?'
-                      : '4장 · 실제로 지으면 몇 세대·얼마 남을까?'}
+                      ? '3장 · 5년·10년 전망 보기'
+                      : '4장 · 지도·가설계·사업수지 보기'}
                   </span>
-                  <ChevronRight className="h-5 w-5 shrink-0" />
+                  <ChevronRight className="h-4 w-4 shrink-0" />
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="sm:col-span-2 min-h-[54px] flex items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 py-3 text-base font-extrabold text-slate-950 hover:bg-amber-300"
+                  className="col-span-2 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-amber-300"
                 >
-                  <Printer className="h-5 w-5 shrink-0" />
-                  <span>최종 A4 보고서 인쇄 · PDF로 저장하기</span>
+                  <Printer className="h-4 w-4 shrink-0" />
+                  <span>최종 A4 보고서 인쇄 · PDF 저장</span>
                 </button>
               )}
             </div>
 
-            {/* 검색 그라운딩 출처 푸터 */}
+            {activeChapter === 4 && (
+              <div className="sm:hidden pt-1">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="w-full min-h-[46px] flex items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-amber-300"
+                >
+                  <Printer className="h-4 w-4 shrink-0" />
+                  <span>최종 A4 보고서 인쇄 · PDF 저장</span>
+                </button>
+              </div>
+            )}
+
+            {/* 검색 그라운딩 출처 푸터 (기본 접힘 아코디언) */}
             {currentData.sources && currentData.sources.length > 0 && (
-              <footer className="rounded-2xl border border-[#334155] bg-[#1E293B]/60 p-4 space-y-2">
-                <span className="block text-[11px] font-semibold text-slate-400">
-                  데이터 출처 및 참고 링크
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {currentData.sources.map((src, idx) => (
-                    <a
-                      key={idx}
-                      href={src.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#334155] bg-[#0F172A] px-2.5 py-1 text-[11px] text-slate-300 hover:border-emerald-500/50 hover:text-emerald-400"
-                    >
-                      <span className="truncate max-w-[180px]">{src.title}</span>
-                      <ExternalLink className="h-3 w-3 shrink-0" />
-                    </a>
-                  ))}
-                </div>
+              <footer className="rounded-2xl border border-[#334155] bg-[#1E293B]/60 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setIsSourcesOpen((v) => !v)}
+                  className="w-full flex items-center justify-between px-4 py-3 text-left text-xs font-semibold text-slate-300"
+                >
+                  <span>데이터 출처 및 참고 링크 ({currentData.sources.length}건)</span>
+                  {isSourcesOpen ? (
+                    <ChevronUp className="h-4 w-4 text-slate-400" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-slate-400" />
+                  )}
+                </button>
+                {isSourcesOpen && (
+                  <div className="px-4 pb-3.5 pt-1 border-t border-slate-800 flex flex-wrap gap-1.5 animate-fadeIn">
+                    {currentData.sources.map((src, idx) => (
+                      <a
+                        key={idx}
+                        href={src.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#334155] bg-[#0F172A] px-2.5 py-1 text-[11px] text-slate-300 hover:border-emerald-500/50 hover:text-emerald-400"
+                      >
+                        <span className="truncate max-w-[180px]">{src.title}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                      </a>
+                    ))}
+                  </div>
+                )}
               </footer>
             )}
           </>
@@ -925,6 +954,39 @@ export default function HomePage() {
         summary={apiKeySummary}
         onUpdated={(next) => setApiKeySummary(next)}
       />
+
+      {/* 모바일 전용 하단 고정 4탭 네비게이션 (엄지손가락 즉시 전환) */}
+      <nav
+        aria-label="모바일 하단 챕터 탭"
+        className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#334155] bg-[#0F172A]/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)] print:hidden"
+      >
+        <div className="grid grid-cols-4 h-16">
+          {[
+            { id: 1 as const, label: '요약', icon: Gauge },
+            { id: 2 as const, label: '근거', icon: FileText },
+            { id: 3 as const, label: '전망', icon: CalendarClock },
+            { id: 4 as const, label: '지도·수지', icon: Building2 },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = activeChapter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => handleSelectChapter(tab.id)}
+                className={`flex flex-col items-center justify-center gap-1 transition active:scale-95 ${
+                  active ? 'text-emerald-400' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Icon className={`h-5 w-5 ${active ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
+                <span className={`text-[11px] ${active ? 'font-extrabold' : 'font-medium'}`}>
+                  {tab.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </main>
   );
 }
