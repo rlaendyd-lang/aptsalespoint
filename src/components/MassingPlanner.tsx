@@ -263,6 +263,13 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     getDefaultBuildCostPerPyeong(propertyType)
   );
 
+  // 내 예산 · 예상 대출 · 고정/변동 금리 시뮬레이터 상태
+  const [myBudgetEok, setMyBudgetEok] = useState<number>(15);
+  const [ltvPercent, setLtvPercent] = useState<number>(70);
+  const [rateType, setRateType] = useState<'fixed' | 'variable'>('fixed');
+  const [annualRatePercent, setAnnualRatePercent] = useState<number>(4.8);
+  const [loanMonths, setLoanMonths] = useState<number>(24);
+
   // 지역 또는 부동산 유형이 바뀔 때 입력값 리셋
   useEffect(() => {
     setDonationRate(
@@ -1055,6 +1062,220 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
             </span>
           </div>
         </div>
+
+        {/* 내 예산 · 예상 대출 · 고정/변동 금리 및 이자 계산 */}
+        {(() => {
+          const totalDirectCostEok = Number(
+            (feasibility.landCostEok + feasibility.constructionCostEok).toFixed(1)
+          );
+          const expectedLoanEok = Number(
+            ((totalDirectCostEok * ltvPercent) / 100).toFixed(1)
+          );
+          const totalAvailableEok = Number((myBudgetEok + expectedLoanEok).toFixed(1));
+          const fundingGapEok = Number((totalAvailableEok - totalDirectCostEok).toFixed(1));
+          const totalInterestEok = Number(
+            (expectedLoanEok * (annualRatePercent / 100) * (loanMonths / 12)).toFixed(1)
+          );
+          const monthlyInterestManwon = Math.round(
+            (expectedLoanEok * 10000 * (annualRatePercent / 100)) / 12
+          );
+          const stressExtraInterestEok = Number(
+            (expectedLoanEok * 0.01 * (loanMonths / 12)).toFixed(1)
+          );
+          // 간접비(10%) + 실제 대출 이자를 반영한 실질 순이익 & 내 예산 대비 수익률(ROE)
+          const indirectOnlyEok = Number((totalDirectCostEok * 0.1).toFixed(1));
+          const financeAdjustedProfitEok = Number(
+            (
+              feasibility.totalRevenueEok -
+              totalDirectCostEok -
+              indirectOnlyEok -
+              totalInterestEok
+            ).toFixed(1)
+          );
+          const roePercent =
+            myBudgetEok > 0
+              ? Math.round((financeAdjustedProfitEok / myBudgetEok) * 100)
+              : 0;
+
+          return (
+            <div className="mt-2 rounded-xl border border-slate-200 bg-white p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-slate-900">
+                  내 예산 · 예상 대출 · 금리 이자 계산
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                    fundingGapEok >= 0
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : 'border-rose-200 bg-rose-50 text-rose-700'
+                  }`}
+                >
+                  {fundingGapEok >= 0
+                    ? `자금 여유 +${fundingGapEok.toLocaleString('ko-KR')}억`
+                    : `자금 부족 ${Math.abs(fundingGapEok).toLocaleString('ko-KR')}억`}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                <div className="space-y-1">
+                  <label className="block font-bold text-slate-600">
+                    내 보유 예산 (억 원)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={0.5}
+                    value={myBudgetEok === 0 ? '' : myBudgetEok}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setMyBudgetEok(Number.isFinite(val) && val >= 0 ? val : 0);
+                    }}
+                    className="w-full min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-bold text-slate-900 tabular-nums"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-bold text-slate-600">
+                    예상 대출 비율 (LTV {ltvPercent}%)
+                  </label>
+                  <div className="grid grid-cols-4 gap-1">
+                    {[50, 60, 70, 80].map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => setLtvPercent(v)}
+                        className={`min-h-[38px] rounded-xl border text-xs font-bold transition ${
+                          ltvPercent === v
+                            ? 'border-emerald-500 bg-emerald-600 text-white'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-400'
+                        }`}
+                      >
+                        {v}%
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-bold text-slate-600">
+                    금리 방식 &amp; 연 이자율 (%)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <div className="grid grid-cols-2 gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRateType('fixed');
+                          if (annualRatePercent < 4.5) setAnnualRatePercent(4.8);
+                        }}
+                        className={`min-h-[38px] rounded-xl border px-2 text-[11px] font-bold ${
+                          rateType === 'fixed'
+                            ? 'border-emerald-500 bg-emerald-600 text-white'
+                            : 'border-slate-200 bg-slate-50 text-slate-700'
+                        }`}
+                      >
+                        고정금리
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRateType('variable');
+                          if (annualRatePercent > 4.6) setAnnualRatePercent(4.4);
+                        }}
+                        className={`min-h-[38px] rounded-xl border px-2 text-[11px] font-bold ${
+                          rateType === 'variable'
+                            ? 'border-amber-500 bg-amber-500 text-slate-950'
+                            : 'border-slate-200 bg-slate-50 text-slate-700'
+                        }`}
+                      >
+                        변동금리
+                      </button>
+                    </div>
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      step={0.1}
+                      value={annualRatePercent}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setAnnualRatePercent(Number.isFinite(val) && val >= 0 ? val : 0);
+                      }}
+                      className="w-full min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-sm font-bold text-slate-900 tabular-nums"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="text-slate-600 font-semibold">대출 이용 기간:</span>
+                <div className="flex items-center gap-1.5">
+                  {[12, 24, 36].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setLoanMonths(m)}
+                      className={`rounded-lg border px-2.5 py-1 font-bold ${
+                        loanMonths === m
+                          ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                          : 'border-slate-200 bg-slate-50 text-slate-600'
+                      }`}
+                    >
+                      {m}개월
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-200 tabular-nums text-xs">
+                <div>
+                  <span className="block text-[10px] text-slate-500">예상 대출 가능액</span>
+                  <span className="font-extrabold text-slate-900">
+                    {expectedLoanEok.toLocaleString('ko-KR')}억 원
+                  </span>
+                  <span className="block text-[10px] text-slate-400">
+                    총 가용 {totalAvailableEok.toLocaleString('ko-KR')}억
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[10px] text-slate-500">
+                    예상 총 이자 ({loanMonths}개월)
+                  </span>
+                  <span className="font-extrabold text-amber-600">
+                    {totalInterestEok.toLocaleString('ko-KR')}억 원
+                  </span>
+                  <span className="block text-[10px] text-slate-400">
+                    월 약 {monthlyInterestManwon.toLocaleString('ko-KR')}만 원
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[10px] text-slate-500">이자 반영 실질 순이익</span>
+                  <span
+                    className={`font-black ${
+                      financeAdjustedProfitEok >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                    }`}
+                  >
+                    {financeAdjustedProfitEok >= 0 ? '+' : ''}
+                    {financeAdjustedProfitEok.toLocaleString('ko-KR')}억 원
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[10px] text-slate-500">내 예산 대비 수익률</span>
+                  <span className="font-extrabold text-sky-700">
+                    {roePercent.toLocaleString('ko-KR')}%
+                  </span>
+                </div>
+              </div>
+
+              {rateType === 'variable' && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-800">
+                  변동금리 주의: 금리가 <strong>+1.0%p</strong> 오르면 {loanMonths}개월 총 이자가{' '}
+                  <strong>+{stressExtraInterestEok.toLocaleString('ko-KR')}억 원</strong> 추가 부담됩니다.
+                </p>
+              )}
+            </div>
+          );
+        })()}
       </div>
     </section>
   );

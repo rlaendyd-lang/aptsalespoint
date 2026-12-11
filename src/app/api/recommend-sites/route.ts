@@ -153,15 +153,21 @@ export async function POST(request: NextRequest) {
       focus?: string;
       forceRefresh?: boolean;
       propertyType?: PropertyType;
+      excludedRegions?: string[];
     };
 
     const propertyType: PropertyType = body.propertyType || 'apt_large';
     const propMeta = getPropertyTypeMeta(propertyType);
     const areaScope = body.areaScope || '전국';
     const focus = body.focus || '산단·교통망 수혜 및 공급 공백 저평가 지역';
+    const excludedRegions = Array.isArray(body.excludedRegions)
+      ? body.excludedRegions
+          .filter((r: unknown): r is string => typeof r === 'string' && r.trim().length > 0)
+          .slice(0, 30)
+      : [];
     const cacheKey = `${propertyType}__${areaScope}__${focus}`;
 
-    if (!body.forceRefresh) {
+    if (!body.forceRefresh && excludedRegions.length === 0) {
       const cached = recommendMemoryCache.get(cacheKey);
       if (cached && Date.now() - cached.cachedAt < RECOMMEND_CACHE_TTL_MS) {
         return NextResponse.json(
@@ -210,6 +216,11 @@ export async function POST(request: NextRequest) {
         ? '5. 반드시 1,000세대 이상 대단지(1.5만~2만평+) 가용지 일대 선정 + 토지이음 조회용 중심 대표 지번(representativeLot) 제시.'
         : `5. 반드시 "${propMeta.label}" 개발·투자에 적합한 가용 입지 일대 선정 + 토지이음 조회용 중심 대표 지번(representativeLot) 제시.`;
 
+    const excludeRegionsBlock =
+      excludedRegions.length > 0
+        ? `\n[이미 추천 완료된 지역 제외 필수]\n아래 지역들은 사용자가 이미 확인했으므로 절대 중복 추천하지 말고, 완전히 다른 새로운 시·군·구 또는 읍·면·동 유망 후보지를 발굴하세요:\n- 제외 지역: ${excludedRegions.join(', ')}`
+        : '';
+
     const ai = new GoogleGenAI({ apiKey });
     const prompt = `당신은 대한민국 부동산 개발·토지 투자·분양성 전문 애널리스트입니다.
 대상 부동산 유형: "${propMeta.label}"
@@ -219,6 +230,7 @@ ${propMeta.rubricPrompt}
 ${pulseNote}
 ${dataCenterRuleBlock}
 ${exclusionRuleBlock}
+${excludeRegionsBlock}
 
 ${histBenchmarks}
 

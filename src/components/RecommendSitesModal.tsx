@@ -680,6 +680,7 @@ export default function RecommendSitesModal({
   const [expandedPublicIdx, setExpandedPublicIdx] = useState<number | null>(null);
   const [expandedHelperIdx, setExpandedHelperIdx] = useState<number | null>(null);
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
+  const [excludedRegions, setExcludedRegions] = useState<string[]>([]);
   const [parcels, setParcels] = useState<LandParcelItem[]>([]);
 
   useEffect(() => {
@@ -710,9 +711,18 @@ export default function RecommendSitesModal({
     setTimeout(() => setCopiedNotice(null), 4000);
   };
 
-  const handleRecommend = async (forceRefresh = false) => {
+  const handleRecommend = async (forceRefresh = false, excludePrevious = false) => {
     const cacheKey = `${selectedPropertyType}__${areaScope}__${focus}`;
-    if (!forceRefresh) {
+    const nextExcluded = excludePrevious
+      ? Array.from(new Set([...excludedRegions, ...sites.map((s) => s.region)]))
+      : [];
+    if (!excludePrevious) {
+      setExcludedRegions([]);
+    } else {
+      setExcludedRegions(nextExcluded);
+    }
+
+    if (!forceRefresh && !excludePrevious) {
       try {
         const raw = localStorage.getItem('ai_realestate_recommend_cache_v5');
         if (raw) {
@@ -742,8 +752,9 @@ export default function RecommendSitesModal({
         body: JSON.stringify({
           areaScope,
           focus,
-          forceRefresh,
+          forceRefresh: forceRefresh || excludePrevious,
           propertyType: selectedPropertyType,
+          excludedRegions: nextExcluded,
         }),
       });
       const json = await parseEncryptedResponse<{
@@ -1194,6 +1205,28 @@ export default function RecommendSitesModal({
                   </div>
                 );
               })}
+
+              {/* 방금 나온 지역 제외하고 새로운 후보지 더 추천받기 */}
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <p className="text-sm font-extrabold text-slate-900">
+                    다른 지역도 더 찾아보시겠어요?
+                  </p>
+                  <p className="text-xs text-slate-600">
+                    방금 추천된 지역을 제외하고 완전히 새로운 유망 후보지를 다시 찾아드립니다.
+                    {excludedRegions.length > 0 && ` (누적 제외 ${excludedRegions.length}곳)`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => handleRecommend(true, true)}
+                  className="shrink-0 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-sm font-extrabold text-white shadow-sm disabled:opacity-50 transition"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span>이 지역 외 추천받기</span>
+                </button>
+              </div>
             </div>
           )}
         </div>
