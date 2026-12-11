@@ -40,21 +40,19 @@ export function calibrateRealisticFutureScores(
     maxAllowed5YJump = Math.max(6, maxAllowed5YJump - 2);
   }
 
-  // AI 추정치 + 실측 순가감점 반영 후, 현재 점수 대비 현실적 상한/하한 클램핑
+  // AI 추정치 + 실측 순가감점 반영 후, 현재 점수 대비 현실적 상한 클램핑 (하한 강제 상승 없음)
   const rawWithMeasured5Y = Math.round(input.rawFuture5Y + input.netMeasuredDelta);
   const capped5Y = Math.min(cur + maxAllowed5YJump, rawWithMeasured5Y);
-  const floor5Y = input.hasNegativeWarning ? cur - 2 : cur + 2;
-  const score5Y = Math.min(89, Math.max(25, Math.max(floor5Y, capped5Y)));
+  const score5Y = Math.min(89, Math.max(25, capped5Y));
 
-  // 10년 뒤 점수는 5년 뒤 대비 장기 성숙분(+3 ~ +7점) 범위 내에서 보수적 산출 (상한 92점)
+  // 10년 뒤 점수는 5년 뒤 대비 추가 성숙 상한(+5 ~ +7점) 내에서 실측·근거 기반으로만 보수적 산출 (강제 상승 없음)
   const rawWithMeasured10Y = Math.round(
-    (input.rawFuture10Y || score5Y + 5) + Math.round(input.netMeasuredDelta * 0.6)
+    (input.rawFuture10Y || score5Y) + Math.round(input.netMeasuredDelta * 0.6)
   );
   const max10YJumpFrom5Y = input.confirmedPositiveCount >= 2 ? 7 : 5;
-  const min10Y = input.hasNegativeWarning ? score5Y + 1 : score5Y + 3;
   const score10Y = Math.min(
     92,
-    Math.max(min10Y, Math.min(score5Y + max10YJumpFrom5Y, rawWithMeasured10Y))
+    Math.max(25, Math.min(score5Y + max10YJumpFrom5Y, rawWithMeasured10Y))
   );
 
   return {
