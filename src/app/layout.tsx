@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import BackgroundRefreshGuard from '@/components/BackgroundRefreshGuard';
 import SecurityShield from '@/components/SecurityShield';
 import 'leaflet/dist/leaflet.css';
 import './globals.css';
@@ -34,6 +35,7 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <body className="bg-[#F4F6FA] text-slate-900 antialiased selection:bg-emerald-500/20">
+        <BackgroundRefreshGuard />
         <SecurityShield />
         {children}
       </body>

@@ -158,6 +158,25 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
     return () => window.clearInterval(timer);
   }, [isPlaying, chapter.hotspots.length]);
 
+  // 스마트폰 홈 화면 이동 등 백그라운드 전환 시 가이드 재생 자동 일시정지
+  useEffect(() => {
+    const pauseOnBackground = () => {
+      if (audioRef.current && !audioRef.current.paused) {
+        audioRef.current.pause();
+      }
+      setIsPlaying(false);
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') pauseOnBackground();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('app:enter-background', pauseOnBackground);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('app:enter-background', pauseOnBackground);
+    };
+  }, []);
+
   const playChapter = useCallback(
     (idx: number) => {
       setChapterIdx(idx);
