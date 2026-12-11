@@ -230,7 +230,7 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
               랜드 인사이트 · 음성 동영상 사용법
             </h2>
             <p className="text-xs text-slate-600">
-              바뀐 화면과 핵심 기능을 한국어 안내 목소리로 쉽게 보여드립니다
+              핵심 기능과 사용 순서를 안내 영상으로 쉽게 확인해 보세요
             </p>
           </div>
           <button
@@ -312,7 +312,7 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
                   <Play className="h-8 w-8 ml-1 fill-current" />
                 </span>
                 <span className="rounded-xl bg-white/95 border border-emerald-200 px-4 py-1.5 text-sm sm:text-base font-extrabold text-slate-900 shadow-lg">
-                  누르시면 목소리와 화면이 함께 재생됩니다
+                  눌러서 안내 영상 보기
                 </span>
               </button>
             )}
