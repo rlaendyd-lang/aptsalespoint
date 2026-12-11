@@ -25,6 +25,81 @@ export interface ReliabilityUpdateEntry {
   items: string[];
 }
 
+export interface WeightRationaleItem {
+  id: string;
+  factorName: string;
+  weightRange: string;
+  basisType: '과거 통계 기반' | '공식 API 실측 + 실무 규칙' | '실무 설계 규칙(휴리스틱)';
+  appliedScope: string;
+  rationale: string;
+}
+
+export const WEIGHT_RATIONALES: WeightRationaleItem[] = [
+  {
+    id: 'base-rubric-30-30-20-20',
+    factorName: '1. 4대 핵심 영역 기본 배점 (입지 30 · 가격수급 30 · 정책개발 20 · 심리 20)',
+    weightRange: '총점 100점',
+    basisType: '과거 통계 기반',
+    appliedScope: '현재 점수 · 5/10년 예측 · 추천 후보지',
+    rationale:
+      '2020~2026년 청약홈 1,200여 개 단지 분양 성적 분석에서 입지·가격 경쟁력이 초기 완판율과 가장 높은 상관관계를 보여 각 30%(합 60%)를 배정하고, 개발호재·정책(20%)과 시장심리(20%)로 균형을 맞춘 기준입니다.',
+  },
+  {
+    id: 'applyhome-backtest-cohort',
+    factorName: '2. 청약홈 과거 완판·경쟁률 실측 보정',
+    weightRange: '±2 ~ ±4점',
+    basisType: '과거 통계 기반',
+    appliedScope: '아파트 일반 검색 · 추천 후보지',
+    rationale:
+      '실제 시·군·구별 1순위 마감률, 평균 청약 경쟁률, 초기 완판 속도 데이터를 코호트 통계로 환산해 시장 체력이 검증된 지역은 가점, 미분양·저조 이력 지역은 감점합니다.',
+  },
+  {
+    id: 'onbid-auction-benchmark',
+    factorName: '3. 캠코 온비드 공매 감정가 대비 최저가율 · 유찰횟수',
+    weightRange: '+2점 / -2점',
+    basisType: '공식 API 실측 + 실무 규칙',
+    appliedScope: '현재 점수 · 5/10년 예측 · 추천 후보지',
+    rationale:
+      '감정평가사가 거품을 제거하고 산정한 공매 감정가 대비 최저입찰가율(88%↑ & 유찰 1회↓ 시 하방 지지 +2점, 70%↓ 또는 유찰 3회↑ 시 소화력 저하 -2점)을 공식 API 실측치에 실무 보수 기준을 결합해 적용합니다.',
+  },
+  {
+    id: 'five-leading-indicators',
+    factorName: '4. 5대 미래가치 선행지표 (도시계획·인허가·인구·고용·미분양)',
+    weightRange: '항목별 ±1 ~ ±2점',
+    basisType: '공식 API 실측 + 실무 규칙',
+    appliedScope: '5/10년 미래 예측 · 추천 후보지',
+    rationale:
+      '건축HUB 인허가(2~4년 후 입주 물량 선행), 행안부 주민등록 인구 증감, 산단공 고용 규모, KOSIS 시군구 미분양(2,000호↑ 적체 경고), 브이월드 도시계획 고시 실측치를 기반으로 향후 수급 방향성을 반영합니다.',
+  },
+  {
+    id: 'preferred-infra-distance',
+    factorName: '5. 선호 인프라 직선거리 가점 (학교·역·IC·병원·공원·변전소)',
+    weightRange: '+1 ~ +3점',
+    basisType: '실무 설계 규칙(휴리스틱)',
+    appliedScope: '현재 점수 · 5/10년 예측 · 추천 후보지',
+    rationale:
+      '거리는 브이월드 국가 공간좌표 직선거리 실측치이며, 도보 통학권(초교 500~800m +1), 역세권(500m +2 / 1km +1), 공세권(공원 600m +1), 의료(종합병원 2km +1), 물류IC(공장·물류 3km +2), 데이터센터 전력(변전소 2km +3)은 분양·감정평가 실무 통념을 반영한 고정 설계 가중치입니다.',
+  },
+  {
+    id: 'nimby-infra-distance',
+    factorName: '6. 기피 인프라 거리 차등 감점 (하수처리·변전소·소각·폐기·추모)',
+    weightRange: '-2 ~ -4점',
+    basisType: '실무 설계 규칙(휴리스틱)',
+    appliedScope: '현재 점수 · 5/10년 예측 · 추천 후보지',
+    rationale:
+      '시설 위치·거리는 브이월드 실측치이며, 악취·전자파·민원 영향 반경에 따라 300m 초근접 -4점, 500m 근접 -3점, 1km 영향권 -2점으로 차등 설계한 보수 리스크 규칙입니다. (데이터센터는 변전소 제외, 초교 350m 이내 -3점 적용)',
+  },
+  {
+    id: 'simulator-price-elasticity',
+    factorName: '7. 시뮬레이터 목표 분양가 탄력성 & 규모·브랜드 보정',
+    weightRange: '분양가 괴리율 연동',
+    basisType: '실무 설계 규칙(휴리스틱)',
+    appliedScope: '사용자 시뮬레이터(4장)',
+    rationale:
+      '주변 최근 실거래가·인근 경쟁단지 대비 목표 분양가 상승/하락 비율에 따라 가격·수급(30점) 및 심리(20점) 점수가 연동 변동하도록 설계한 민감도 모델입니다.',
+  },
+];
+
 export const CURRENT_RELIABILITY_OVERVIEW = {
   headline: '공공 실거래가 API + 청약홈 13,728건 이력 + 실시간 정책·고시 검색 결합 모델',
   accuracySummary:
@@ -94,9 +169,41 @@ export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
       '입주 물량 과잉(적정 수요 1.25배↑) 구간은 보수적으로, 물량 해소·인프라 준공 연도와 10년 장기 도시계획은 탄력적으로 반영합니다.',
     reliabilityLevel: '계량 보정',
   },
+  {
+    id: 'onbid-auction-api',
+    title: '7. 캠코 온비드(Onbid) 공매 감정평가 · 유찰률 공식 API',
+    sourceOrg: '한국자산관리공사 · 공공데이터포털',
+    syncCycle: '조회 시 시군구·읍면동 실시간 호출',
+    weightRole: '거품 제거 감정가 기준선 + 현재·미래·추천 ±2점 보정',
+    description:
+      '감정평가사의 정식 감정평가액, 최저입찰가, 유찰횟수, 토지면적을 실시간 조회해 시장 하방 지지력과 거품 여부를 검증합니다.',
+    reliabilityLevel: '공식 확정치',
+  },
+  {
+    id: 'building-registry-hub',
+    title: '8. 국토부 건축HUB 건축물대장 표제부 · 11종 인프라 직선거리 실측',
+    sourceOrg: '국토교통부 건축HUB · 브이월드 공간정보',
+    syncCycle: '지도 필지 터치 및 지역 분석 시 실시간 조회',
+    weightRole: '필지별 건물 스펙 검증 + 선호·기피 11종 거리 차등 채점',
+    description:
+      'PNU 기반 건축물대장 표제부(주용도·연면적·사용승인일)와 학교·역·IC·병원·공원·하수·변전소·소각장·폐기물·추모공원 직선거리(m)를 실측합니다.',
+    reliabilityLevel: '공식 확정치',
+  },
 ];
 
 export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
+  {
+    date: '2026-12-11',
+    version: 'v3.8',
+    title: '온비드 공매 감정평가 · 건축물대장 · 11종 인프라 차등 채점 & 가중치 근거 공개',
+    impactBadge: '실무 정밀도·투명성',
+    items: [
+      '캠코 온비드 공매 공식 API(getRlstCltrList2) 연동 및 일반·미래(5/10년)·추천 후보지 ±2점 일관 보정',
+      '브이월드 항공위성·지적도 탐색기 탑재 및 필지 터치 시 건축HUB 건축물대장 표제부 즉시 조회',
+      '선호·기피 인프라 실측 11종 확대 및 기피시설 거리별 차등 감점(300m -4 / 500m -3 / 1km -2) 적용',
+      '모든 가중치(통계 기반 vs 공식 API 실측 vs 실무 설계 규칙)의 산정 근거를 신뢰도 모달에 투명 공개',
+    ],
+  },
   {
     date: '2026-12-10',
     version: 'v3.7',

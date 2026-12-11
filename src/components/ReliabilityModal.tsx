@@ -34,6 +34,7 @@ import {
   CURRENT_RELIABILITY_OVERVIEW,
   DATA_SOURCES_PIPELINE,
   RELIABILITY_UPDATE_LOG,
+  WEIGHT_RATIONALES,
 } from '@/data/reliabilityChangelog';
 import { getBacktestAggregateStats } from '@/lib/backtestEngine';
 import { getScoreGradeInfo } from '@/lib/scoring';
@@ -650,6 +651,52 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
 
           {activeTab === 'rubric' && (
             <div className="space-y-4">
+              {/* 모든 가중치 산정 근거 및 신뢰도 투명성 섹션 */}
+              <div className="rounded-2xl border border-sky-500/40 bg-[#1E293B] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-white">
+                      전체 가중치 산정 근거 및 신뢰도 투명성 공개
+                    </h3>
+                    <p className="text-[11px] text-slate-300 mt-0.5">
+                      각 가점·감점이 과거 통계 기반인지, 공식 API 실측인지, 실무 설계 규칙(휴리스틱)인지 투명하게 구분해 표기합니다.
+                    </p>
+                  </div>
+                </div>
+                <div className="space-y-2.5">
+                  {WEIGHT_RATIONALES.map((w) => (
+                    <div
+                      key={w.id}
+                      className="rounded-xl border border-[#334155] bg-[#0F172A]/85 p-3 space-y-1.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-white">{w.factorName}</span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-md border border-slate-600 bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-200 tabular-nums">
+                            {w.weightRange}
+                          </span>
+                          <span
+                            className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${
+                              w.basisType === '과거 통계 기반'
+                                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                                : w.basisType === '공식 API 실측 + 실무 규칙'
+                                ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+                                : 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                            }`}
+                          >
+                            {w.basisType}
+                          </span>
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-emerald-300/90 font-semibold">
+                        적용 범위: {w.appliedScope}
+                      </p>
+                      <p className="text-xs text-slate-300 leading-relaxed">{w.rationale}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
               <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 space-y-3">
                 <h3 className="text-sm font-bold text-white">
                   백테스팅 기반 등급별 분양 성공 상관관계
