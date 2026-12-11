@@ -34,6 +34,41 @@ import { getRegionCacheFromDb, upsertRegionCacheToDb } from '@/lib/supabaseStore
 import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
 import { GroundingSource, PropertyType, RegionAnalysisResult } from '@/types/analysis';
 
+// 동일 지역 재조회·유형 전환 시 공공 API 중복 호출을 줄이기 위한 15분 TTL 인메모리 캐시
+const PUBLIC_CACHE_TTL_MS = 15 * 60 * 1000;
+const publicSnapshotCache = new Map<
+  string,
+  {
+    expiresAt: number;
+    officialData: Awaited<ReturnType<typeof fetchOfficialPublicData>>;
+    vworldLandInfo: Awaited<ReturnType<typeof fetchVWorldLandSnapshot>>;
+    futureIndicators: Awaited<ReturnType<typeof fetchFutureLeadingIndicators>>;
+  }
+>();
+const onbidSnapshotCache = new Map<
+  string,
+  { expiresAt: number; data: Awaited<ReturnType<typeof fetchOnbidAuctionBenchmark>> }
+>();
+
+/**
+ * 외부 API가 간헐적으로 지연될 때 전체 분석 속도가 늘어지지 않도록 상한 타임아웃을 보장합니다.
+ */
+async function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((resolve) => {
+        timer = setTimeout(() => resolve(fallback), ms);
+      }),
+    ]);
+  } catch {
+    return fallback;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 /**
  * Gemini Interactions 응답에서 JSON 객체 안전 파싱
  */
@@ -262,20 +297,58 @@ export async function POST(request: NextRequest) {
 이 정확한 지번을 기준으로 반경 500m~2km 내 환경기초·기피시설(하수종말처리시설, 쓰레기소각장, 변전소, 대형 물류창고, 축사, 묘지 등)과의 이격 거리, 그리고 초등학교·역세권·고속도로 IC 접근성을 정밀 검색하여 입지 점수(30점)에 직접 가감 반영하세요.`
       : `상세 지번이 입력되지 않았습니다. "${region}" 읍·면·동 전체 평균 기준으로 평가하되, 하수종말처리시설·변전소 등 기피시설이나 역세권 이격 거리에 따라 실제 단지별 입지 점수 편차가 발생할 수 있음을 근거 텍스트(rationale)에 1줄 안내하세요.`;
 
-    // 권역별 최신 청약홈 실데이터 온도 + 시/군/구 과거 2020~2026 실제 청약 이력 + 국토부 유형별 10년 실거래가 & 브이월드 공간정보 API 병렬 조회
-    const [officialData, vworldLandInfo] = await Promise.all([
-      fetchOfficialPublicData(region, true, propertyType),
-      fetchVWorldLandSnapshot(region, lotAddress || undefined),
-    ]);
-    const [futureIndicators, onbidAuction] = await Promise.all([
-      fetchFutureLeadingIndicators(
-        officialData?.lawdCd,
-        vworldLandInfo?.bjdongCd,
-        vworldLandInfo?.admmCd,
-        region
-      ),
-      fetchOnbidAuctionBenchmark(region),
-    ]);
+    // 권역별 최신 청약홈 실데이터 온도 + 시/군/구 과거 실제 청약 이력 + 국토부·브이월드·선행지표 병렬 조회 (최대 3.2초 상한 + 15분 캐시)
+    const snapshotKey = `${propertyType}::${region}::${lotAddress}`;
+    const nowMs = Date.now();
+    const cachedSnapshot = publicSnapshotCache.get(snapshotKey);
+
+    let officialData: Awaited<ReturnType<typeof fetchOfficialPublicData>> = null;
+    let vworldLandInfo: Awaited<ReturnType<typeof fetchVWorldLandSnapshot>> = null;
+    let futureIndicators: Awaited<ReturnType<typeof fetchFutureLeadingIndicators>> = null;
+
+    if (cachedSnapshot && cachedSnapshot.expiresAt > nowMs) {
+      officialData = cachedSnapshot.officialData;
+      vworldLandInfo = cachedSnapshot.vworldLandInfo;
+      futureIndicators = cachedSnapshot.futureIndicators;
+    } else {
+      const [fetchedOfficial, fetchedVworld] = await Promise.all([
+        withTimeout(fetchOfficialPublicData(region, true, propertyType), 3200, null),
+        withTimeout(fetchVWorldLandSnapshot(region, lotAddress || undefined), 3200, null),
+      ]);
+      officialData = fetchedOfficial;
+      vworldLandInfo = fetchedVworld;
+      futureIndicators = await withTimeout(
+        fetchFutureLeadingIndicators(
+          officialData?.lawdCd,
+          vworldLandInfo?.bjdongCd,
+          vworldLandInfo?.admmCd,
+          region
+        ),
+        2400,
+        null
+      );
+      publicSnapshotCache.set(snapshotKey, {
+        expiresAt: nowMs + PUBLIC_CACHE_TTL_MS,
+        officialData,
+        vworldLandInfo,
+        futureIndicators,
+      });
+    }
+
+    // 온비드 공매 데이터는 AI 프롬프트에 필요하지 않으므로 AI 호출과 완전 병렬 실행
+    const cachedOnbid = onbidSnapshotCache.get(region);
+    const onbidPromise =
+      cachedOnbid && cachedOnbid.expiresAt > nowMs
+        ? Promise.resolve(cachedOnbid.data)
+        : withTimeout(fetchOnbidAuctionBenchmark(region), 3500, undefined).then((res) => {
+            if (res) {
+              onbidSnapshotCache.set(region, {
+                expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS,
+                data: res,
+              });
+            }
+            return res;
+          });
     const regionalPulse = getRegionalPulseForRegion(region);
     const histRecord = findHistoricalRegionStats(region);
     const histAdj = histRecord ? getHistoricalScoreAdjustment(histRecord) : null;
@@ -385,51 +458,56 @@ ${histPromptBlock}
     let parsedResult: RegionAnalysisResult | null = null;
     let sources: GroundingSource[] = [];
 
-    // 1차 시도: 초고속 모델(gemini-3.5-flash-lite)로 Google Search + Strict JSON Schema 단일 호출
-    try {
-      const interaction = await ai.interactions.create({
-        model: 'gemini-3.5-flash-lite',
-        input: researchPrompt,
-        tools: [{ type: 'google_search' }],
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: REGION_ANALYSIS_JSON_SCHEMA,
-        },
-        store: false,
-      });
+    // AI 리서치 + 구조화와 온비드 공매 조회를 동시에 병렬 실행해 대기 시간 단축
+    const runAiAnalysis = async () => {
+      // 1차 시도: 초고속 모델(gemini-3.5-flash-lite)로 Google Search + Strict JSON Schema 단일 호출
+      try {
+        const interaction = await ai.interactions.create({
+          model: 'gemini-3.5-flash-lite',
+          input: researchPrompt,
+          tools: [{ type: 'google_search' }],
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: REGION_ANALYSIS_JSON_SCHEMA,
+          },
+          store: false,
+        });
 
-      sources = extractSourcesFromInteraction(interaction);
-      if (interaction.output_text) {
-        parsedResult = parseJsonSafely<RegionAnalysisResult>(interaction.output_text);
+        sources = extractSourcesFromInteraction(interaction);
+        if (interaction.output_text) {
+          parsedResult = parseJsonSafely<RegionAnalysisResult>(interaction.output_text);
+        }
+      } catch {
+        // 동시 사용이 제한된 경우 2단계 체이닝으로 폴백
+        const researchInteraction = await ai.interactions.create({
+          model: 'gemini-3.5-flash-lite',
+          input: `${researchPrompt}\n\n위 4단계 검색 결과를 핵심 수치, 단지명, 공고 날짜, 미분양 통계, 입주 물량 위주로 간결하게 정리해 주세요.`,
+          tools: [{ type: 'google_search' }],
+          store: false,
+        });
+
+        sources = extractSourcesFromInteraction(researchInteraction);
+        const researchText = researchInteraction.output_text || '';
+
+        const structuredInteraction = await ai.interactions.create({
+          model: 'gemini-3.5-flash-lite',
+          input: `다음 "${region}" 리서치 결과를 JSON 스키마에 맞춰 변환하세요. 모든 가격은 만원 단위 정수입니다.\n\n${researchText}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: REGION_ANALYSIS_JSON_SCHEMA,
+          },
+          store: false,
+        });
+
+        if (structuredInteraction.output_text) {
+          parsedResult = parseJsonSafely<RegionAnalysisResult>(structuredInteraction.output_text);
+        }
       }
-    } catch {
-      // 동시 사용이 제한된 경우 2단계 체이닝으로 폴백
-      const researchInteraction = await ai.interactions.create({
-        model: 'gemini-3.5-flash-lite',
-        input: `${researchPrompt}\n\n위 4단계 검색 결과를 핵심 수치, 단지명, 공고 날짜, 미분양 통계, 입주 물량 위주로 간결하게 정리해 주세요.`,
-        tools: [{ type: 'google_search' }],
-        store: false,
-      });
+    };
 
-      sources = extractSourcesFromInteraction(researchInteraction);
-      const researchText = researchInteraction.output_text || '';
-
-      const structuredInteraction = await ai.interactions.create({
-        model: 'gemini-3.5-flash-lite',
-        input: `다음 "${region}" 리서치 결과를 JSON 스키마에 맞춰 변환하세요. 모든 가격은 만원 단위 정수입니다.\n\n${researchText}`,
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: REGION_ANALYSIS_JSON_SCHEMA,
-        },
-        store: false,
-      });
-
-      if (structuredInteraction.output_text) {
-        parsedResult = parseJsonSafely<RegionAnalysisResult>(structuredInteraction.output_text);
-      }
-    }
+    const [, onbidAuction] = await Promise.all([runAiAnalysis(), onbidPromise]);
 
     if (!parsedResult) {
       throw new Error('AI 분석 결과를 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.');
@@ -588,7 +666,7 @@ ${histPromptBlock}
     if (onbidEval.note) {
       deterministic.notes.push(onbidEval.note);
     }
-    if (onbidEval.delta !== 0) {
+    if (onbidEval.delta !== 0 && onbidAuction) {
       if (sanitized.forecast5Y) {
         sanitized.forecast5Y.targetScore = Math.min(
           96,
