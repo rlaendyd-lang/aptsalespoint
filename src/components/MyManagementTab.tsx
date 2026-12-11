@@ -10,7 +10,6 @@ import {
   FileSpreadsheet,
   Loader2,
   NotebookPen,
-  Printer,
   Star,
   Trash2,
 } from 'lucide-react';
@@ -399,7 +398,7 @@ export default function MyManagementTab({
       <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_6px_24px_rgba(15,23,42,0.06)] space-y-2.5">
         <h3 className="text-xs font-bold text-slate-700">실무 관리 도구</h3>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {currentData && (
             <button
               type="button"
@@ -427,17 +426,6 @@ export default function MyManagementTab({
             <FileSpreadsheet className="h-4 w-4 text-amber-600 shrink-0" />
             <span>기간별 추적 보고서 (월간·분기·년간)</span>
           </button>
-
-          {currentData && (
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="min-h-[44px] flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-left text-xs font-bold text-slate-800 hover:border-sky-300 hover:bg-sky-50/60 transition"
-            >
-              <Printer className="h-4 w-4 text-sky-600 shrink-0" />
-              <span>A4 보고서 인쇄 · PDF 저장</span>
-            </button>
-          )}
         </div>
       </div>
     </section>

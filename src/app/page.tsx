@@ -13,11 +13,12 @@ import {
   ChevronRight,
   ChevronUp,
   Compass,
+  Download,
   ExternalLink,
   FileText,
   Gauge,
   KeyRound,
-  Printer,
+  Loader2,
   RefreshCw,
 } from 'lucide-react';
 import ApiKeyExpiryModal from '@/components/ApiKeyExpiryModal';
@@ -43,6 +44,7 @@ import {
   DEFAULT_PINNED_REGIONS,
 } from '@/data/sampleRegions';
 import { buildBaselineDailySnapshots, createTodaySnapshot } from '@/lib/reportGenerator';
+import { generateRegionReportPdfFile } from '@/lib/pdfReportGenerator';
 import { getPropertyTypeMeta, PROPERTY_TYPES } from '@/lib/propertyTypes';
 import {
   DEFAULT_PROJECT_OPTIONS,
@@ -106,6 +108,7 @@ export default function HomePage() {
   const [isSourcesOpen, setIsSourcesOpen] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [navNotice, setNavNotice] = useState<string | null>(null);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState<boolean>(false);
   const [lastFailedQuery, setLastFailedQuery] = useState<{
     region: string;
     forceRefresh: boolean;
@@ -525,6 +528,27 @@ export default function HomePage() {
     setNavNotice(msg);
     setTimeout(() => setNavNotice(null), 3000);
   }, []);
+
+  const handleDownloadReportPdf = useCallback(async () => {
+    if (!syncedCurrentData || isDownloadingPdf) return;
+    setIsDownloadingPdf(true);
+    try {
+      const pdfFile = await generateRegionReportPdfFile(syncedCurrentData);
+      const url = URL.createObjectURL(pdfFile);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = pdfFile.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showNavNotice(`${pdfFile.name} 파일이 저장되었습니다.`);
+    } catch {
+      showNavNotice('PDF 보고서 생성 중 오류가 발생했습니다. 다시 시도해 주세요.');
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  }, [syncedCurrentData, isDownloadingPdf, showNavNotice]);
 
   const handleSelectChapter = useCallback(
     (chapter: 1 | 2 | 3 | 4 | 5) => {
@@ -1016,11 +1040,16 @@ export default function HomePage() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => window.print()}
-                    className="col-span-2 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-amber-500 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-amber-400 shadow-sm"
+                    disabled={isDownloadingPdf}
+                    onClick={handleDownloadReportPdf}
+                    className="col-span-2 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-amber-500 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-amber-400 shadow-sm disabled:opacity-60"
                   >
-                    <Printer className="h-4 w-4 shrink-0" />
-                    <span>최종 A4 보고서 인쇄 · PDF 저장</span>
+                    {isDownloadingPdf ? (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                    ) : (
+                      <Download className="h-4 w-4 shrink-0" />
+                    )}
+                    <span>{isDownloadingPdf ? 'PDF 생성 중...' : 'PDF 보고서 저장'}</span>
                   </button>
                 )}
               </div>
@@ -1030,11 +1059,16 @@ export default function HomePage() {
               <div className="sm:hidden pt-1">
                 <button
                   type="button"
-                  onClick={() => window.print()}
-                  className="w-full min-h-[46px] flex items-center justify-center gap-2 rounded-2xl bg-amber-500 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-amber-400 shadow-sm"
+                  disabled={isDownloadingPdf}
+                  onClick={handleDownloadReportPdf}
+                  className="w-full min-h-[46px] flex items-center justify-center gap-2 rounded-2xl bg-amber-500 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-amber-400 shadow-sm disabled:opacity-60"
                 >
-                  <Printer className="h-4 w-4 shrink-0" />
-                  <span>최종 A4 보고서 인쇄 · PDF 저장</span>
+                  {isDownloadingPdf ? (
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4 shrink-0" />
+                  )}
+                  <span>{isDownloadingPdf ? 'PDF 생성 중...' : 'PDF 보고서 저장'}</span>
                 </button>
               </div>
             )}
