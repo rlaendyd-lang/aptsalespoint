@@ -1106,20 +1106,33 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
             </span>
           </div>
           <div>
-            <span className="block text-[10px] text-slate-500">금융·간접비(18%)</span>
+            <span className="block text-[10px] text-slate-500">간접비(10% 가정)</span>
             <span className="text-sm font-bold text-slate-600">
-              {feasibility.indirectAndFinanceCostEok.toLocaleString('ko-KR')}억 원
+              {Number(
+                ((feasibility.landCostEok + feasibility.constructionCostEok) * 0.1).toFixed(1)
+              ).toLocaleString('ko-KR')}억 원
             </span>
           </div>
           <div>
-            <span className="block text-[10px] text-slate-500">예상 개발 순이익</span>
+            <span className="block text-[10px] text-slate-500">금융 전 사업이익</span>
             <span
               className={`text-base font-black ${
-                feasibility.netProfitEok >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                feasibility.totalRevenueEok -
+                  (feasibility.landCostEok + feasibility.constructionCostEok) * 1.1 >=
+                0
+                  ? 'text-emerald-600'
+                  : 'text-rose-600'
               }`}
             >
-              {feasibility.netProfitEok >= 0 ? '+' : ''}
-              {feasibility.netProfitEok.toLocaleString('ko-KR')}억 원
+              {(() => {
+                const preFin = Number(
+                  (
+                    feasibility.totalRevenueEok -
+                    (feasibility.landCostEok + feasibility.constructionCostEok) * 1.1
+                  ).toFixed(1)
+                );
+                return `${preFin >= 0 ? '+' : ''}${preFin.toLocaleString('ko-KR')}억 원`;
+              })()}
             </span>
           </div>
         </div>

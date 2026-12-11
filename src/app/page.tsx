@@ -30,7 +30,6 @@ import InteractiveSimulator from '@/components/InteractiveSimulator';
 import MassingPlanner from '@/components/MassingPlanner';
 import MonitoringReportModal from '@/components/MonitoringReportModal';
 import MyManagementTab from '@/components/MyManagementTab';
-import PrintableSummarySheet from '@/components/PrintableSummarySheet';
 import PromoSplashModal from '@/components/PromoSplashModal';
 import RecommendSitesModal from '@/components/RecommendSitesModal';
 import RegionSearchBar from '@/components/RegionSearchBar';
@@ -566,11 +565,8 @@ export default function HomePage() {
   );
 
   return (
-    <main className="min-h-screen bg-[#F4F6FA] text-slate-900 overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[calc(5.2rem+env(safe-area-inset-bottom))] sm:pb-10 print:bg-white print:text-black print:p-0">
-      {currentData && (
-        <PrintableSummarySheet data={currentData} simulatedTotal={simulation.totalScore} />
-      )}
-      <div className="mx-auto max-w-3xl px-3 py-3 sm:p-4 space-y-3 sm:space-y-4 print:hidden">
+    <main className="min-h-screen bg-[#F4F6FA] text-slate-900 overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[calc(5.2rem+env(safe-area-inset-bottom))] sm:pb-10">
+      <div className="mx-auto max-w-3xl px-3 py-3 sm:p-4 space-y-3 sm:space-y-4">
         {/* 2~4장에서는 상단 검색·유형 영역 1줄 컴팩트 바로 접기 (클릭 시 펼침) */}
         {currentData && activeChapter !== 1 && !isTopSearchExpanded ? (
           <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-[0_4px_16px_rgba(15,23,42,0.05)]">
@@ -1003,7 +999,7 @@ export default function HomePage() {
               />
             )}
 
-            {/* 하단 맥락형 책장 넘기기 (데스크톱: 이전/다음, 모바일: 인쇄 버튼은 4장만 표시) */}
+            {/* 하단 맥락형 책장 넘기기 (데스크톱: 이전/다음, 모바일: 5장에서 PDF 저장 버튼 표시) */}
             {currentData && (
               <div className="hidden sm:grid grid-cols-3 gap-3 pt-1">
                 <button
@@ -1055,7 +1051,7 @@ export default function HomePage() {
               </div>
             )}
 
-            {currentData && activeChapter === 4 && (
+            {currentData && activeChapter === 5 && (
               <div className="sm:hidden pt-1">
                 <button
                   type="button"

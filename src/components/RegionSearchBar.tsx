@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
-  FileSpreadsheet,
   KeyRound,
   PlayCircle,
   RefreshCw,
@@ -342,15 +341,6 @@ export default function RegionSearchBar({
               </button>
             </>
           )}
-
-          <button
-            type="button"
-            onClick={onOpenReport}
-            className="shrink-0 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 whitespace-nowrap transition active:scale-95 hover:bg-slate-100"
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-amber-600" />
-            <span>내 보고서</span>
-          </button>
 
           <button
             type="button"

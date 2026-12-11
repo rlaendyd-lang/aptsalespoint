@@ -16,7 +16,6 @@ import {
   CheckCircle2,
   Download,
   FileSpreadsheet,
-  Printer,
   Sparkles,
   Trash2,
   X,
@@ -106,10 +105,6 @@ export default function MonitoringReportModal({
     a.download = `${report.region.replace(/\s+/g, '_')}_${period}_보고서.md`;
     a.click();
     URL.revokeObjectURL(url);
-  };
-
-  const handlePrint = () => {
-    window.print();
   };
 
   const gradeInfo = report ? getScoreGradeInfo(report.endScore) : null;
@@ -224,7 +219,7 @@ export default function MonitoringReportModal({
                 className={`min-h-[42px] rounded-lg py-2 px-1 text-xs sm:text-sm font-bold transition ${
                   period === tab.key
                     ? 'bg-amber-500 text-slate-950'
-                    : 'text-slate-600 hover:text-white'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {tab.label}
@@ -323,14 +318,6 @@ export default function MonitoringReportModal({
                     >
                       <Download className="h-4 w-4" />
                       <span>보고서(.md) 저장</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handlePrint}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs sm:text-sm font-bold text-slate-800 hover:text-slate-900"
-                    >
-                      <Printer className="h-4 w-4" />
-                      <span>인쇄 / PDF</span>
                     </button>
                   </div>
                 </div>

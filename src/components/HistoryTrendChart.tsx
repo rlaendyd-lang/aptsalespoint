@@ -22,7 +22,7 @@ interface HistoryTrendChartProps {
  * 시계열 점수 변화 꺾은선 차트
  */
 export default function HistoryTrendChart({ region, history }: HistoryTrendChartProps) {
-  if (!history || history.length === 0) return null;
+  if (!history || history.length < 2) return null;
 
   return (
     <section className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_6px_24px_rgba(15,23,42,0.06)] space-y-3">

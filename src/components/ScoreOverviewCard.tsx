@@ -2,22 +2,7 @@
 
 import { useState } from 'react';
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  PolarAngleAxis,
-  PolarGrid,
-  PolarRadiusAxis,
-  Radar,
-  RadarChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import {
   AlertTriangle,
-  BarChart2,
   Building2,
   CheckCircle2,
   ChevronDown,
@@ -56,12 +41,10 @@ export default function ScoreOverviewCard({
   isSimulated,
   onResetSimulation,
 }: ScoreOverviewCardProps) {
-  const [chartType, setChartType] = useState<'bar' | 'radar'>('bar');
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
   const [isPositiveOpen, setIsPositiveOpen] = useState(false);
   const [isNimbyOpen, setIsNimbyOpen] = useState(false);
-  const [isChartOpen, setIsChartOpen] = useState(false);
   const [copiedMsg, setCopiedMsg] = useState<string | null>(null);
 
   const handleOpenTojiEum = () => {
@@ -149,11 +132,6 @@ export default function ScoreOverviewCard({
       barColor: 'bg-amber-500',
     },
   ];
-
-  const chartData = categories.map((c) => ({
-    name: c.shortLabel,
-    달성률: c.percent,
-  }));
 
   const positiveBonus = (data.positiveInfraFactors || []).reduce(
     (sum, f) => sum + (f.bonusPoints > 0 ? f.bonusPoints : 0),
@@ -524,123 +502,6 @@ export default function ScoreOverviewCard({
             )}
           </div>
         )}
-
-        {/* 항목별 비교 그래프 아코디언 */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
-          <button
-            type="button"
-            onClick={() => setIsChartOpen((v) => !v)}
-            className="w-full flex items-center justify-between gap-2 px-4 py-3 text-left"
-          >
-            <div className="flex items-center gap-2">
-              <BarChart2 className="h-4 w-4 text-sky-600 shrink-0" />
-              <span className="text-xs sm:text-sm font-bold text-slate-900">
-                항목별 달성률 비교 그래프
-              </span>
-            </div>
-            {isChartOpen ? (
-              <ChevronUp className="h-4 w-4 text-slate-400" />
-            ) : (
-              <ChevronDown className="h-4 w-4 text-slate-400" />
-            )}
-          </button>
-
-          {isChartOpen && (
-            <div className="px-4 pb-4 pt-2 border-t border-slate-100 space-y-2.5 animate-fadeIn">
-              <div className="flex justify-end">
-                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => setChartType('bar')}
-                    className={`rounded-md px-2.5 py-1 font-bold transition ${
-                      chartType === 'bar'
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    막대
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setChartType('radar')}
-                    className={`rounded-md px-2.5 py-1 font-bold transition ${
-                      chartType === 'radar'
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    육각
-                  </button>
-                </div>
-              </div>
-
-              <div className="h-52 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  {chartType === 'bar' ? (
-                    <BarChart
-                      data={chartData}
-                      layout="vertical"
-                      margin={{ top: 4, right: 16, left: 0, bottom: 4 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
-                      <XAxis
-                        type="number"
-                        domain={[0, 100]}
-                        tick={{ fill: '#475569', fontSize: 11 }}
-                        unit="%"
-                      />
-                      <YAxis
-                        dataKey="name"
-                        type="category"
-                        width={68}
-                        tick={{ fill: '#0F172A', fontSize: 11, fontWeight: 600 }}
-                      />
-                      <Tooltip
-                        cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }}
-                        contentStyle={{
-                          backgroundColor: '#FFFFFF',
-                          borderColor: '#E2E8F0',
-                          borderRadius: '10px',
-                          fontSize: '12px',
-                          color: '#0F172A',
-                        }}
-                        formatter={(value) => [`${value}%`, '달성률']}
-                      />
-                      <Bar dataKey="달성률" fill="#10B981" radius={[0, 6, 6, 0]} barSize={20} />
-                    </BarChart>
-                  ) : (
-                    <RadarChart data={chartData} outerRadius="72%">
-                      <PolarGrid stroke="#CBD5E1" />
-                      <PolarAngleAxis dataKey="name" tick={{ fill: '#0F172A', fontSize: 11 }} />
-                      <PolarRadiusAxis
-                        angle={30}
-                        domain={[0, 100]}
-                        tick={{ fill: '#64748B', fontSize: 10 }}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#FFFFFF',
-                          borderColor: '#E2E8F0',
-                          borderRadius: '10px',
-                          fontSize: '12px',
-                          color: '#0F172A',
-                        }}
-                        formatter={(value) => [`${value}%`, '달성률']}
-                      />
-                      <Radar
-                        name="달성률"
-                        dataKey="달성률"
-                        stroke="#059669"
-                        fill="#10B981"
-                        fillOpacity={0.3}
-                      />
-                    </RadarChart>
-                  )}
-                </ResponsiveContainer>
-              </div>
-            </div>
-          )}
-        </div>
       </div>
     </section>
   );
