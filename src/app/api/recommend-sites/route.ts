@@ -385,11 +385,20 @@ ${scaleInstruction}`;
           else if (official.tradeVolumeChangePercent <= -25) typeDataDelta -= 1;
         }
 
-        // 5대 미래가치 선행지표 (도시계획 고시 · 건축HUB 인허가 · 행안부 인구 · 산단공 공장 · KOSIS 미분양) 정량 반영
+        // 5대 미래가치 선행지표 및 국토부·브이월드·청약홈 실측 긍정 근거 집계
         let futureLeadDelta = 0;
         let confirmedPositiveCount = 0;
         let hasNegativeWarning = false;
         const futureLeadNotes: string[] = [];
+        if (typeDataDelta > 0) confirmedPositiveCount += 1;
+        if (histDelta > 0) confirmedPositiveCount += 1;
+        if (
+          vworld &&
+          vworld.landUseZones.length > 0 &&
+          (!vworld.regulatoryAlerts || vworld.regulatoryAlerts.length === 0)
+        ) {
+          confirmedPositiveCount += 1;
+        }
         if (vworld?.urbanPlanSummary && vworld.urbanPlanSummary.highlights.length > 0) {
           futureLeadDelta += 2;
           confirmedPositiveCount += 1;

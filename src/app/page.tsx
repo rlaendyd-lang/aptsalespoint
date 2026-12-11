@@ -64,7 +64,7 @@ import {
 const PINNED_STORAGE_KEY = 'ai_realestate_pinned_regions_v1';
 const HISTORY_STORAGE_KEY = 'ai_realestate_history_v1';
 const DAILY_SNAPSHOTS_KEY = 'ai_realestate_daily_snapshots_v1';
-const CLIENT_REGION_CACHE_KEY = 'ai_realestate_client_cache_v1';
+const CLIENT_REGION_CACHE_KEY = 'ai_realestate_client_cache_v2';
 const CLIENT_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6시간 클라이언트 즉시 캐시
 
 export default function HomePage() {

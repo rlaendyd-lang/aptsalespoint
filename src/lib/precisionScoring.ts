@@ -29,29 +29,29 @@ export function calibrateRealisticFutureScores(
   const cur = Math.min(92, Math.max(25, Math.round(input.currentScore)));
 
   // 실측 선행지표 뒷받침 정도에 따른 5년 최대 상승폭 상한
-  let maxAllowed5YJump = 9; // 실측 근거가 부족할 때는 보수적으로 최대 +9점 제한
+  let maxAllowed5YJump = 10; // 실측 근거가 부족할 때는 보수적으로 최대 +10점 제한
   if (input.confirmedPositiveCount >= 3) {
-    maxAllowed5YJump = 20; // 다수 실측 호재 동시 충족 특급 도약지
+    maxAllowed5YJump = 21; // 다수 실측 호재 동시 충족 특급 도약지
   } else if (input.confirmedPositiveCount >= 1) {
-    maxAllowed5YJump = 15; // 실측 호재 확인된 일반 유망지
+    maxAllowed5YJump = 16; // 실측 호재 확인된 유망지
   }
 
   if (input.hasNegativeWarning) {
-    maxAllowed5YJump = Math.max(4, maxAllowed5YJump - 4);
+    maxAllowed5YJump = Math.max(6, maxAllowed5YJump - 2);
   }
 
   // AI 추정치 + 실측 순가감점 반영 후, 현재 점수 대비 현실적 상한/하한 클램핑
   const rawWithMeasured5Y = Math.round(input.rawFuture5Y + input.netMeasuredDelta);
   const capped5Y = Math.min(cur + maxAllowed5YJump, rawWithMeasured5Y);
-  const floor5Y = input.hasNegativeWarning ? cur - 3 : cur + 1;
+  const floor5Y = input.hasNegativeWarning ? cur - 2 : cur + 2;
   const score5Y = Math.min(89, Math.max(25, Math.max(floor5Y, capped5Y)));
 
-  // 10년 뒤 점수는 5년 뒤 대비 장기 성숙분(+2 ~ +6점) 범위 내에서 보수적 산출 (상한 92점)
+  // 10년 뒤 점수는 5년 뒤 대비 장기 성숙분(+3 ~ +7점) 범위 내에서 보수적 산출 (상한 92점)
   const rawWithMeasured10Y = Math.round(
-    (input.rawFuture10Y || score5Y + 4) + Math.round(input.netMeasuredDelta * 0.6)
+    (input.rawFuture10Y || score5Y + 5) + Math.round(input.netMeasuredDelta * 0.6)
   );
-  const max10YJumpFrom5Y = input.confirmedPositiveCount >= 2 ? 6 : 4;
-  const min10Y = input.hasNegativeWarning ? score5Y : score5Y + 2;
+  const max10YJumpFrom5Y = input.confirmedPositiveCount >= 2 ? 7 : 5;
+  const min10Y = input.hasNegativeWarning ? score5Y + 1 : score5Y + 3;
   const score10Y = Math.min(
     92,
     Math.max(min10Y, Math.min(score5Y + max10YJumpFrom5Y, rawWithMeasured10Y))
