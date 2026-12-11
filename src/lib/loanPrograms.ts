@@ -41,7 +41,7 @@ export function getLoanProgramsForPropertyType(
           id: 'bridge_plus_pf',
           label: '브릿지 + 본 PF 통합',
           badge: '시행 표준',
-          description: '초기 토지 브릿지론(12개월) 후 착공 시 본 PF 전환(기성고 평균 60% 인출)',
+          description: '초기 토지 브릿지론(12개월) 후 착공 시 본 PF 전환(기성고 평균 65% 인출)',
           defaultLtvPercent: 70,
           defaultMonths: 36,
           durationOptionsMonths: [
