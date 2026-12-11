@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Compass,
   ExternalLink,
   FileText,
   Gauge,
@@ -66,7 +67,7 @@ const CLIENT_REGION_CACHE_KEY = 'ai_realestate_client_cache_v1';
 const CLIENT_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6시간 클라이언트 즉시 캐시
 
 export default function HomePage() {
-  const [currentData, setCurrentData] = useState<RegionAnalysisResult>(ANSEONG_WONGOK_SAMPLE);
+  const [currentData, setCurrentData] = useState<RegionAnalysisResult | null>(null);
   const [pinnedRegions, setPinnedRegions] = useState<string[]>(DEFAULT_PINNED_REGIONS);
   const [historyMap, setHistoryMap] = useState<Record<string, HistoryPoint[]>>({
     [ANSEONG_WONGOK_SAMPLE.region]: ANSEONG_WONGOK_HISTORY,
@@ -463,7 +464,7 @@ export default function HomePage() {
 
   const handleRecordTodaySnapshot = useCallback(
     (region: string) => {
-      if (region === currentData.region) {
+      if (currentData && region === currentData.region) {
         upsertDailySnapshot(currentData);
       } else {
         handleSearch(region, false);
@@ -473,31 +474,35 @@ export default function HomePage() {
   );
 
   const handleResetSimulation = useCallback(() => {
-    setTargetPrice84(currentData.priceBenchmark.defaultTargetPrice84);
+    const baseData = currentData ?? ANSEONG_WONGOK_SAMPLE;
+    setTargetPrice84(baseData.priceBenchmark.defaultTargetPrice84);
     setWeights(DEFAULT_WEIGHTS);
     setProjectOptions(DEFAULT_PROJECT_OPTIONS);
   }, [currentData]);
 
   // 실시간 시뮬레이션 점수 계산
+  const simulationBase = currentData ?? ANSEONG_WONGOK_SAMPLE;
   const simulation = useMemo(
-    () => simulateScores(currentData, targetPrice84, weights, projectOptions),
-    [currentData, targetPrice84, weights, projectOptions]
+    () => simulateScores(simulationBase, targetPrice84, weights, projectOptions),
+    [simulationBase, targetPrice84, weights, projectOptions]
   );
 
   const isSimulated =
-    targetPrice84 !== currentData.priceBenchmark.defaultTargetPrice84 ||
-    projectOptions.isPriceCapApplied !== DEFAULT_PROJECT_OPTIONS.isPriceCapApplied ||
-    projectOptions.scaleTier !== DEFAULT_PROJECT_OPTIONS.scaleTier ||
-    projectOptions.brandTier !== DEFAULT_PROJECT_OPTIONS.brandTier ||
-    weights.locationInfra !== DEFAULT_WEIGHTS.locationInfra ||
-    weights.priceSupply !== DEFAULT_WEIGHTS.priceSupply ||
-    weights.policyDev !== DEFAULT_WEIGHTS.policyDev ||
-    weights.sentimentMomentum !== DEFAULT_WEIGHTS.sentimentMomentum;
+    Boolean(currentData) &&
+    (targetPrice84 !== simulationBase.priceBenchmark.defaultTargetPrice84 ||
+      projectOptions.isPriceCapApplied !== DEFAULT_PROJECT_OPTIONS.isPriceCapApplied ||
+      projectOptions.scaleTier !== DEFAULT_PROJECT_OPTIONS.scaleTier ||
+      projectOptions.brandTier !== DEFAULT_PROJECT_OPTIONS.brandTier ||
+      weights.locationInfra !== DEFAULT_WEIGHTS.locationInfra ||
+      weights.priceSupply !== DEFAULT_WEIGHTS.priceSupply ||
+      weights.policyDev !== DEFAULT_WEIGHTS.policyDev ||
+      weights.sentimentMomentum !== DEFAULT_WEIGHTS.sentimentMomentum);
 
-  const currentHistory = historyMap[currentData.region] || [];
+  const currentHistory = currentData ? historyMap[currentData.region] || [] : [];
 
   // 시뮬레이터(목표가·가중치·옵션) 조정 시 관심지역·보고서 등 모든 뷰가 동일한 점수를 보도록 동기화
-  const syncedCurrentData = useMemo<RegionAnalysisResult>(() => {
+  const syncedCurrentData = useMemo<RegionAnalysisResult | null>(() => {
+    if (!currentData) return null;
     if (!isSimulated) return currentData;
     const g = getScoreGradeInfo(simulation.totalScore);
     return {
@@ -525,10 +530,12 @@ export default function HomePage() {
 
   return (
     <main className="min-h-screen bg-[#F4F6FA] text-slate-900 overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[calc(5.2rem+env(safe-area-inset-bottom))] sm:pb-10 print:bg-white print:text-black print:p-0">
-      <PrintableSummarySheet data={currentData} simulatedTotal={simulation.totalScore} />
+      {currentData && (
+        <PrintableSummarySheet data={currentData} simulatedTotal={simulation.totalScore} />
+      )}
       <div className="mx-auto max-w-3xl px-3 py-3 sm:p-4 space-y-3 sm:space-y-4 print:hidden">
         {/* 2~4장에서는 상단 검색·유형 영역 1줄 컴팩트 바로 접기 (클릭 시 펼침) */}
-        {activeChapter !== 1 && !isTopSearchExpanded ? (
+        {currentData && activeChapter !== 1 && !isTopSearchExpanded ? (
           <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-[0_4px_16px_rgba(15,23,42,0.05)]">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
@@ -565,13 +572,13 @@ export default function HomePage() {
 
             {/* ① 상단 지역 검색 & 즐겨찾기 바 */}
             <RegionSearchBar
-              currentRegion={currentData.region}
-              currentLotAddress={currentData.lotAddress}
+              currentRegion={currentData?.region || ''}
+              currentLotAddress={currentData?.lotAddress || ''}
               pinnedRegions={pinnedRegions}
               isLoading={isLoading}
-              isCached={currentData.isCached}
-              isSampleData={currentData.isSampleData}
-              analyzedAt={currentData.analyzedAt}
+              isCached={currentData?.isCached || false}
+              isSampleData={false}
+              analyzedAt={currentData?.analyzedAt || ''}
               onSearch={handleSearch}
               onTogglePin={handleTogglePin}
               onOpenReliability={() => setIsReliabilityOpen(true)}
@@ -639,13 +646,15 @@ export default function HomePage() {
                         disabled={isLoading}
                         onClick={() => {
                           setPropertyType(pt.id);
-                          handleSearch(
-                            currentData.region,
-                            false,
-                            currentData.lotAddress || '',
-                            undefined,
-                            pt.id
-                          );
+                          if (currentData) {
+                            handleSearch(
+                              currentData.region,
+                              false,
+                              currentData.lotAddress || '',
+                              undefined,
+                              pt.id
+                            );
+                          }
                         }}
                         className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
                           active
@@ -695,9 +704,48 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* 로딩 중 스켈레톤 또는 4단계 챕터 본문 */}
+        {/* 로딩 중 스켈레톤 / 미검색 첫 화면 / 5단계 챕터 본문 */}
         {isLoading ? (
           <DashboardSkeleton stepIndex={loadingStep} />
+        ) : !currentData && activeChapter !== 5 ? (
+          <section className="rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-[0_6px_24px_rgba(15,23,42,0.06)] text-center space-y-4">
+            <div className="mx-auto h-20 w-20 overflow-hidden rounded-2xl border border-emerald-100 shadow-sm">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/assets/hero-building-3d.jpg"
+                alt="랜드 인사이트 3D 일러스트"
+                className="h-full w-full object-cover"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">
+                어느 지역의 사업성이 궁금하신가요?
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-md mx-auto break-keep">
+                위 검색창에 시·군·구 또는 동·읍·면 이름을 입력하시면 실거래가·공시지가·경매·10년 미래 전망까지 즉시 분석해 드립니다.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setIsRecommendOpen(true)}
+                className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2.5 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.99]"
+              >
+                <Compass className="h-4 w-4" />
+                <span>유망 개발 후보지 5곳 추천받기</span>
+              </button>
+              {pinnedRegions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectChapter(5)}
+                  className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-5 py-2.5 text-sm font-bold text-slate-700 transition"
+                >
+                  <Bookmark className="h-4 w-4 text-emerald-600" />
+                  <span>저장된 관심지역 ({pinnedRegions.length}곳)</span>
+                </button>
+              )}
+            </div>
+          </section>
         ) : (
           <>
             {/* 데스크톱용 5개 챕터 세그먼트 탭 (모바일은 하단 고정 탭바 사용) */}
@@ -793,7 +841,7 @@ export default function HomePage() {
             </nav>
 
             {/* 1장: 종합 분양성 점수 카드 */}
-            {activeChapter === 1 && (
+            {activeChapter === 1 && currentData && (
               <ScoreOverviewCard
                 data={currentData}
                 simulatedTotal={simulation.totalScore}
@@ -805,10 +853,10 @@ export default function HomePage() {
             )}
 
             {/* 2장: 상세 분석 탭 (공고·인프라·용도지역 / 시장·실거래·경쟁권 / 심리·전략) */}
-            {activeChapter === 2 && <DetailTabs data={currentData} />}
+            {activeChapter === 2 && currentData && <DetailTabs data={currentData} />}
 
             {/* 3장: 과거 10년 · 미래 10년 예측 시계열 + 누적 변화 차트 */}
-            {activeChapter === 3 && (
+            {activeChapter === 3 && currentData && (
               <div className="space-y-3">
                 <TimelineAndForecast data={currentData} />
                 <HistoryTrendChart region={currentData.region} history={currentHistory} />
@@ -816,7 +864,7 @@ export default function HomePage() {
             )}
 
             {/* 4장: 디스코 스타일 위성·지적도 탐색기 + 분양가·조건 시뮬레이터 + 지적도 터치 합필 가설계·사업수지 */}
-            {activeChapter === 4 && (
+            {activeChapter === 4 && currentData && (
               <div className="space-y-3">
                 <DiscoMapExplorer
                   data={currentData}
@@ -899,51 +947,53 @@ export default function HomePage() {
             )}
 
             {/* 하단 맥락형 책장 넘기기 (데스크톱: 이전/다음, 모바일: 인쇄 버튼은 4장만 표시) */}
-            <div className="hidden sm:grid grid-cols-3 gap-3 pt-1">
-              <button
-                type="button"
-                disabled={activeChapter === 1}
-                onClick={() => {
-                  handleSelectChapter(Math.max(1, activeChapter - 1) as 1 | 2 | 3 | 4 | 5);
-                }}
-                className="min-h-[48px] flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-extrabold text-slate-700 hover:border-slate-300 shadow-sm disabled:opacity-35"
-              >
-                <ChevronLeft className="h-4 w-4" />
-                이전 장
-              </button>
-
-              {activeChapter < 5 ? (
+            {currentData && (
+              <div className="hidden sm:grid grid-cols-3 gap-3 pt-1">
                 <button
                   type="button"
+                  disabled={activeChapter === 1}
                   onClick={() => {
-                    handleSelectChapter(Math.min(5, activeChapter + 1) as 1 | 2 | 3 | 4 | 5);
+                    handleSelectChapter(Math.max(1, activeChapter - 1) as 1 | 2 | 3 | 4 | 5);
                   }}
-                  className="col-span-2 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-500 shadow-sm"
+                  className="min-h-[48px] flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-extrabold text-slate-700 hover:border-slate-300 shadow-sm disabled:opacity-35"
                 >
-                  <span>
-                    {activeChapter === 1
-                      ? `2장 · ${simulation.totalScore}점 상세 근거 보기`
-                      : activeChapter === 2
-                      ? '3장 · 5년·10년 전망 보기'
-                      : activeChapter === 3
-                      ? '4장 · 지도·가설계·사업수지 보기'
-                      : '5장 · 내 관심 지역 관리 보기'}
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0" />
+                  <ChevronLeft className="h-4 w-4" />
+                  이전 장
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="col-span-2 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-amber-500 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-amber-400 shadow-sm"
-                >
-                  <Printer className="h-4 w-4 shrink-0" />
-                  <span>최종 A4 보고서 인쇄 · PDF 저장</span>
-                </button>
-              )}
-            </div>
 
-            {activeChapter === 4 && (
+                {activeChapter < 5 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSelectChapter(Math.min(5, activeChapter + 1) as 1 | 2 | 3 | 4 | 5);
+                    }}
+                    className="col-span-2 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-500 shadow-sm"
+                  >
+                    <span>
+                      {activeChapter === 1
+                        ? `2장 · ${simulation.totalScore}점 상세 근거 보기`
+                        : activeChapter === 2
+                        ? '3장 · 5년·10년 전망 보기'
+                        : activeChapter === 3
+                        ? '4장 · 지도·가설계·사업수지 보기'
+                        : '5장 · 내 관심 지역 관리 보기'}
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="col-span-2 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-amber-500 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-amber-400 shadow-sm"
+                  >
+                    <Printer className="h-4 w-4 shrink-0" />
+                    <span>최종 A4 보고서 인쇄 · PDF 저장</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {currentData && activeChapter === 4 && (
               <div className="sm:hidden pt-1">
                 <button
                   type="button"
@@ -957,7 +1007,7 @@ export default function HomePage() {
             )}
 
             {/* 검색 그라운딩 출처 푸터 (기본 접힘 아코디언) */}
-            {currentData.sources && currentData.sources.length > 0 && (
+            {currentData?.sources && currentData.sources.length > 0 && (
               <footer className="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
                 <button
                   type="button"
@@ -1004,8 +1054,8 @@ export default function HomePage() {
         isOpen={isReportOpen}
         onClose={() => setIsReportOpen(false)}
         pinnedRegions={pinnedRegions}
-        currentRegion={syncedCurrentData.region}
-        currentAnalysis={syncedCurrentData}
+        currentRegion={(syncedCurrentData ?? ANSEONG_WONGOK_SAMPLE).region}
+        currentAnalysis={syncedCurrentData ?? ANSEONG_WONGOK_SAMPLE}
         analysisCacheMap={analysisCacheMap}
         dailySnapshotsMap={dailySnapshotsMap}
         onRecordTodaySnapshot={handleRecordTodaySnapshot}

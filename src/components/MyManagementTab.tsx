@@ -21,7 +21,7 @@ import { DailySnapshot, RegionAnalysisResult } from '@/types/analysis';
 const REGION_MEMOS_STORAGE_KEY = 'land_insight_region_memos_v1';
 
 interface MyManagementTabProps {
-  currentData: RegionAnalysisResult;
+  currentData: RegionAnalysisResult | null;
   pinnedRegions: string[];
   analysisCacheMap: Record<string, RegionAnalysisResult>;
   dailySnapshotsMap: Record<string, DailySnapshot[]>;
@@ -83,7 +83,7 @@ export default function MyManagementTab({
   const topPinnedRegion = useMemo(() => {
     let best: { region: string; score: number } | null = null;
     for (const r of pinnedRegions) {
-      const cached = r === currentData.region ? currentData : analysisCacheMap[r];
+      const cached = r === currentData?.region ? currentData : analysisCacheMap[r];
       const score = cached?.scores.totalScore;
       if (typeof score === 'number' && (!best || score > best.score)) {
         best = { region: r, score };
@@ -92,7 +92,7 @@ export default function MyManagementTab({
     return best;
   }, [pinnedRegions, analysisCacheMap, currentData]);
 
-  const isCurrentPinned = pinnedRegions.includes(currentData.region);
+  const isCurrentPinned = currentData ? pinnedRegions.includes(currentData.region) : false;
 
   // 관심 지역 전체 분석 보고서 PDF 생성 후 카카오톡(공유 시트 또는 PDF 저장) 공유
   const handleSharePdfToKakao = async (
@@ -149,6 +149,7 @@ export default function MyManagementTab({
   };
 
   const handleRecordSnapshot = () => {
+    if (!currentData) return;
     onRecordTodaySnapshot(currentData.region);
     setSnapshotSavedMsg(true);
     setTimeout(() => setSnapshotSavedMsg(false), 2500);
@@ -203,7 +204,7 @@ export default function MyManagementTab({
           </div>
         </div>
 
-        {!isCurrentPinned && (
+        {currentData && !isCurrentPinned && (
           <button
             type="button"
             onClick={() => onTogglePin(currentData.region)}
@@ -249,8 +250,8 @@ export default function MyManagementTab({
         ) : (
           <div className="space-y-2.5">
             {pinnedRegions.map((region) => {
-              const isCurrent = region === currentData.region;
-              const cached = isCurrent ? currentData : analysisCacheMap[region];
+              const isCurrent = Boolean(currentData && region === currentData.region);
+              const cached = isCurrent && currentData ? currentData : analysisCacheMap[region];
               const score = cached?.scores.totalScore;
               const grade = typeof score === 'number' ? getScoreGradeInfo(score) : null;
               const snapshotsCount = (dailySnapshotsMap[region] || []).length;
@@ -399,22 +400,24 @@ export default function MyManagementTab({
         <h3 className="text-xs font-bold text-slate-700">실무 관리 도구</h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <button
-            type="button"
-            onClick={handleRecordSnapshot}
-            className="min-h-[44px] flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-left text-xs font-bold text-slate-800 hover:border-emerald-300 hover:bg-emerald-50/60 transition"
-          >
-            <span className="flex items-center gap-2">
-              <CalendarCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-              <span>오늘 점수 일일 기록하기</span>
-            </span>
-            {snapshotSavedMsg && (
-              <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-emerald-600">
-                <Check className="h-3.5 w-3.5" />
-                저장됨
+          {currentData && (
+            <button
+              type="button"
+              onClick={handleRecordSnapshot}
+              className="min-h-[44px] flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-left text-xs font-bold text-slate-800 hover:border-emerald-300 hover:bg-emerald-50/60 transition"
+            >
+              <span className="flex items-center gap-2">
+                <CalendarCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span>오늘 점수 일일 기록하기</span>
               </span>
-            )}
-          </button>
+              {snapshotSavedMsg && (
+                <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-emerald-600">
+                  <Check className="h-3.5 w-3.5" />
+                  저장됨
+                </span>
+              )}
+            </button>
+          )}
 
           <button
             type="button"

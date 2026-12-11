@@ -186,7 +186,7 @@ export default function RegionSearchBar({
                 setQuery(e.target.value);
                 setIsDropdownOpen(true);
               }}
-              placeholder="읍·면·동 검색 예 : 서울시 강남구 삼성동"
+              placeholder="지역, 동·읍·면 이름을 검색해 보세요"
               disabled={isLoading}
               className={`w-full h-[46px] rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 ${
                 !isSampleData && isCached ? 'pr-20' : 'pr-8'
@@ -299,28 +299,32 @@ export default function RegionSearchBar({
             <span>유망 후보지 추천</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => onTogglePin(currentRegion)}
-            className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition active:scale-95 ${
-              isPinned
-                ? 'border-amber-200 bg-amber-50 text-amber-700'
-                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-            }`}
-          >
-            <Star className={`h-3.5 w-3.5 ${isPinned ? 'fill-amber-400 text-amber-500' : 'text-slate-400'}`} />
-            <span>{isPinned ? '관심 저장됨' : '관심 저장'}</span>
-          </button>
+          {currentRegion && (
+            <>
+              <button
+                type="button"
+                onClick={() => onTogglePin(currentRegion)}
+                className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition active:scale-95 ${
+                  isPinned
+                    ? 'border-amber-200 bg-amber-50 text-amber-700'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <Star className={`h-3.5 w-3.5 ${isPinned ? 'fill-amber-400 text-amber-500' : 'text-slate-400'}`} />
+                <span>{isPinned ? '관심 저장됨' : '관심 저장'}</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => onSearch(currentRegion, true, lotAddress.trim())}
-            disabled={isLoading}
-            className="shrink-0 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 whitespace-nowrap transition active:scale-95 hover:bg-slate-100 disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 text-emerald-600 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>새로 분석</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => onSearch(currentRegion, true, lotAddress.trim())}
+                disabled={isLoading}
+                className="shrink-0 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 whitespace-nowrap transition active:scale-95 hover:bg-slate-100 disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 text-emerald-600 ${isLoading ? 'animate-spin' : ''}`} />
+                <span>새로 분석</span>
+              </button>
+            </>
+          )}
 
           <button
             type="button"
