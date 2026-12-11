@@ -33,77 +33,92 @@ interface GuideChapter {
 const GUIDE_CHAPTERS: GuideChapter[] = [
   {
     id: 1,
-    title: '1장 · 부동산 유형 고르고 동네·지번 검색하기',
+    title: '1장 · 유형 고르고 동네·지번 검색 & 요약 보기',
     shortTitle: '1. 유형·검색',
     imageSrc: '/guide/scene-1.png',
     audioSrc: '/guide/guide-1.m4a',
     subtitle:
-      '먼저 위에서 대단지 아파트, 오피스텔, 상가, 공장 등 찾으시는 유형을 고르세요. 동네 이름과 오른쪽 작은 칸에 지번까지 함께 적으면 지적도 도면과 순이익까지 한 번에 열립니다.',
+      '먼저 위에서 아파트, 빌라, 상가, 공장 등 원하시는 유형을 고르세요. 검색창에 동네를 입력하고 [상세 지번 추가]를 눌러 지번까지 적으면, 요약 점수와 5·10년 전망이 한눈에 펼쳐집니다.',
     keyTip: '꿀팁: 지번까지 입력해야 실제 내 땅 모양과 예상 순이익이 열립니다!',
     hotspots: [
-      { x: 35, y: 15, label: '부동산 유형 선택' },
-      { x: 55, y: 27, label: '동네·지번 입력' },
-      { x: 82, y: 27, label: '4장 가설계·수지 확인' },
+      { x: 45, y: 27, label: '7대 부동산 유형 선택' },
+      { x: 45, y: 14, label: '동네·상세 지번 입력' },
+      { x: 50, y: 62, label: '종합 점수 · 5/10년 전망' },
     ],
   },
   {
     id: 2,
-    title: '2장 · 유망 개발 후보지 추천 & 이장님·부동산 연결',
-    shortTitle: '2. 후보지·연락처',
+    title: '2장 · 실거래·공매 최저가율 근거 & 20년 전망',
+    shortTitle: '2. 근거·전망',
     imageSrc: '/guide/scene-2.png',
     audioSrc: '/guide/guide-2.m4a',
     subtitle:
-      '막막할 땐 초록색 유망 개발 후보지 추천을 눌러보세요. 남이 개발 중이거나 그린벨트 등 개발 불가 땅은 자동으로 빼고 5년 뒤 80점+ 알짜 땅만 골라줍니다. 전화번호를 누르면 바로 연결됩니다.',
-    keyTip: '꿀팁: 초록색 전화 버튼을 누르면 인근 부동산·면사무소로 바로 연결됩니다!',
+      '하단 [근거] 탭에서는 실거래 시세·전세가율·온비드 공매 최저가율·용도지역을 바로 보고, 궁금한 항목만 터치해 펼칠 수 있습니다. [전망] 탭에서는 20년 가치 변화 차트를 확인하세요.',
+    keyTip: '꿀팁: 보고 싶은 상세 항목만 터치해 깔끔하게 펼쳐보세요!',
     hotspots: [
-      { x: 30, y: 22, label: '5년·10년 유망 후보지' },
-      { x: 65, y: 55, label: '개발불가·기개발 자동 제외' },
-      { x: 50, y: 82, label: '인근 부동산·이장님 바로 전화' },
+      { x: 35, y: 26, label: '4대 핵심 지표 요약' },
+      { x: 50, y: 52, label: '터치해 상세 근거 펼치기' },
+      { x: 50, y: 92, label: '하단 5개 탭 즉시 이동' },
     ],
   },
   {
     id: 3,
-    title: '3장 · 지적도 터치 필지 합치기 & 추천 1·2·3안',
-    shortTitle: '3. 필지 합치기',
+    title: '3장 · 유망 개발 후보지 추천 & 이장님·부동산 연결',
+    shortTitle: '3. 후보지 추천',
     imageSrc: '/guide/scene-3.png',
     audioSrc: '/guide/guide-3.m4a',
     subtitle:
-      '추천 후보지에서 정밀 점수 보기를 누르고 4장으로 오시면 추천 1·2·3안이 나옵니다. 도면 위 회색 땅을 손가락으로 누르면 내 땅으로 합쳐지고, 붉은 점선(도로·하천)은 피해서 고르시면 됩니다.',
-    keyTip: '꿀팁: 다 고른 뒤 오른쪽 위 [합필 지번 주소 전체 복사]를 눌러 챙기세요!',
+      '어느 동네가 좋을지 막막할 때는 상단 [후보지 추천]을 눌러보세요. 남이 개발 중이거나 개발이 불가능한 땅은 자동으로 빼고 알짜 후보지를 골라주며, 시골은 이장님·부동산 전화도 바로 연결됩니다.',
+    keyTip: '꿀팁: 시골 후보지는 전화 버튼을 누르면 바로 통화 연결됩니다!',
     hotspots: [
-      { x: 45, y: 28, label: '추천 1·2·3안 선택' },
-      { x: 48, y: 58, label: '회색 필지 터치로 합치기' },
-      { x: 84, y: 84, label: '합필 지번 주소 전체 복사' },
+      { x: 50, y: 22, label: '유형별 유망 후보지 조건' },
+      { x: 50, y: 55, label: '지역·조건 선택' },
+      { x: 50, y: 82, label: '알짜 후보지 · 연락처 확인' },
     ],
   },
   {
     id: 4,
-    title: '4장 · 자동 심의 주차(1.18대) & 예상 순이익 계산',
-    shortTitle: '4. 주차·순이익',
-    imageSrc: '/guide/scene-4.jpg',
+    title: '4장 · 실시간 위성·지적도 탐색 & 건물 정보 조회',
+    shortTitle: '4. 위성·지적도',
+    imageSrc: '/guide/scene-4.png',
     audioSrc: '/guide/guide-4.m4a',
     subtitle:
-      '도면 아래에서는 법정 기준과 지자체 조례, 평형 구성을 반영해 1.18대 같은 주차 대수가 자동 계산됩니다. 예상 분양가와 땅값을 직접 입력해 보시면 예상 순이익과 사업성 판정이 즉시 바뀝니다.',
-    keyTip: '꿀팁: 평형 구성 버튼이나 숫자를 직접 고쳐 사업성을 시험해 보세요!',
+      '하단 [지도·수지] 탭에서 항공위성·지적편집선·용도지역도·공매핀을 켜고 끄실 수 있습니다. 지도 위 원하는 땅을 터치하면 면적·공시지가·용도지역과 건축물대장 정보까지 즉시 뜹니다.',
+    keyTip: '꿀팁: [이 지번 정밀 분석하기]를 누르면 해당 땅으로 바로 분석됩니다!',
     hotspots: [
-      { x: 25, y: 38, label: '기부채납 비율 조절' },
-      { x: 82, y: 56, label: '자동 심의 주차대수 확인' },
-      { x: 50, y: 84, label: '땅값·분양가 입력 → 순이익' },
+      { x: 55, y: 24, label: '위성 · 지적도 · 공매핀 전환' },
+      { x: 50, y: 42, label: '지도 위 필지 터치' },
+      { x: 50, y: 74, label: '공시지가 · 건축물대장 확인' },
     ],
   },
   {
     id: 5,
-    title: '5장 · 1~4장 순서대로 보기 · 내 보고서 저장 · 인쇄',
-    shortTitle: '5. 저장·인쇄',
+    title: '5장 · 지적도 합필 가설계 · 주차 · 사업수지 시뮬레이터',
+    shortTitle: '5. 가설계·수지',
     imageSrc: '/guide/scene-5.png',
     audioSrc: '/guide/guide-5.m4a',
     subtitle:
-      '위쪽 1장부터 4장까지 버튼을 누르면 종합 점수, 시세 근거, 20년 예측, 가설계 도면을 물 흐르듯 보실 수 있습니다. 내 보고서에 저장해 두면 점수 변동을 추적하고 종이 인쇄도 가능합니다.',
-    keyTip: '꿀팁: 내 보고서와 카톡 즐겨찾기로 언제든 1초 만에 다시 열어보세요!',
+      '지도 아래로 내리면 내 땅 모양 그대로 가설계 도면과 주변 필지 터치 합필, 자동 심의 주차대수가 계산됩니다. 땅값과 목표 분양가 슬라이더를 움직여 예상 순이익과 점수 변화를 시험해 보세요.',
+    keyTip: '꿀팁: 슬라이더를 움직이면 위쪽 실시간 예상 점수가 즉시 바뀝니다!',
     hotspots: [
-      { x: 50, y: 24, label: '1장~4장 챕터별 이동' },
-      { x: 25, y: 55, label: '내 보고서 저장·비교' },
-      { x: 75, y: 55, label: '종이 보고서 인쇄하기' },
+      { x: 50, y: 26, label: '지번 입력 → 가설계 열기' },
+      { x: 50, y: 45, label: '실시간 예상 점수 확인' },
+      { x: 50, y: 66, label: '목표 분양가 · 가중치 조절' },
+    ],
+  },
+  {
+    id: 6,
+    title: '6장 · 5번째 [관심지역] 탭 · 현장 메모 · 인쇄',
+    shortTitle: '6. 관심지역',
+    imageSrc: '/guide/scene-6.png',
+    audioSrc: '/guide/guide-6.m4a',
+    subtitle:
+      '마지막 다섯 번째 [관심지역] 탭에서는 저장해 둔 동네를 한눈에 비교하고 삭제할 수 있습니다. 동네별 현장 메모 저장, 분석 바로 이동, 일일 추적 보고서와 A4 종이 인쇄까지 한곳에서 이용하세요.',
+    keyTip: '꿀팁: 동네마다 현장 호가나 지주 메모를 적어두고 카톡으로 요약 복사해 보세요!',
+    hotspots: [
+      { x: 50, y: 22, label: '저장 지역 수 · 최고 점수 비교' },
+      { x: 50, y: 52, label: '현장 메모 · 분석 보기 · 삭제' },
+      { x: 86, y: 92, label: '하단 [관심지역] 5번째 탭' },
     ],
   },
 ];
@@ -212,10 +227,10 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
           <div>
             <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
-              랜드 인사이트 · 음성 동영상 사용법 (TTS Pro)
+              랜드 인사이트 · 음성 동영상 사용법
             </h2>
             <p className="text-xs text-slate-600">
-              어르신이 놓치기 쉬운 핵심 기능을 아나운서 목소리로 직접 보여드립니다
+              바뀐 화면과 핵심 기능을 한국어 안내 목소리로 쉽게 보여드립니다
             </p>
           </div>
           <button
@@ -247,7 +262,7 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
         {/* 본문 스크롤 */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
           {/* 동영상 스크린 영역 */}
-          <div className="relative w-full h-[280px] sm:h-[380px] rounded-2xl border border-slate-200 bg-[#020617] overflow-hidden select-none">
+          <div className="relative w-full h-[320px] sm:h-[420px] rounded-2xl border border-slate-200 bg-slate-100 overflow-hidden select-none">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               key={chapter.id}
@@ -263,7 +278,7 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
               <span className="rounded-lg bg-slate-100/85 border border-emerald-200 px-3 py-1 text-xs sm:text-sm font-extrabold text-emerald-700 shadow">
                 {chapter.title}
               </span>
-              <span className="rounded-lg bg-slate-100/85 border border-slate-300 px-2.5 py-1 text-xs font-bold text-slate-800 tabular-nums">
+              <span className="shrink-0 whitespace-nowrap rounded-lg bg-slate-100/90 border border-slate-300 px-2.5 py-1 text-xs font-bold text-slate-800 tabular-nums">
                 {chapterIdx + 1} / {GUIDE_CHAPTERS.length}
               </span>
             </div>
@@ -296,15 +311,15 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
                 <span className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-slate-950 shadow-xl group-hover:scale-105 transition">
                   <Play className="h-8 w-8 ml-1 fill-current" />
                 </span>
-                <span className="rounded-xl bg-white/40 border border-emerald-200 px-4 py-1.5 text-sm sm:text-base font-extrabold text-slate-900">
+                <span className="rounded-xl bg-white/95 border border-emerald-200 px-4 py-1.5 text-sm sm:text-base font-extrabold text-slate-900 shadow-lg">
                   누르시면 목소리와 화면이 함께 재생됩니다
                 </span>
               </button>
             )}
 
             {/* 하단 큰 자막 바 */}
-            <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-4 pt-8 pb-3 pointer-events-none">
-              <p className="text-sm sm:text-base font-bold text-slate-900 leading-snug text-center drop-shadow">
+            <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-slate-950/95 via-slate-900/85 to-transparent px-4 pt-10 pb-3 pointer-events-none">
+              <p className="text-xs sm:text-sm font-bold text-white leading-snug text-center drop-shadow">
                 {chapter.subtitle}
               </p>
             </div>
@@ -401,8 +416,8 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
             </div>
           </div>
 
-          {/* 1~5장 바로가기 버튼 */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+          {/* 1~6장 바로가기 버튼 */}
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
             {GUIDE_CHAPTERS.map((c, idx) => {
               const active = idx === chapterIdx;
               return (
@@ -412,8 +427,8 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
                   onClick={() => playChapter(idx)}
                   className={`min-h-[42px] rounded-xl border px-2 py-2 text-xs font-extrabold transition ${
                     active
-                      ? 'border-emerald-400 bg-emerald-500 text-slate-950'
-                      : 'border-slate-200 bg-white text-slate-800 hover:border-slate-500'
+                      ? 'border-emerald-500 bg-emerald-600 text-white'
+                      : 'border-slate-200 bg-white text-slate-800 hover:border-slate-400'
                   }`}
                 >
                   {c.shortTitle}
