@@ -5,6 +5,7 @@ import { parseEncryptedResponse } from '@/lib/payloadCipher';
 import {
   AlertCircle,
   AlertTriangle,
+  Bookmark,
   Building2,
   CalendarClock,
   ChevronDown,
@@ -26,6 +27,7 @@ import HistoryTrendChart from '@/components/HistoryTrendChart';
 import InteractiveSimulator from '@/components/InteractiveSimulator';
 import MassingPlanner from '@/components/MassingPlanner';
 import MonitoringReportModal from '@/components/MonitoringReportModal';
+import MyManagementTab from '@/components/MyManagementTab';
 import PrintableSummarySheet from '@/components/PrintableSummarySheet';
 import RecommendSitesModal from '@/components/RecommendSitesModal';
 import RegionSearchBar from '@/components/RegionSearchBar';
@@ -97,7 +99,7 @@ export default function HomePage() {
   const [isApiKeysOpen, setIsApiKeysOpen] = useState<boolean>(false);
   const [isAdminMode, setIsAdminMode] = useState<boolean>(false);
   const [apiKeySummary, setApiKeySummary] = useState<ApiKeyMonitorSummary | null>(null);
-  const [activeChapter, setActiveChapter] = useState<1 | 2 | 3 | 4>(1);
+  const [activeChapter, setActiveChapter] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [isTopSearchExpanded, setIsTopSearchExpanded] = useState<boolean>(false);
   const [isSourcesOpen, setIsSourcesOpen] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -471,7 +473,7 @@ export default function HomePage() {
 
   const currentHistory = historyMap[currentData.region] || [];
 
-  const handleSelectChapter = useCallback((chapter: 1 | 2 | 3 | 4) => {
+  const handleSelectChapter = useCallback((chapter: 1 | 2 | 3 | 4 | 5) => {
     setActiveChapter(chapter);
     setIsTopSearchExpanded(false);
     if (typeof window !== 'undefined') {
@@ -656,36 +658,47 @@ export default function HomePage() {
           <DashboardSkeleton stepIndex={loadingStep} />
         ) : (
           <>
-            {/* 데스크톱용 4개 챕터 세그먼트 탭 (모바일은 하단 고정 탭바 사용) */}
+            {/* 데스크톱용 5개 챕터 세그먼트 탭 (모바일은 하단 고정 탭바 사용) */}
             <nav
               aria-label="분석 결과 챕터 이동"
               className="hidden sm:block rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-[0_6px_24px_rgba(15,23,42,0.05)]"
             >
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-5 gap-1.5">
                 {[
                   {
                     id: 1 as const,
                     title: '요약 점수',
                     sub: '종합 · 4대 영역',
                     icon: Gauge,
+                    badgeCount: 0,
                   },
                   {
                     id: 2 as const,
                     title: '상세 근거',
                     sub: '실거래 · 공고 · 전략',
                     icon: FileText,
+                    badgeCount: 0,
                   },
                   {
                     id: 3 as const,
                     title: '20년 전망',
                     sub: '과거10년 · 미래10년',
                     icon: CalendarClock,
+                    badgeCount: 0,
                   },
                   {
                     id: 4 as const,
                     title: '지도 · 수지',
                     sub: '지적도 · 가설계 · 수익',
                     icon: Building2,
+                    badgeCount: 0,
+                  },
+                  {
+                    id: 5 as const,
+                    title: '내 관리',
+                    sub: '관심 · 메모 · 보고서',
+                    icon: Bookmark,
+                    badgeCount: pinnedRegions.length,
                   },
                 ].map((ch) => {
                   const Icon = ch.icon;
@@ -695,17 +708,30 @@ export default function HomePage() {
                       key={ch.id}
                       type="button"
                       onClick={() => handleSelectChapter(ch.id)}
-                      className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-left transition ${
+                      className={`relative flex items-center gap-2 rounded-xl px-2.5 py-2.5 text-left transition ${
                         active
                           ? 'bg-emerald-600 text-white shadow-sm'
                           : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
-                      <Icon
-                        className={`h-4 w-4 shrink-0 ${
-                          active ? 'text-white' : 'text-emerald-600'
-                        }`}
-                      />
+                      <div className="relative shrink-0">
+                        <Icon
+                          className={`h-4 w-4 ${
+                            active ? 'text-white' : 'text-emerald-600'
+                          }`}
+                        />
+                        {ch.badgeCount > 0 && (
+                          <span
+                            className={`absolute -top-1.5 -right-2 min-w-[14px] h-[14px] px-1 rounded-full text-[9px] font-extrabold flex items-center justify-center tabular-nums ${
+                              active
+                                ? 'bg-white text-emerald-700'
+                                : 'bg-emerald-600 text-white'
+                            }`}
+                          >
+                            {ch.badgeCount}
+                          </span>
+                        )}
+                      </div>
                       <div className="min-w-0">
                         <span className="block text-xs font-extrabold truncate">
                           {ch.title}
@@ -810,13 +836,31 @@ export default function HomePage() {
               </div>
             )}
 
+            {/* 5장: 내 관심 지역 관리 · 현장 메모 · 실무 관리 도구 */}
+            {activeChapter === 5 && (
+              <MyManagementTab
+                currentData={currentData}
+                pinnedRegions={pinnedRegions}
+                analysisCacheMap={analysisCacheMap}
+                dailySnapshotsMap={dailySnapshotsMap}
+                onTogglePin={handleTogglePin}
+                onSelectRegion={(region) => {
+                  handleSearch(region, false, '');
+                  handleSelectChapter(1);
+                }}
+                onRecordTodaySnapshot={handleRecordTodaySnapshot}
+                onOpenReport={() => setIsReportOpen(true)}
+                onOpenRecommend={() => setIsRecommendOpen(true)}
+              />
+            )}
+
             {/* 하단 맥락형 책장 넘기기 (데스크톱: 이전/다음, 모바일: 인쇄 버튼은 4장만 표시) */}
             <div className="hidden sm:grid grid-cols-3 gap-3 pt-1">
               <button
                 type="button"
                 disabled={activeChapter === 1}
                 onClick={() => {
-                  handleSelectChapter(Math.max(1, activeChapter - 1) as 1 | 2 | 3 | 4);
+                  handleSelectChapter(Math.max(1, activeChapter - 1) as 1 | 2 | 3 | 4 | 5);
                 }}
                 className="min-h-[48px] flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-extrabold text-slate-700 hover:border-slate-300 shadow-sm disabled:opacity-35"
               >
@@ -824,11 +868,11 @@ export default function HomePage() {
                 이전 장
               </button>
 
-              {activeChapter < 4 ? (
+              {activeChapter < 5 ? (
                 <button
                   type="button"
                   onClick={() => {
-                    handleSelectChapter(Math.min(4, activeChapter + 1) as 1 | 2 | 3 | 4);
+                    handleSelectChapter(Math.min(5, activeChapter + 1) as 1 | 2 | 3 | 4 | 5);
                   }}
                   className="col-span-2 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-500 shadow-sm"
                 >
@@ -837,7 +881,9 @@ export default function HomePage() {
                       ? `2장 · ${simulation.totalScore}점 상세 근거 보기`
                       : activeChapter === 2
                       ? '3장 · 5년·10년 전망 보기'
-                      : '4장 · 지도·가설계·사업수지 보기'}
+                      : activeChapter === 3
+                      ? '4장 · 지도·가설계·사업수지 보기'
+                      : '5장 · 내 관심 지역 관리 보기'}
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0" />
                 </button>
@@ -953,17 +999,23 @@ export default function HomePage() {
         onUpdated={(next) => setApiKeySummary(next)}
       />
 
-      {/* 모바일 전용 하단 고정 4탭 네비게이션 (엄지손가락 즉시 전환) */}
+      {/* 모바일 전용 하단 고정 5탭 네비게이션 (엄지손가락 즉시 전환) */}
       <nav
         aria-label="모바일 하단 챕터 탭"
         className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] print:hidden"
       >
-        <div className="grid grid-cols-4 h-16">
+        <div className="grid grid-cols-5 h-16">
           {[
-            { id: 1 as const, label: '요약', icon: Gauge },
-            { id: 2 as const, label: '근거', icon: FileText },
-            { id: 3 as const, label: '전망', icon: CalendarClock },
-            { id: 4 as const, label: '지도·수지', icon: Building2 },
+            { id: 1 as const, label: '요약', icon: Gauge, badgeCount: 0 },
+            { id: 2 as const, label: '근거', icon: FileText, badgeCount: 0 },
+            { id: 3 as const, label: '전망', icon: CalendarClock, badgeCount: 0 },
+            { id: 4 as const, label: '지도·수지', icon: Building2, badgeCount: 0 },
+            {
+              id: 5 as const,
+              label: '내 관리',
+              icon: Bookmark,
+              badgeCount: pinnedRegions.length,
+            },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeChapter === tab.id;
@@ -972,12 +1024,23 @@ export default function HomePage() {
                 key={tab.id}
                 type="button"
                 onClick={() => handleSelectChapter(tab.id)}
-                className={`flex flex-col items-center justify-center gap-1 transition active:scale-95 ${
+                className={`flex flex-col items-center justify-center gap-1 px-0.5 transition active:scale-95 ${
                   active ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700'
                 }`}
               >
-                <Icon className={`h-5 w-5 ${active ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
-                <span className={`text-[11px] ${active ? 'font-extrabold' : 'font-semibold'}`}>
+                <div className="relative">
+                  <Icon className={`h-5 w-5 ${active ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
+                  {tab.badgeCount > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full bg-emerald-600 text-[9px] font-extrabold text-white flex items-center justify-center tabular-nums shadow-sm">
+                      {tab.badgeCount}
+                    </span>
+                  )}
+                </div>
+                <span
+                  className={`text-[10px] sm:text-[11px] whitespace-nowrap ${
+                    active ? 'font-extrabold' : 'font-semibold'
+                  }`}
+                >
                   {tab.label}
                 </span>
               </button>

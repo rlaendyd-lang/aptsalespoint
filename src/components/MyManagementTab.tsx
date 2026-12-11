@@ -1,0 +1,395 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowUpRight,
+  Bookmark,
+  CalendarCheck,
+  Check,
+  Compass,
+  Copy,
+  FileSpreadsheet,
+  NotebookPen,
+  Printer,
+  Star,
+  Trash2,
+} from 'lucide-react';
+import { getScoreGradeInfo } from '@/lib/scoring';
+import { DailySnapshot, RegionAnalysisResult } from '@/types/analysis';
+
+const REGION_MEMOS_STORAGE_KEY = 'land_insight_region_memos_v1';
+
+interface MyManagementTabProps {
+  currentData: RegionAnalysisResult;
+  pinnedRegions: string[];
+  analysisCacheMap: Record<string, RegionAnalysisResult>;
+  dailySnapshotsMap: Record<string, DailySnapshot[]>;
+  onTogglePin: (region: string) => void;
+  onSelectRegion: (region: string) => void;
+  onRecordTodaySnapshot: (region: string) => void;
+  onOpenReport: () => void;
+  onOpenRecommend: () => void;
+}
+
+/**
+ * 5번째 탭 '내 관리': 관심 지역 요약 · 현장 메모 · 삭제/바로가기 · 실무 관리 도구
+ */
+export default function MyManagementTab({
+  currentData,
+  pinnedRegions,
+  analysisCacheMap,
+  dailySnapshotsMap,
+  onTogglePin,
+  onSelectRegion,
+  onRecordTodaySnapshot,
+  onOpenReport,
+  onOpenRecommend,
+}: MyManagementTabProps) {
+  const [memos, setMemos] = useState<Record<string, string>>({});
+  const [openMemoRegion, setOpenMemoRegion] = useState<string | null>(null);
+  const [copiedSummary, setCopiedSummary] = useState(false);
+  const [snapshotSavedMsg, setSnapshotSavedMsg] = useState(false);
+
+  // localStorage에서 현장 메모 복원
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(REGION_MEMOS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, string>;
+        if (parsed && typeof parsed === 'object') {
+          setMemos(parsed);
+        }
+      }
+    } catch {
+      // 무시
+    }
+  }, []);
+
+  const handleMemoChange = (region: string, value: string) => {
+    setMemos((prev) => {
+      const next = { ...prev, [region]: value };
+      try {
+        localStorage.setItem(REGION_MEMOS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // 무시
+      }
+      return next;
+    });
+  };
+
+  // 최고 점수 관심 지역 계산
+  const topPinnedRegion = useMemo(() => {
+    let best: { region: string; score: number } | null = null;
+    for (const r of pinnedRegions) {
+      const cached = analysisCacheMap[r];
+      const score = cached?.scores.totalScore;
+      if (typeof score === 'number' && (!best || score > best.score)) {
+        best = { region: r, score };
+      }
+    }
+    return best;
+  }, [pinnedRegions, analysisCacheMap]);
+
+  const isCurrentPinned = pinnedRegions.includes(currentData.region);
+
+  // 관심 지역 요약 카톡/텍스트 복사
+  const handleCopySummary = async () => {
+    const lines = pinnedRegions.map((region, idx) => {
+      const cached = analysisCacheMap[region];
+      const scoreText = cached
+        ? `${cached.scores.totalScore}점(${getScoreGradeInfo(cached.scores.totalScore).grade})`
+        : '미조회';
+      const f5 = cached?.forecast5Y ? ` · 5년뒤 ${cached.forecast5Y.targetScore}점` : '';
+      const f10 = cached?.forecast10Y ? ` · 10년뒤 ${cached.forecast10Y.targetScore}점` : '';
+      const memo = memos[region]?.trim() ? ` / 메모: ${memos[region].trim()}` : '';
+      return `${idx + 1}. ${region} : ${scoreText}${f5}${f10}${memo}`;
+    });
+
+    const text =
+      pinnedRegions.length > 0
+        ? `[랜드 인사이트] 내 관심 지역 요약 (${pinnedRegions.length}곳)\n${lines.join('\n')}`
+        : `[랜드 인사이트] ${currentData.region} 현재 점수 ${currentData.scores.totalScore}점`;
+
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedSummary(true);
+      setTimeout(() => setCopiedSummary(false), 2500);
+    } catch {
+      // 클립보드 권한 제한 시 무시
+    }
+  };
+
+  const handleRecordSnapshot = () => {
+    onRecordTodaySnapshot(currentData.region);
+    setSnapshotSavedMsg(true);
+    setTimeout(() => setSnapshotSavedMsg(false), 2500);
+  };
+
+  return (
+    <section className="space-y-3.5">
+      {/* 1. 상단 대시보드 요약 카드 */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_6px_24px_rgba(15,23,42,0.06)] space-y-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600">
+              <Bookmark className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-base font-extrabold text-slate-900">내 관심 지역 관리</h2>
+              <p className="text-[11px] text-slate-500">
+                저장한 후보지 점수 비교 · 현장 메모 · 누적 추적 관리
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="rounded-2xl border border-slate-200/80 bg-slate-50 p-3">
+            <span className="block text-[11px] font-semibold text-slate-500">
+              저장된 관심 지역
+            </span>
+            <span className="mt-0.5 block text-xl font-black text-slate-900 tabular-nums">
+              {pinnedRegions.length}곳
+            </span>
+          </div>
+
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3">
+            <span className="block text-[11px] font-semibold text-emerald-700">
+              최고 점수 지역
+            </span>
+            {topPinnedRegion ? (
+              <div className="mt-0.5 flex items-baseline gap-1.5 min-w-0">
+                <span className="text-sm font-extrabold text-slate-900 truncate">
+                  {topPinnedRegion.region}
+                </span>
+                <span className="shrink-0 text-sm font-black text-emerald-600 tabular-nums">
+                  {topPinnedRegion.score}점
+                </span>
+              </div>
+            ) : (
+              <span className="mt-0.5 block text-sm font-bold text-slate-500">
+                미조회
+              </span>
+            )}
+          </div>
+        </div>
+
+        {!isCurrentPinned && (
+          <button
+            type="button"
+            onClick={() => onTogglePin(currentData.region)}
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-sm transition active:scale-[0.99]"
+          >
+            <Star className="h-4 w-4 shrink-0" />
+            <span>현재 지역({currentData.region}) 관심 저장</span>
+          </button>
+        )}
+      </div>
+
+      {/* 2. 관심 지역 목록 & 현장 메모 · 바로가기 · 삭제 */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between px-1">
+          <h3 className="text-xs font-bold text-slate-700">
+            관심 지역 목록 ({pinnedRegions.length}곳)
+          </h3>
+          <span className="text-[11px] text-slate-500">메모는 자동 저장됩니다</span>
+        </div>
+
+        {pinnedRegions.length === 0 ? (
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-6 text-center space-y-3 shadow-sm">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+              <Bookmark className="h-6 w-6" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-slate-900">
+                아직 저장된 관심 지역이 없습니다
+              </p>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                유망 후보지 추천에서 점수가 높은 지역을 찾거나 현재 조회 중인 지역을 저장해 보세요.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenRecommend}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition"
+            >
+              <Compass className="h-4 w-4" />
+              <span>유망 후보지 추천 열기</span>
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {pinnedRegions.map((region) => {
+              const cached = analysisCacheMap[region];
+              const score = cached?.scores.totalScore;
+              const grade = typeof score === 'number' ? getScoreGradeInfo(score) : null;
+              const snapshotsCount = (dailySnapshotsMap[region] || []).length;
+              const memoVal = memos[region] || '';
+              const isMemoOpen = openMemoRegion === region || Boolean(memoVal.trim());
+              const isCurrent = region === currentData.region;
+
+              return (
+                <div
+                  key={region}
+                  className={`rounded-2xl border bg-white p-3.5 sm:p-4 shadow-[0_4px_16px_rgba(15,23,42,0.04)] space-y-2.5 ${
+                    isCurrent ? 'border-emerald-300 ring-1 ring-emerald-200' : 'border-slate-200/80'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                          {region}
+                        </span>
+                        {isCurrent && (
+                          <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            현재 조회중
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        {cached && grade ? (
+                          <>
+                            <span
+                              className={`rounded-md border px-1.5 py-0.5 font-extrabold tabular-nums ${grade.bgClass} ${grade.borderClass} ${grade.colorClass}`}
+                            >
+                              {score}점 · {grade.grade}
+                            </span>
+                            {cached.forecast5Y && (
+                              <span className="rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 font-bold text-violet-700 tabular-nums">
+                                5년 {cached.forecast5Y.targetScore}점
+                              </span>
+                            )}
+                            {cached.forecast10Y && (
+                              <span className="rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 font-bold text-sky-700 tabular-nums">
+                                10년 {cached.forecast10Y.targetScore}점
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="text-slate-400 font-medium">
+                            분석 보기를 누르면 최신 점수가 저장됩니다
+                          </span>
+                        )}
+                        {snapshotsCount > 0 && (
+                          <span className="text-slate-400 tabular-nums">
+                            · 기록 {snapshotsCount}일
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* 바로가기 & 삭제 버튼 */}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onSelectRegion(region)}
+                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1.5 text-xs font-extrabold text-white shadow-sm transition active:scale-95"
+                      >
+                        <span>분석 보기</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onTogglePin(region)}
+                        aria-label={`${region} 관심 목록에서 삭제`}
+                        title="관심 목록에서 삭제"
+                        className="rounded-xl border border-slate-200 bg-slate-50 p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 현장 메모 토글 & 1줄 입력 */}
+                  {isMemoOpen ? (
+                    <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5">
+                      <NotebookPen className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      <input
+                        type="text"
+                        value={memoVal}
+                        onChange={(e) => handleMemoChange(region, e.target.value)}
+                        placeholder="현장 메모 입력 (예: 역세권 도보 5분, 토지 매입가 협의중)"
+                        className="flex-1 min-w-0 bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none"
+                      />
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setOpenMemoRegion(region)}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-emerald-700"
+                    >
+                      <NotebookPen className="h-3 w-3" />
+                      <span>현장 메모 추가</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* 3. 실무 관리 도구 모음 */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_6px_24px_rgba(15,23,42,0.06)] space-y-2.5">
+        <h3 className="text-xs font-bold text-slate-700">실무 관리 도구</h3>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={handleRecordSnapshot}
+            className="min-h-[44px] flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-left text-xs font-bold text-slate-800 hover:border-emerald-300 hover:bg-emerald-50/60 transition"
+          >
+            <span className="flex items-center gap-2">
+              <CalendarCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span>오늘 점수 일일 기록하기</span>
+            </span>
+            {snapshotSavedMsg && (
+              <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-emerald-600">
+                <Check className="h-3.5 w-3.5" />
+                저장됨
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenReport}
+            className="min-h-[44px] flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-left text-xs font-bold text-slate-800 hover:border-amber-300 hover:bg-amber-50/60 transition"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-amber-600 shrink-0" />
+            <span>기간별 추적 보고서 (월간·분기·년간)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="min-h-[44px] flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-left text-xs font-bold text-slate-800 hover:border-sky-300 hover:bg-sky-50/60 transition"
+          >
+            <Printer className="h-4 w-4 text-sky-600 shrink-0" />
+            <span>A4 보고서 인쇄 · PDF 저장</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopySummary}
+            className="min-h-[44px] flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-left text-xs font-bold text-slate-800 hover:border-violet-300 hover:bg-violet-50/60 transition"
+          >
+            <span className="flex items-center gap-2">
+              <Copy className="h-4 w-4 text-violet-600 shrink-0" />
+              <span>관심 지역 요약 카톡/텍스트 복사</span>
+            </span>
+            {copiedSummary && (
+              <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-emerald-600">
+                <Check className="h-3.5 w-3.5" />
+                복사됨
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

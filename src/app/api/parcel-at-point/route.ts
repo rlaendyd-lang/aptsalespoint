@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const DEFAULT_DOMAIN = 'https://aptsalespoint.vercel.app';
+const DEFAULT_DOMAIN = 'https://aptsalespoint-fa.vercel.app';
 
 export interface BuildingRegistryInfo {
   status: 'live' | 'empty' | 'not_subscribed';

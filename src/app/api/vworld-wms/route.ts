@@ -36,15 +36,15 @@ export async function GET(request: NextRequest) {
   }
 
   const domain =
-    process.env.VWORLD_DOMAIN?.trim() || 'https://aptsalespoint.vercel.app';
+    process.env.VWORLD_DOMAIN?.trim() || 'https://aptsalespoint-fa.vercel.app';
 
   const params = new URLSearchParams({
     SERVICE: 'WMS',
     REQUEST: 'GetMap',
-    VERSION: '1.1.1',
+    VERSION: '1.3.0',
     LAYERS: layers,
     STYLES: layers,
-    SRS: srs,
+    CRS: srs,
     BBOX: bbox,
     WIDTH: /^\d+$/.test(width) ? width : '256',
     HEIGHT: /^\d+$/.test(height) ? height : '256',
