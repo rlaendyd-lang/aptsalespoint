@@ -8,10 +8,16 @@ export default function manifest(): MetadataRoute.Manifest {
       '전국 실시간 공공·시장·지적도 데이터 기반 부동산 개발·분양성 스코어링 플랫폼',
     start_url: '/',
     display: 'standalone',
-    background_color: '#0F172A',
-    theme_color: '#0F172A',
+    background_color: '#F4F6FA',
+    theme_color: '#10B981',
     orientation: 'portrait',
     icons: [
+      {
+        src: '/assets/brand-logo.jpg',
+        sizes: '512x512',
+        type: 'image/jpeg',
+        purpose: 'any',
+      },
       {
         src: '/icon.svg',
         sizes: 'any',

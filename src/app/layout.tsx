@@ -21,8 +21,8 @@ export const metadata: Metadata = {
     title: '랜드 인사이트',
   },
   icons: {
-    icon: '/icon.svg',
-    apple: '/icon.svg',
+    icon: '/assets/brand-logo.jpg',
+    apple: '/assets/brand-logo.jpg',
   },
 };
 

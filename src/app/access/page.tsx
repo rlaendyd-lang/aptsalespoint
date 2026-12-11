@@ -68,12 +68,14 @@ export default function AccessPage() {
         {/* 상단 브랜드 배지 & 3D 일러스트 */}
         <div className="flex flex-col items-center text-center mb-7">
           <div className="mb-4 relative">
-            <img
-              src="/assets/map-pin-3d.jpg"
-              alt="랜드 인사이트 3D 지적도 일러스트"
-              className="h-20 w-20 rounded-2xl object-cover border border-slate-200 shadow-md"
-            />
-            <span className="absolute -bottom-1.5 -right-1.5 flex h-7 w-7 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600 shadow-sm">
+            <div className="h-20 w-20 overflow-hidden rounded-[22px] shadow-md">
+              <img
+                src="/assets/brand-logo.jpg"
+                alt="랜드 인사이트 공식 로고"
+                className="h-full w-full object-cover scale-[1.08]"
+              />
+            </div>
+            <span className="absolute -bottom-1.5 -right-1.5 flex h-7 w-7 items-center justify-center rounded-xl border border-slate-200 bg-white text-emerald-600 shadow-sm">
               <Lock className="h-3.5 w-3.5" />
             </span>
           </div>

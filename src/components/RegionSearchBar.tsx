@@ -120,9 +120,13 @@ export default function RegionSearchBar({
     <section className="rounded-3xl border border-slate-200/80 bg-white p-3.5 sm:p-4 shadow-[0_6px_24px_rgba(15,23,42,0.06)] space-y-2.5">
       {/* 컴팩트 1줄 헤더 */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600">
-            <MapPin className="h-4 w-4" />
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl shadow-sm">
+            <img
+              src="/assets/brand-logo.jpg"
+              alt="랜드 인사이트 로고"
+              className="h-full w-full object-cover scale-[1.08]"
+            />
           </div>
           <div className="flex items-center gap-2 min-w-0">
             <h1 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
