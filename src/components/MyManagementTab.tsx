@@ -77,25 +77,25 @@ export default function MyManagementTab({
     });
   };
 
-  // 최고 점수 관심 지역 계산
+  // 최고 점수 관심 지역 계산 (현재 조회 중인 지역은 currentData 최신 점수 우선)
   const topPinnedRegion = useMemo(() => {
     let best: { region: string; score: number } | null = null;
     for (const r of pinnedRegions) {
-      const cached = analysisCacheMap[r];
+      const cached = r === currentData.region ? currentData : analysisCacheMap[r];
       const score = cached?.scores.totalScore;
       if (typeof score === 'number' && (!best || score > best.score)) {
         best = { region: r, score };
       }
     }
     return best;
-  }, [pinnedRegions, analysisCacheMap]);
+  }, [pinnedRegions, analysisCacheMap, currentData]);
 
   const isCurrentPinned = pinnedRegions.includes(currentData.region);
 
   // 관심 지역 요약 카톡/텍스트 복사
   const handleCopySummary = async () => {
     const lines = pinnedRegions.map((region, idx) => {
-      const cached = analysisCacheMap[region];
+      const cached = region === currentData.region ? currentData : analysisCacheMap[region];
       const scoreText = cached
         ? `${cached.scores.totalScore}점(${getScoreGradeInfo(cached.scores.totalScore).grade})`
         : '미조회';
@@ -220,13 +220,13 @@ export default function MyManagementTab({
         ) : (
           <div className="space-y-2.5">
             {pinnedRegions.map((region) => {
-              const cached = analysisCacheMap[region];
+              const isCurrent = region === currentData.region;
+              const cached = isCurrent ? currentData : analysisCacheMap[region];
               const score = cached?.scores.totalScore;
               const grade = typeof score === 'number' ? getScoreGradeInfo(score) : null;
               const snapshotsCount = (dailySnapshotsMap[region] || []).length;
               const memoVal = memos[region] || '';
               const isMemoOpen = openMemoRegion === region || Boolean(memoVal.trim());
-              const isCurrent = region === currentData.region;
 
               return (
                 <div

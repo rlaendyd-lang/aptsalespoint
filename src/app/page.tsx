@@ -144,10 +144,21 @@ export default function HomePage() {
           string,
           { cachedAt: number; data: RegionAnalysisResult }
         >;
+        const now = Date.now();
         const mapped: Record<string, RegionAnalysisResult> = {};
+        const latestAtByRegion: Record<string, number> = {};
         for (const entry of Object.values(parsedCache)) {
-          if (entry?.data?.region) {
-            mapped[entry.data.region] = entry.data;
+          if (
+            entry?.data?.region &&
+            !entry.data.lotAddress &&
+            typeof entry.cachedAt === 'number' &&
+            now - entry.cachedAt < CLIENT_CACHE_TTL_MS
+          ) {
+            const r = entry.data.region;
+            if (!latestAtByRegion[r] || entry.cachedAt > latestAtByRegion[r]) {
+              mapped[r] = entry.data;
+              latestAtByRegion[r] = entry.cachedAt;
+            }
           }
         }
         setAnalysisCacheMap((prev) => ({ ...prev, ...mapped }));
