@@ -19,6 +19,7 @@ import {
 import ApiKeyExpiryModal from '@/components/ApiKeyExpiryModal';
 import DashboardSkeleton from '@/components/DashboardSkeleton';
 import DetailTabs from '@/components/DetailTabs';
+import DiscoMapExplorer from '@/components/DiscoMapExplorer';
 import HistoryTrendChart from '@/components/HistoryTrendChart';
 import InteractiveSimulator from '@/components/InteractiveSimulator';
 import MassingPlanner from '@/components/MassingPlanner';
@@ -725,9 +726,15 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* 4장: 분양가·조건 시뮬레이터 + (상세 지번 입력 시) 지적도 터치 합필 가설계·사업수지 */}
+            {/* 4장: 디스코 스타일 위성·지적도 탐색기 + 분양가·조건 시뮬레이터 + 지적도 터치 합필 가설계·사업수지 */}
             {activeChapter === 4 && (
               <div className="space-y-4">
+                <DiscoMapExplorer
+                  data={currentData}
+                  onSelectLotForAnalysis={(lotAddr) => {
+                    handleSearch(currentData.region, false, lotAddr, undefined, propertyType);
+                  }}
+                />
                 {currentData.lotAddress && currentData.lotAddress.trim() ? (
                   <>
                     <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 text-sm text-cyan-100">

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import SecurityShield from '@/components/SecurityShield';
+import 'leaflet/dist/leaflet.css';
 import './globals.css';
 
 export const viewport: Viewport = {
