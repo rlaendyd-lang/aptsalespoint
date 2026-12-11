@@ -29,6 +29,7 @@ import MassingPlanner from '@/components/MassingPlanner';
 import MonitoringReportModal from '@/components/MonitoringReportModal';
 import MyManagementTab from '@/components/MyManagementTab';
 import PrintableSummarySheet from '@/components/PrintableSummarySheet';
+import PromoSplashModal from '@/components/PromoSplashModal';
 import RecommendSitesModal from '@/components/RecommendSitesModal';
 import RegionSearchBar from '@/components/RegionSearchBar';
 import ReliabilityModal from '@/components/ReliabilityModal';
@@ -998,6 +999,9 @@ export default function HomePage() {
         summary={apiKeySummary}
         onUpdated={(next) => setApiKeySummary(next)}
       />
+
+      {/* 사용키 인증 후 메인 화면 진입 시 1~5번 로테이션 광고 영상 재생 */}
+      <PromoSplashModal />
 
       {/* 모바일 전용 하단 고정 5탭 네비게이션 (엄지손가락 즉시 전환) */}
       <nav
