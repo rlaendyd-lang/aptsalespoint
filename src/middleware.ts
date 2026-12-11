@@ -78,14 +78,18 @@ export async function middleware(request: NextRequest) {
       );
     }
 
-    // Rate Limiting
-    const clientIp =
-      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-    if (!checkRateLimit(clientIp)) {
-      return NextResponse.json(
-        { error: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.' },
-        { status: 429 }
-      );
+    // Rate Limiting (지도 타일·WMS 오버레이는 한 번에 수십 장을 호출하므로 제한 제외)
+    const isMapTileProxy =
+      pathname.startsWith('/api/vworld-tile') || pathname.startsWith('/api/vworld-wms');
+    if (!isMapTileProxy) {
+      const clientIp =
+        request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+      if (!checkRateLimit(clientIp)) {
+        return NextResponse.json(
+          { error: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.' },
+          { status: 429 }
+        );
+      }
     }
 
     // 서명된 HttpOnly 세션 쿠키 검증 (페이지를 거치지 않은 직접 API 호출 차단)

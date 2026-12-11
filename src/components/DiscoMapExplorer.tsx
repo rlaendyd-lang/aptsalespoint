@@ -87,18 +87,31 @@ export default function DiscoMapExplorer({
         zoomControl: true,
       });
 
-      const satellite = L.tileLayer('/api/vworld-tile?layer=Satellite&z={z}&y={y}&x={x}', {
-        maxZoom: 19,
-        attribution: 'VWorld Satellite',
-      });
-      const hybrid = L.tileLayer('/api/vworld-tile?layer=Hybrid&z={z}&y={y}&x={x}', {
-        maxZoom: 19,
-        opacity: 0.9,
-      });
-      const base = L.tileLayer('/api/vworld-tile?layer=Base&z={z}&y={y}&x={x}', {
-        maxZoom: 19,
-        attribution: 'VWorld Base',
-      });
+      // 브이월드 CDN(CORS 허용, 초고속)에서 직접 타일 로드해 서버 프록시 지연·제한 방지
+      const satellite = L.tileLayer(
+        'https://xdworld.vworld.kr/2d/Satellite/service/{z}/{x}/{y}.jpeg',
+        {
+          maxZoom: 19,
+          crossOrigin: 'anonymous',
+          attribution: 'VWorld Satellite',
+        }
+      );
+      const hybrid = L.tileLayer(
+        'https://xdworld.vworld.kr/2d/Hybrid/service/{z}/{x}/{y}.png',
+        {
+          maxZoom: 19,
+          crossOrigin: 'anonymous',
+          opacity: 0.9,
+        }
+      );
+      const base = L.tileLayer(
+        'https://xdworld.vworld.kr/2d/Base/service/{z}/{x}/{y}.png',
+        {
+          maxZoom: 19,
+          crossOrigin: 'anonymous',
+          attribution: 'VWorld Base',
+        }
+      );
 
       let consecutiveTileErrors = 0;
       const onTileError = () => {
@@ -137,6 +150,14 @@ export default function DiscoMapExplorer({
       satellite.addTo(map);
       hybrid.addTo(map);
       cadastral.addTo(map);
+
+      // 탭 전환·모바일 레이아웃 변동 시 회색 타일 방지를 위해 지도 크기 재계산
+      window.setTimeout(() => {
+        if (isMounted) map.invalidateSize();
+      }, 150);
+      window.setTimeout(() => {
+        if (isMounted) map.invalidateSize();
+      }, 450);
 
       const highlightLayer = L.layerGroup().addTo(map);
       const auctionLayer = L.layerGroup().addTo(map);
@@ -395,10 +416,10 @@ export default function DiscoMapExplorer({
         )}
 
         {hasTileError && (
-          <div className="absolute inset-0 z-[410] flex flex-col items-center justify-center gap-2.5 bg-slate-50/90 backdrop-blur-sm p-4 text-center">
-            <p className="text-xs sm:text-sm font-bold text-slate-700">
-              지도를 불러오는 중이거나 네트워크 연결을 확인 중입니다
-            </p>
+          <div className="absolute top-3 right-3 z-[410] flex items-center gap-2 rounded-xl border border-amber-200 bg-white/95 px-3 py-1.5 shadow-md backdrop-blur-sm">
+            <span className="text-[11px] font-bold text-slate-700">
+              일부 지도 타일 지연
+            </span>
             <button
               type="button"
               onClick={() => {
@@ -407,9 +428,9 @@ export default function DiscoMapExplorer({
                 baseLayersRef.current?.base.redraw();
                 mapInstanceRef.current?.invalidateSize();
               }}
-              className="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm transition"
+              className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1 text-[11px] font-extrabold text-white transition"
             >
-              지도 새로고침
+              새로고침
             </button>
           </div>
         )}
