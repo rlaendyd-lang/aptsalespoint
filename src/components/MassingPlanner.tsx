@@ -1019,8 +1019,8 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
       {/* 가설계 연동 예상 사업수지(수익성) 자동 계산기 */}
       <div className="rounded-2xl border border-amber-200 bg-slate-50 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-sm font-extrabold text-amber-700 flex items-center gap-1.5">
-            <Calculator className="h-4 w-4" />
+          <h4 className="text-sm font-extrabold text-amber-700 flex items-center gap-1.5 break-keep">
+            <Calculator className="h-4 w-4 shrink-0" />
             <span>가설계 연동 예상 사업수지 (매출 · 원가 · 순이익)</span>
           </h4>
           <span
@@ -1097,7 +1097,9 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           <div>
             <span className="block text-[10px] text-slate-500">토지 + 건축비</span>
             <span className="text-sm font-bold text-slate-800">
-              {(feasibility.landCostEok + feasibility.constructionCostEok).toFixed(1)}억 원
+              {Number(
+                (feasibility.landCostEok + feasibility.constructionCostEok).toFixed(1)
+              ).toLocaleString('ko-KR')}억 원
             </span>
           </div>
           <div>

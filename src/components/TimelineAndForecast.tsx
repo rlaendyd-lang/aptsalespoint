@@ -130,7 +130,7 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
       {/* 2. 핵심 20년 궤적 꺾은선 차트 */}
       <div className="h-56 w-full rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={timeline} margin={{ top: 24, right: 24, left: -12, bottom: 4 }}>
+          <LineChart data={timeline} margin={{ top: 24, right: 30, left: -12, bottom: 4 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
             <XAxis
               dataKey="label"
@@ -222,18 +222,18 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
 
         {/* 지정 시점 예측 결과 */}
         <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="text-[11px] text-slate-500">
                 {prediction.yearMonth} 예상 점수
               </span>
-              <div className="flex items-baseline gap-1.5">
+              <div className="flex flex-wrap items-baseline gap-1.5">
                 <span
-                  className={`text-2xl font-extrabold tabular-nums ${predGradeInfo.colorClass}`}
+                  className={`text-2xl font-extrabold tabular-nums whitespace-nowrap ${predGradeInfo.colorClass}`}
                 >
                   {prediction.totalScore}점
                 </span>
-                <span className="text-xs text-slate-500 tabular-nums">
+                <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
                   (현재 대비{' '}
                   {prediction.totalScore - curScore >= 0
                     ? `+${prediction.totalScore - curScore}`
@@ -244,7 +244,7 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
             </div>
 
             <span
-              className={`rounded-xl border px-2.5 py-1 text-xs font-bold ${predGradeInfo.bgClass} ${predGradeInfo.borderClass} ${predGradeInfo.colorClass}`}
+              className={`shrink-0 whitespace-nowrap rounded-xl border px-2.5 py-1 text-xs font-bold ${predGradeInfo.bgClass} ${predGradeInfo.borderClass} ${predGradeInfo.colorClass}`}
             >
               {prediction.grade} · {prediction.gradeDescription}
             </span>

@@ -205,6 +205,7 @@ export default function PromoSplashModal() {
             ref={videoRef}
             key={activeVideo.src}
             src={activeVideo.src}
+            poster="/assets/hero-building-3d.jpg"
             playsInline
             preload="auto"
             onClick={() => {

@@ -808,7 +808,7 @@ export default function RecommendSitesModal({
               <Compass className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-lg font-extrabold text-slate-900">
+              <h2 className="text-lg font-extrabold text-slate-900 break-keep">
                 유망 개발 후보지 추천 (5~10년 미래가치)
               </h2>
               <p className="text-xs sm:text-sm text-slate-600">

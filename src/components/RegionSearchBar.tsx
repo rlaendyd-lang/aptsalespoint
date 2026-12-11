@@ -186,6 +186,11 @@ export default function RegionSearchBar({
                 setQuery(e.target.value);
                 setIsDropdownOpen(true);
               }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setIsDropdownOpen(false);
+                }
+              }}
               placeholder="지역, 동·읍·면 이름을 검색해 보세요"
               disabled={isLoading}
               className={`w-full h-[46px] rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 ${
@@ -213,7 +218,20 @@ export default function RegionSearchBar({
 
             {/* 자동완성 드롭다운 */}
             {isDropdownOpen && suggestions.length > 0 && (
-              <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-64 overflow-y-auto dark-scrollbar rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
+              <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-56 overflow-y-auto dark-scrollbar rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
+                <div className="flex items-center justify-between px-2.5 py-1 border-b border-slate-100 text-[11px] text-slate-400">
+                  <span>추천 지역 선택</span>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setIsDropdownOpen(false);
+                    }}
+                    className="font-bold text-slate-500 hover:text-slate-800 px-1"
+                  >
+                    닫기 ✕
+                  </button>
+                </div>
                 {suggestions.map((opt) => (
                   <button
                     key={opt.fullName}
