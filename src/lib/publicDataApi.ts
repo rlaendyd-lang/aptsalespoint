@@ -438,7 +438,8 @@ export async function fetchOfficialPublicData(
   const targetEmd = extractTargetEmd(region);
 
   if (!includeTenYearHistory) {
-    const latest = await fetchSingleMonthTradeAvg(
+    let usedDealYmd = dealYmd;
+    let latest = await fetchSingleMonthTradeAvg(
       encodedKey,
       lawd.code,
       dealYmd,
@@ -446,17 +447,32 @@ export async function fetchOfficialPublicData(
       targetEmd,
       120
     );
+    if (!latest) {
+      const prev2Month = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+      const fallbackYmd = `${prev2Month.getFullYear()}${String(
+        prev2Month.getMonth() + 1
+      ).padStart(2, '0')}`;
+      latest = await fetchSingleMonthTradeAvg(
+        encodedKey,
+        lawd.code,
+        fallbackYmd,
+        propertyType,
+        targetEmd,
+        120
+      );
+      if (latest) usedDealYmd = fallbackYmd;
+    }
     if (!latest) return null;
     return {
       lawdCd: lawd.code,
-      dealYmd,
+      dealYmd: usedDealYmd,
       aptTradeAvg84: latest.avg84,
       aptTradeCount: latest.count,
       landAvgPerPyeongManwon: latest.landPerPyeong,
       landRawAvgPerPyeongManwon: latest.landRawPerPyeong ?? null,
       landFilterNote: latest.landFilterNote ?? null,
       aging20PlusRatioPercent: latest.aging20PlusRatioPercent,
-      sourceLabel: `국토교통부 ${endpointInfo.label} API (${lawd.label} · ${dealYmd})`,
+      sourceLabel: `국토교통부 ${endpointInfo.label} API (${lawd.label} · ${usedDealYmd})`,
     };
   }
 
@@ -540,15 +556,18 @@ export async function fetchOfficialPublicData(
       ? Number((((latest.count - prevYearStat.count) / prevYearStat.count) * 100).toFixed(1))
       : null;
 
+  const latestLandFallback = results.find((r) => r?.landPerPyeong != null);
+
   return {
     lawdCd: lawd.code,
     dealYmd,
     aptTradeAvg84: tradeAvg84,
     aptTradeCount: latest?.count ?? 0,
     aptJeonseAvg84: jeonseAvg84,
-    landAvgPerPyeongManwon: latest?.landPerPyeong ?? null,
-    landRawAvgPerPyeongManwon: latest?.landRawPerPyeong ?? null,
-    landFilterNote: latest?.landFilterNote ?? null,
+    landAvgPerPyeongManwon: latest?.landPerPyeong ?? latestLandFallback?.landPerPyeong ?? null,
+    landRawAvgPerPyeongManwon:
+      latest?.landRawPerPyeong ?? latestLandFallback?.landRawPerPyeong ?? null,
+    landFilterNote: latest?.landFilterNote ?? latestLandFallback?.landFilterNote ?? null,
     jeonseRatioPercent,
     tradeVolumeChangePercent,
     aging20PlusRatioPercent: latest?.aging20PlusRatioPercent ?? null,

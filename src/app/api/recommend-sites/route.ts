@@ -475,7 +475,8 @@ ${scaleInstruction}`;
 
         let supplyNote = site.supplyGapReason;
         if (official?.landAvgPerPyeongManwon) {
-          supplyNote = `${site.supplyGapReason} [국토부 실거래 평당 ${official.landAvgPerPyeongManwon.toLocaleString('ko-KR')}만 원 · ${official.aptTradeCount}건]`;
+          const filterLabel = official.landFilterNote ? ` · ${official.landFilterNote}` : '';
+          supplyNote = `${site.supplyGapReason} [국토부 실거래 평당 ${official.landAvgPerPyeongManwon.toLocaleString('ko-KR')}만 원 · ${official.aptTradeCount}건${filterLabel}]`;
         } else if (official?.aptTradeAvg84) {
           const eok = Math.floor(official.aptTradeAvg84 / 10000);
           const man = official.aptTradeAvg84 % 10000;

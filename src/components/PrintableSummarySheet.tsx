@@ -71,7 +71,9 @@ export default function PrintableSummarySheet({
             <p>
               • 국토부 실거래가:{' '}
               {official.landAvgPerPyeongManwon
-                ? `평당 ${official.landAvgPerPyeongManwon.toLocaleString('ko-KR')}만 원`
+                ? `평당 ${official.landAvgPerPyeongManwon.toLocaleString('ko-KR')}만 원${
+                    official.landFilterNote ? ` (${official.landFilterNote})` : ''
+                  }`
                 : `${
                     data.propertyType === 'villa'
                       ? '59㎡ 환산'
