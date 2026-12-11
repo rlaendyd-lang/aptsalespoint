@@ -584,7 +584,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                       className={`rounded-lg px-2 py-0.5 text-xs font-extrabold ${
                         isActive
                           ? 'bg-emerald-500 text-slate-950'
-                          : 'bg-slate-700 text-slate-800'
+                          : 'bg-slate-200 text-slate-700'
                       }`}
                     >
                       추천 {bundle.rank}

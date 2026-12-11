@@ -105,6 +105,7 @@ export default function HomePage() {
   const [isTopSearchExpanded, setIsTopSearchExpanded] = useState<boolean>(false);
   const [isSourcesOpen, setIsSourcesOpen] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [navNotice, setNavNotice] = useState<string | null>(null);
   const [lastFailedQuery, setLastFailedQuery] = useState<{
     region: string;
     forceRefresh: boolean;
@@ -520,13 +521,25 @@ export default function HomePage() {
     };
   }, [currentData, isSimulated, simulation.totalScore, simulation.adjustedPriceSupplyScore]);
 
-  const handleSelectChapter = useCallback((chapter: 1 | 2 | 3 | 4 | 5) => {
-    setActiveChapter(chapter);
-    setIsTopSearchExpanded(false);
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+  const showNavNotice = useCallback((msg: string) => {
+    setNavNotice(msg);
+    setTimeout(() => setNavNotice(null), 3000);
   }, []);
+
+  const handleSelectChapter = useCallback(
+    (chapter: 1 | 2 | 3 | 4 | 5) => {
+      if (!currentData && chapter >= 2 && chapter <= 4) {
+        showNavNotice('먼저 위 검색창에서 지역을 검색하거나 후보지를 선택해 주세요.');
+        return;
+      }
+      setActiveChapter(chapter);
+      setIsTopSearchExpanded(false);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [currentData, showNavNotice]
+  );
 
   return (
     <main className="min-h-screen bg-[#F4F6FA] text-slate-900 overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[calc(5.2rem+env(safe-area-inset-bottom))] sm:pb-10 print:bg-white print:text-black print:p-0">
@@ -582,7 +595,13 @@ export default function HomePage() {
               onSearch={handleSearch}
               onTogglePin={handleTogglePin}
               onOpenReliability={() => setIsReliabilityOpen(true)}
-              onOpenReport={() => setIsReportOpen(true)}
+              onOpenReport={() => {
+                if (!currentData && pinnedRegions.length === 0) {
+                  showNavNotice('먼저 지역을 검색하거나 관심지역을 저장해 주세요.');
+                  return;
+                }
+                setIsReportOpen(true);
+              }}
               onOpenRecommend={() => setIsRecommendOpen(true)}
               onOpenGuide={() => setIsGuideOpen(true)}
               onOpenApiKeys={() => setIsApiKeysOpen(true)}
@@ -887,6 +906,20 @@ export default function HomePage() {
                         type="text"
                         value={quickLotInput}
                         onChange={(e) => setQuickLotInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && quickLotInput.trim() && currentData) {
+                            e.preventDefault();
+                            handleSearch(
+                              currentData.region,
+                              false,
+                              quickLotInput.trim(),
+                              undefined,
+                              propertyType,
+                              false,
+                              true
+                            );
+                          }
+                        }}
                         placeholder="예: 칠곡리 285 (또는 쉼표로 여러 지번)"
                         className="flex-1 min-h-[44px] py-2.5 px-3.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none"
                       />
@@ -1096,6 +1129,12 @@ export default function HomePage() {
       {/* 사용키 인증 후 메인 화면 진입 시 1~5번 로테이션 광고 영상 재생 */}
       <PromoSplashModal />
 
+      {navNotice && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[1500] w-[calc(100%-2rem)] max-w-md rounded-2xl border border-amber-300 bg-amber-50/95 px-4 py-3 text-xs font-bold text-amber-950 shadow-xl backdrop-blur-md text-center print:hidden">
+          {navNotice}
+        </div>
+      )}
+
       {/* 모바일 전용 하단 고정 5탭 네비게이션 (엄지손가락 즉시 전환) */}
       <nav
         aria-label="모바일 하단 챕터 탭"
@@ -1116,13 +1155,18 @@ export default function HomePage() {
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeChapter === tab.id;
+            const isTabDisabled = !currentData && tab.id >= 2 && tab.id <= 4;
             return (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => handleSelectChapter(tab.id)}
                 className={`flex flex-col items-center justify-center gap-1 px-0.5 transition active:scale-95 ${
-                  active ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700'
+                  active
+                    ? 'text-emerald-600'
+                    : isTabDisabled
+                    ? 'text-slate-300 opacity-50'
+                    : 'text-slate-400 hover:text-slate-700'
                 }`}
               >
                 <div className="relative">

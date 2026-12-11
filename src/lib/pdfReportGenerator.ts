@@ -149,7 +149,7 @@ export async function generateRegionReportPdfFile(
     <div style="border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
       <div style="font-size:13px;font-weight:900;color:#0f172a;margin-bottom:8px;">2. 공공데이터 실측 · 시세 벤치마크</div>
       <div style="font-size:11.5px;color:#334155;">
-        <div>• 인근 신축 평균(84㎡): <b>${escapeHtml(formatKoreanPrice(data.priceBenchmark.nearbyNewAvg84))}</b> · 기축 평균: <b>${escapeHtml(formatKoreanPrice(data.priceBenchmark.nearbyOldAvg84))}</b> · 권장 목표가: <b style="color:#059669;">${escapeHtml(formatKoreanPrice(data.priceBenchmark.defaultTargetPrice84))}</b></div>
+        <div>• 인근 신축 평균(${escapeHtml(propMeta.priceUnitLabel)}): <b>${escapeHtml(formatKoreanPrice(data.priceBenchmark.nearbyNewAvg84))}</b> · 기축 평균: <b>${escapeHtml(formatKoreanPrice(data.priceBenchmark.nearbyOldAvg84))}</b> · 권장 목표가: <b style="color:#059669;">${escapeHtml(formatKoreanPrice(data.priceBenchmark.defaultTargetPrice84))}</b></div>
         ${
           official?.landAvgPerPyeongManwon
             ? `<div>• 국토부 토지 실거래 기준가: <b>평당 ${official.landAvgPerPyeongManwon.toLocaleString('ko-KR')}만 원</b> (${escapeHtml(official.landFilterNote || '개발용지 우선')})</div>`

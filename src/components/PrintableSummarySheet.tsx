@@ -1,7 +1,7 @@
 'use client';
 
 import { getPropertyTypeMeta } from '@/lib/propertyTypes';
-import { formatKoreanPrice } from '@/lib/scoring';
+import { formatKoreanPrice, getScoreGradeInfo } from '@/lib/scoring';
 import { RegionAnalysisResult } from '@/types/analysis';
 
 interface PrintableSummarySheetProps {
@@ -17,6 +17,7 @@ export default function PrintableSummarySheet({
   simulatedTotal,
 }: PrintableSummarySheetProps) {
   const propMeta = getPropertyTypeMeta(data.propertyType);
+  const simGrade = getScoreGradeInfo(simulatedTotal);
   const official = data.officialData;
   const vworld = official?.vworldLandInfo;
 
@@ -34,7 +35,7 @@ export default function PrintableSummarySheet({
         <div className="text-right">
           <span className="text-2xl font-black text-emerald-700">{simulatedTotal}점</span>
           <p className="text-[11px] font-bold text-slate-700">
-            등급: {data.scores.grade} ({data.scores.gradeDescription})
+            등급: {simGrade.grade} ({simGrade.description})
           </p>
         </div>
       </div>

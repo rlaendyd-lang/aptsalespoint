@@ -765,13 +765,15 @@ export default function RecommendSitesModal({
         throw new Error(json.error || '후보지를 불러오지 못했습니다.');
       }
       setSites(json.sites);
-      try {
-        const raw = localStorage.getItem('ai_realestate_recommend_cache_v5');
-        const parsed = raw ? JSON.parse(raw) : {};
-        parsed[cacheKey] = { cachedAt: Date.now(), sites: json.sites };
-        localStorage.setItem('ai_realestate_recommend_cache_v5', JSON.stringify(parsed));
-      } catch {
-        // 무시
+      if (!excludePrevious) {
+        try {
+          const raw = localStorage.getItem('ai_realestate_recommend_cache_v5');
+          const parsed = raw ? JSON.parse(raw) : {};
+          parsed[cacheKey] = { cachedAt: Date.now(), sites: json.sites };
+          localStorage.setItem('ai_realestate_recommend_cache_v5', JSON.stringify(parsed));
+        } catch {
+          // 무시
+        }
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '오류가 발생했습니다.');
@@ -844,7 +846,11 @@ export default function RecommendSitesModal({
                   <button
                     key={pt.id}
                     type="button"
-                    onClick={() => setSelectedPropertyType(pt.id)}
+                    onClick={() => {
+                      setSelectedPropertyType(pt.id);
+                      setSites([]);
+                      setExcludedRegions([]);
+                    }}
                     className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs sm:text-sm font-bold transition ${
                       selectedPropertyType === pt.id
                         ? 'border-amber-400 bg-amber-500 text-slate-950 font-extrabold'
@@ -989,7 +995,7 @@ export default function RecommendSitesModal({
                     </div>
 
                     {/* 왜 5년 뒤 80점 이상으로 오르는가? 핵심 개발 가치 박스 */}
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-sm leading-relaxed text-emerald-100">
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-sm leading-relaxed text-emerald-950">
                       <strong className="text-emerald-700 block mb-0.5">
                         📈 왜 5년 뒤 {site.futureScore5Y}점이 되나요? (개발 가치 근거)
                       </strong>
@@ -1048,7 +1054,7 @@ export default function RecommendSitesModal({
                                 className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
                               >
                                 <div className="min-w-0">
-                                  <span className="inline-block rounded bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-slate-800 mb-0.5">
+                                  <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 mb-0.5">
                                     {contact.role}
                                   </span>
                                   <p className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">

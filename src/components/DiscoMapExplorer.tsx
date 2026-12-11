@@ -471,9 +471,13 @@ export default function DiscoMapExplorer({
             {onSelectLotForAnalysis && (selectedParcel.addr || selectedParcel.jibun) && (
               <button
                 type="button"
-                onClick={() =>
-                  onSelectLotForAnalysis(selectedParcel.addr || selectedParcel.jibun)
-                }
+                onClick={() => {
+                  const rawAddr = selectedParcel.jibun || selectedParcel.addr;
+                  const cleanLot = rawAddr.startsWith(data.region)
+                    ? rawAddr.slice(data.region.length).trim()
+                    : rawAddr;
+                  onSelectLotForAnalysis(cleanLot || selectedParcel.jibun || selectedParcel.addr);
+                }}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 text-xs font-extrabold text-white transition shadow-sm"
               >
                 <Search className="h-3.5 w-3.5" />

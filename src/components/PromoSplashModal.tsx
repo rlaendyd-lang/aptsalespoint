@@ -73,6 +73,16 @@ export default function PromoSplashModal() {
     };
   }, []);
 
+  // 모달이 열려 있는 동안 뒤쪽 화면 스크롤 잠금
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
+
   // 팝업이 열리면 먼저 소리 있는 재생을 시도하고, 브라우저 정책상 차단될 때만 음소거 재생으로 자동 전환
   useEffect(() => {
     if (!isOpen) return;
@@ -250,28 +260,30 @@ export default function PromoSplashModal() {
             </p>
           </div>
 
-          {/* 소리 켜기/끄기 버튼 (음소거 폴백 상태일 때는 강조 표시) */}
-          <button
-            type="button"
-            onClick={toggleMute}
-            className={`z-10 absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold backdrop-blur-md transition ${
-              isMuted
-                ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-lg animate-pulse'
-                : 'bg-slate-950/75 text-white border-white/20 hover:bg-slate-900'
-            }`}
-          >
-            {isMuted ? (
-              <>
-                <VolumeX className="h-3.5 w-3.5" />
-                터치해서 소리 켜기
-              </>
-            ) : (
-              <>
-                <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
-                소리 끄기
-              </>
-            )}
-          </button>
+          {/* 소리 켜기/끄기 버튼 (엔드카드 표시 전까지만 노출) */}
+          {!showEndCard && (
+            <button
+              type="button"
+              onClick={toggleMute}
+              className={`z-10 absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold backdrop-blur-md transition ${
+                isMuted
+                  ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-lg animate-pulse'
+                  : 'bg-slate-950/75 text-white border-white/20 hover:bg-slate-900'
+              }`}
+            >
+              {isMuted ? (
+                <>
+                  <VolumeX className="h-3.5 w-3.5" />
+                  터치해서 소리 켜기
+                </>
+              ) : (
+                <>
+                  <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
+                  소리 끄기
+                </>
+              )}
+            </button>
+          )}
         </div>
 
         {/* 하단 큰 닫기 버튼 (시니어 친화) */}

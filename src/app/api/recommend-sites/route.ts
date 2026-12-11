@@ -501,15 +501,15 @@ ${scaleInstruction}`;
             ? `브이월드 실조회 통과 (${vworld.landUseZones.slice(0, 2).join(', ')}) · 개발제한/상수원/군사 규제 없음 · ${site.developabilityCheck || '기개발·타인 개발예정 해당 없음'}`
             : site.developabilityCheck || '기개발·타인 개발예정·법령 개발불가 구역 제외 검증 완료';
 
-        // 시골(읍·면·리) 여부 보정 및 더미 전화번호 필터링
+        // 시골(읍·면·리) 여부 보정 및 더미 전화번호 필터링 (한글 단어 경계 + 0507/1588/16XX 지원)
         const isRural =
-          Boolean(site.isRuralArea) || /[읍면리]\b/.test(`${site.region} ${site.sampleAreaHint}`);
+          Boolean(site.isRuralArea) || /[읍면리](?:\s|$)/.test(`${site.region} ${site.sampleAreaHint}`);
         const sanitizedContacts = (site.localContacts || []).map((c) => {
           const cleanPhone = (c.phone || '').trim();
           const isFakePhone =
             !cleanPhone ||
             /x|X|\*|0000|1234-5678/.test(cleanPhone) ||
-            !/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(cleanPhone);
+            !/^(0\d{1,3}-?\d{3,4}-?\d{4}|1[568]\d{2}-?\d{4})$/.test(cleanPhone);
           return {
             ...c,
             phone: isFakePhone ? '' : cleanPhone,
@@ -532,7 +532,7 @@ ${scaleInstruction}`;
 
     const finalSites = checkedSites.filter((s): s is NonNullable<typeof s> => s !== null).slice(0, 5);
     const generatedAt = new Date().toISOString();
-    if (finalSites.length > 0) {
+    if (finalSites.length > 0 && excludedRegions.length === 0) {
       recommendMemoryCache.set(cacheKey, {
         generatedAt,
         cachedAt: Date.now(),
