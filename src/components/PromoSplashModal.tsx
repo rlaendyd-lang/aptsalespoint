@@ -41,7 +41,7 @@ const PROMO_ROTATION_KEY = 'land_insight_promo_idx';
 export default function PromoSplashModal() {
   const [isOpen, setIsOpen] = useState(false);
   const [videoIndex, setVideoIndex] = useState(0);
-  const [isMuted, setIsMuted] = useState(true);
+  const [isMuted, setIsMuted] = useState(false);
   const [showEndCard, setShowEndCard] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
@@ -72,6 +72,33 @@ export default function PromoSplashModal() {
       }
     };
   }, []);
+
+  // 팝업이 열리면 먼저 소리 있는 재생을 시도하고, 브라우저 정책상 차단될 때만 음소거 재생으로 자동 전환
+  useEffect(() => {
+    if (!isOpen) return;
+    const vid = videoRef.current;
+    if (!vid) return;
+
+    let cancelled = false;
+    const tryPlayWithSound = async () => {
+      try {
+        vid.muted = false;
+        await vid.play();
+        if (!cancelled) setIsMuted(false);
+      } catch {
+        // 모바일 사파리/크롬 등 사용자 제스처 전 소리 자동재생이 막힌 경우 음소거 폴백으로 즉시 재생
+        if (cancelled) return;
+        vid.muted = true;
+        setIsMuted(true);
+        vid.play().catch(() => {});
+      }
+    };
+    tryPlayWithSound();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, videoIndex]);
 
   // 백그라운드로 나가면 광고 영상도 일시정지
   useEffect(() => {
@@ -168,14 +195,15 @@ export default function PromoSplashModal() {
             ref={videoRef}
             key={activeVideo.src}
             src={activeVideo.src}
-            autoPlay
-            muted={isMuted}
             playsInline
             preload="auto"
+            onClick={() => {
+              if (isMuted) toggleMute();
+            }}
             onTimeUpdate={handleTimeUpdate}
             onEnded={handleVideoEnded}
             onError={handleClose}
-            className="h-full w-full object-contain"
+            className="h-full w-full object-contain cursor-pointer"
           />
 
           {/* 재생 중 좌측 상단 공식 로고 워터마크 */}
@@ -222,16 +250,20 @@ export default function PromoSplashModal() {
             </p>
           </div>
 
-          {/* 소리 켜기/끄기 버튼 */}
+          {/* 소리 켜기/끄기 버튼 (음소거 폴백 상태일 때는 강조 표시) */}
           <button
             type="button"
             onClick={toggleMute}
-            className="z-10 absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-slate-950/75 border border-white/20 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-md hover:bg-slate-900 transition"
+            className={`z-10 absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold backdrop-blur-md transition ${
+              isMuted
+                ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-lg animate-pulse'
+                : 'bg-slate-950/75 text-white border-white/20 hover:bg-slate-900'
+            }`}
           >
             {isMuted ? (
               <>
-                <VolumeX className="h-3.5 w-3.5 text-amber-300" />
-                소리 켜기
+                <VolumeX className="h-3.5 w-3.5" />
+                터치해서 소리 켜기
               </>
             ) : (
               <>
