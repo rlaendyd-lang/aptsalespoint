@@ -1,16 +1,19 @@
 /**
- * 한국자산관리공사(캠코) 온비드(Onbid) 공매 공식 Open API 연동 모듈
- * - 감정평가사가 정식 감정한 감정평가액(APSL_ASES_AVG_AMT), 최저입찰가(MIN_BID_PRC),
- *   유찰횟수(USCBD_CNT)를 조회해 거품을 걷어낸 토지·부동산 기준 가격과 시장 하방 지지력을 산출합니다.
+ * 한국자산관리공사(캠코) 온비드(Onbid) 차세대 공매 공식 Open API 연동 모듈
+ * - 엔드포인트: https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2
+ * - 감정평가사가 정식 감정한 감정평가액(apslEvlAmt), 최저입찰가(lowstBidPrcIndctCont),
+ *   유찰횟수(usbdNft), 토지면적(landSqms)을 조회해 거품을 걷어낸 기준 가격과 시장 하방 지지력을 산출합니다.
  */
 
 export interface OnbidAuctionSampleItem {
   name: string;
   address: string;
+  categoryLabel?: string;
   appraisalManwon: number;
   minBidManwon: number;
   minBidRatePercent: number;
   failedCount: number;
+  landSqm?: number | null;
   bidCloseDate?: string;
 }
 
@@ -30,10 +33,11 @@ export interface OnbidAuctionBenchmark {
 interface ParsedOnbidRawItem {
   name: string;
   address: string;
+  categoryLabel: string;
   appraisalWon: number;
   minBidWon: number;
   failedCount: number;
-  areaSqm: number | null;
+  landSqm: number | null;
   bidCloseDate?: string;
 }
 
@@ -51,85 +55,19 @@ function extractXmlTag(block: string, tag: string): string {
   return match[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').trim();
 }
 
-/** 물건명 등에서 면적(㎡)을 추출합니다. */
-function parseAreaSqm(text: string, explicitArea?: string | number): number | null {
-  if (explicitArea !== undefined && explicitArea !== null) {
-    const n = Number(String(explicitArea).replace(/,/g, ''));
-    if (Number.isFinite(n) && n > 1) return n;
-  }
-  const m = /([\d,]+(?:\.\d+)?)\s*(?:㎡|m2|m²|제곱미터)/i.exec(text);
-  if (!m) return null;
-  const val = Number(m[1].replace(/,/g, ''));
-  return Number.isFinite(val) && val > 1 ? val : null;
-}
-
-/** XML 또는 JSON 응답에서 온비드 물건 목록을 파싱합니다. */
-function parseOnbidResponse(rawText: string): {
+/** 차세대 온비드 v2 XML 응답에서 공매 물건 목록을 파싱합니다. */
+function parseOnbidV2Response(rawText: string): {
   items: ParsedOnbidRawItem[];
   isError: boolean;
 } {
   const trimmed = rawText.trim();
   if (!trimmed) return { items: [], isError: true };
 
-  // JSON 응답 처리
+  // 공공데이터포털 게이트웨이 오류 JSON 응답(인증 미신청/서비스 오류 등) 감지
   if (trimmed.startsWith('{')) {
-    try {
-      const json = JSON.parse(trimmed) as {
-        response?: {
-          header?: { resultCode?: string };
-          body?: {
-            items?: {
-              item?: Array<Record<string, unknown>> | Record<string, unknown>;
-            };
-          };
-        };
-      };
-      const code = json.response?.header?.resultCode;
-      if (code && code !== '00') {
-        return { items: [], isError: true };
-      }
-      const rawItem = json.response?.body?.items?.item;
-      const list = Array.isArray(rawItem) ? rawItem : rawItem ? [rawItem] : [];
-      const items: ParsedOnbidRawItem[] = list
-        .map((row) => {
-          const name = String(row.CLTR_NM || row.cltrNm || '').trim();
-          const address = String(
-            row.LDNM_ADRS || row.ldnmAdrs || row.NMRD_ADRS || row.nmrdAdrs || ''
-          ).trim();
-          const appraisalWon = Number(
-            String(row.APSL_ASES_AVG_AMT || row.apslAsesAvgAmt || 0).replace(/,/g, '')
-          );
-          const minBidWon = Number(
-            String(row.MIN_BID_PRC || row.minBidPrc || 0).replace(/,/g, '')
-          );
-          const failedCount = Number(
-            String(row.USCBD_CNT || row.uscbdCnt || 0).replace(/,/g, '')
-          );
-          const areaSqm = parseAreaSqm(
-            name,
-            (row.SQMS || row.TOT_AR || row.sqms) as string | number | undefined
-          );
-          const bidCloseDate = String(
-            row.PBCT_CLS_DTM || row.pbctClsDtm || ''
-          ).trim();
-          return {
-            name: name || '공매 물건',
-            address,
-            appraisalWon: Number.isFinite(appraisalWon) ? appraisalWon : 0,
-            minBidWon: Number.isFinite(minBidWon) ? minBidWon : 0,
-            failedCount: Number.isFinite(failedCount) ? failedCount : 0,
-            areaSqm,
-            bidCloseDate: bidCloseDate ? bidCloseDate.slice(0, 10) : undefined,
-          };
-        })
-        .filter((item) => item.appraisalWon > 0 && item.minBidWon > 0);
-      return { items, isError: false };
-    } catch {
-      return { items: [], isError: true };
-    }
+    return { items: [], isError: true };
   }
 
-  // XML 응답 처리
   const resultCode = extractXmlTag(trimmed, 'resultCode');
   if (resultCode && resultCode !== '00') {
     return { items: [], isError: true };
@@ -138,27 +76,59 @@ function parseOnbidResponse(rawText: string): {
   const itemBlocks = trimmed.match(/<item>[\s\S]*?<\/item>/gi) || [];
   const items: ParsedOnbidRawItem[] = itemBlocks
     .map((block) => {
-      const name = extractXmlTag(block, 'CLTR_NM') || '공매 물건';
-      const address =
-        extractXmlTag(block, 'LDNM_ADRS') || extractXmlTag(block, 'NMRD_ADRS');
+      const name =
+        extractXmlTag(block, 'onbidCltrNm') ||
+        extractXmlTag(block, 'CLTR_NM') ||
+        '공매 물건';
+      const sdnm = extractXmlTag(block, 'lctnSdnm');
+      const sggnm = extractXmlTag(block, 'lctnSggnm');
+      const emdNm = extractXmlTag(block, 'lctnEmdNm');
+      const address = [sdnm, sggnm, emdNm].filter(Boolean).join(' ');
+
+      const mcls = extractXmlTag(block, 'cltrUsgMclsCtgrNm');
+      const scls = extractXmlTag(block, 'cltrUsgSclsCtgrNm');
+      const categoryLabel = [mcls, scls].filter(Boolean).join('·');
+
       const appraisalWon = Number(
-        extractXmlTag(block, 'APSL_ASES_AVG_AMT').replace(/,/g, '')
+        (extractXmlTag(block, 'apslEvlAmt') || extractXmlTag(block, 'APSL_ASES_AVG_AMT')).replace(
+          /,/g,
+          ''
+        )
       );
-      const minBidWon = Number(extractXmlTag(block, 'MIN_BID_PRC').replace(/,/g, ''));
-      const failedCount = Number(extractXmlTag(block, 'USCBD_CNT').replace(/,/g, ''));
-      const explicitArea =
-        extractXmlTag(block, 'SQMS') || extractXmlTag(block, 'TOT_AR');
-      const areaSqm = parseAreaSqm(name, explicitArea);
-      const bidCloseDate = extractXmlTag(block, 'PBCT_CLS_DTM').slice(0, 10);
+      const minBidWon = Number(
+        (
+          extractXmlTag(block, 'lowstBidPrcIndctCont') || extractXmlTag(block, 'MIN_BID_PRC')
+        ).replace(/,/g, '')
+      );
+      const failedCount = Number(
+        (extractXmlTag(block, 'usbdNft') || extractXmlTag(block, 'USCBD_CNT') || '0').replace(
+          /,/g,
+          ''
+        )
+      );
+      const landSqmRaw = Number(
+        (extractXmlTag(block, 'landSqms') || extractXmlTag(block, 'SQMS') || '0').replace(
+          /,/g,
+          ''
+        )
+      );
+      const landSqm = Number.isFinite(landSqmRaw) && landSqmRaw > 1 ? landSqmRaw : null;
+
+      const rawEndDt = extractXmlTag(block, 'cltrBidEndDt');
+      const bidCloseDate =
+        rawEndDt.length >= 8
+          ? `${rawEndDt.slice(0, 4)}-${rawEndDt.slice(4, 6)}-${rawEndDt.slice(6, 8)}`
+          : undefined;
 
       return {
         name,
         address,
+        categoryLabel,
         appraisalWon: Number.isFinite(appraisalWon) ? appraisalWon : 0,
         minBidWon: Number.isFinite(minBidWon) ? minBidWon : 0,
         failedCount: Number.isFinite(failedCount) ? failedCount : 0,
-        areaSqm,
-        bidCloseDate: bidCloseDate || undefined,
+        landSqm,
+        bidCloseDate,
       };
     })
     .filter((item) => item.appraisalWon > 0 && item.minBidWon > 0);
@@ -190,6 +160,36 @@ function splitRegionTokens(regionName: string): {
   return { sido, sgk, emd };
 }
 
+async function queryOnbidV2(
+  encodedKey: string,
+  sido: string,
+  sgk: string,
+  emd: string
+): Promise<{ items: ParsedOnbidRawItem[]; hadValidResponse: boolean }> {
+  const params = new URLSearchParams({
+    pageNo: '1',
+    numOfRows: '25',
+    prptDivCd: '0007,0005,0010', // 압류재산·기타일반재산·국유재산 통합 조회
+    pvctTrgtYn: 'N',
+  });
+  if (sido) params.set('lctnSdnm', sido);
+  if (sgk) params.set('lctnSggnm', sgk);
+  if (emd) params.set('lctnEmdNm', emd);
+
+  const url = `https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2?serviceKey=${encodedKey}&${params.toString()}`;
+  try {
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(3000),
+      cache: 'no-store',
+    });
+    if (!res.ok) return { items: [], hadValidResponse: false };
+    const parsed = parseOnbidV2Response(await res.text());
+    return { items: parsed.items, hadValidResponse: !parsed.isError };
+  } catch {
+    return { items: [], hadValidResponse: false };
+  }
+}
+
 /**
  * 해당 지역의 온비드 공매 물건을 조회해 감정가·최저입찰가·유찰 지표를 집계합니다.
  */
@@ -213,72 +213,16 @@ export async function fetchOnbidAuctionBenchmark(
   }
 
   const { sido, sgk, emd } = splitRegionTokens(regionName);
-  const queryParams = new URLSearchParams({
-    pageNo: '1',
-    numOfRows: '25',
-  });
-  if (sido) queryParams.set('SIDO', sido);
-  if (sgk) queryParams.set('SGK', sgk);
-  if (emd) queryParams.set('EMD', emd);
 
-  // 차세대 v2 및 기존 v1 엔드포인트 순차 시도
-  const candidateEndpoints = [
-    `https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getOnbidRlstList?serviceKey=${encodedKey}&${queryParams.toString()}`,
-    `https://apis.data.go.kr/B010003/KamcoPblsalThingInquireSvc/getKamcoPblsalThingList?serviceKey=${encodedKey}&${queryParams.toString()}`,
-  ];
+  // 1차: 읍면동 포함 정밀 조회
+  let res = await queryOnbidV2(encodedKey, sido, sgk, emd);
 
-  let collected: ParsedOnbidRawItem[] = [];
-  let hadValidApiResponse = false;
-
-  for (const url of candidateEndpoints) {
-    try {
-      const res = await fetch(url, {
-        signal: AbortSignal.timeout(2500),
-        cache: 'no-store',
-      });
-      if (!res.ok) continue;
-      const text = await res.text();
-      const parsed = parseOnbidResponse(text);
-      if (!parsed.isError) {
-        hadValidApiResponse = true;
-        collected = parsed.items;
-        if (collected.length > 0) break;
-      }
-    } catch {
-      // 다음 엔드포인트 폴백 시도
-    }
+  // 2차: 읍면동에 물건이 없고 시군구가 있으면 시군구 단위로 확장 조회
+  if (res.hadValidResponse && res.items.length === 0 && emd && sgk) {
+    res = await queryOnbidV2(encodedKey, sido, sgk, '');
   }
 
-  // 읍면동 단위 조회 결과가 0건이고 시군구가 있다면 시군구 단위로 한 번 더 넓혀서 조회
-  if (hadValidApiResponse && collected.length === 0 && emd && sgk) {
-    const sgkParams = new URLSearchParams({
-      pageNo: '1',
-      numOfRows: '25',
-    });
-    if (sido) sgkParams.set('SIDO', sido);
-    sgkParams.set('SGK', sgk);
-    for (const base of [
-      `https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getOnbidRlstList`,
-      `https://apis.data.go.kr/B010003/KamcoPblsalThingInquireSvc/getKamcoPblsalThingList`,
-    ]) {
-      try {
-        const res = await fetch(`${base}?serviceKey=${encodedKey}&${sgkParams.toString()}`, {
-          signal: AbortSignal.timeout(2200),
-          cache: 'no-store',
-        });
-        if (!res.ok) continue;
-        const parsed = parseOnbidResponse(await res.text());
-        if (!parsed.isError && parsed.items.length > 0) {
-          collected = parsed.items;
-          break;
-        }
-      } catch {
-        // 무시
-      }
-    }
-  }
-
-  if (!hadValidApiResponse) {
+  if (!res.hadValidResponse) {
     return {
       sampleCount: 0,
       avgAppraisalManwon: 0,
@@ -294,6 +238,7 @@ export async function fetchOnbidAuctionBenchmark(
     };
   }
 
+  const collected = res.items;
   if (collected.length === 0) {
     return {
       sampleCount: 0,
@@ -328,13 +273,13 @@ export async function fetchOnbidAuctionBenchmark(
       : 0;
   const avgFailedCount = Number((totalFailed / sampleCount).toFixed(1));
 
-  // 면적 추출 가능한 물건들만으로 평당 감정가·최저가 산출
-  const areaItems = collected.filter((i) => i.areaSqm && i.areaSqm > 5);
+  // 토지 면적(landSqms)이 있는 물건들로 평당 감정가·평당 최저가 산출
+  const landItems = collected.filter((i) => i.landSqm && i.landSqm > 5);
   let appraisalPricePerPyeong: number | null = null;
   let minBidPricePerPyeong: number | null = null;
-  if (areaItems.length > 0) {
-    const pyeongRates = areaItems.map((i) => {
-      const pyeong = (i.areaSqm as number) / 3.305785;
+  if (landItems.length > 0) {
+    const pyeongRates = landItems.map((i) => {
+      const pyeong = (i.landSqm as number) / 3.305785;
       return {
         appPerPyeong: i.appraisalWon / 10000 / pyeong,
         minPerPyeong: i.minBidWon / 10000 / pyeong,
@@ -358,10 +303,12 @@ export async function fetchOnbidAuctionBenchmark(
     return {
       name: item.name,
       address: item.address,
+      categoryLabel: item.categoryLabel,
       appraisalManwon,
       minBidManwon,
       minBidRatePercent,
       failedCount: item.failedCount,
+      landSqm: item.landSqm,
       bidCloseDate: item.bidCloseDate,
     };
   });
