@@ -73,7 +73,7 @@ export const PROPERTY_TYPES: PropertyTypeMeta[] = [
     label: '소규모 토지 (나대지·전·답·임야)',
     shortLabel: '소규모 토지',
     priceUnitLabel: '평당가 기준',
-    recommendedPriceTitle: '권장 토지 매각가(평당)',
+    recommendedPriceTitle: '권장 토지 매입가(평당)',
     recommendedPriceExample: '평당 250만~380만 원',
     description: '용도지역·개발행위허가·도로 접도(맹지 여부)·공시지가 대비 가격 중심',
     rubricPrompt: `[대상 유형: 소규모 토지 (나대지·전·답·임야·상가주택 부지)]

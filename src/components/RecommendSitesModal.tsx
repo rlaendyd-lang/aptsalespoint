@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Calculator,
@@ -680,8 +680,10 @@ export default function RecommendSitesModal({
   const [expandedPublicIdx, setExpandedPublicIdx] = useState<number | null>(null);
   const [expandedHelperIdx, setExpandedHelperIdx] = useState<number | null>(null);
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
+  const [searchCompletedBanner, setSearchCompletedBanner] = useState<string | null>(null);
   const [excludedRegions, setExcludedRegions] = useState<string[]>([]);
   const [parcels, setParcels] = useState<LandParcelItem[]>([]);
+  const resultsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     try {
@@ -711,6 +713,17 @@ export default function RecommendSitesModal({
     setTimeout(() => setCopiedNotice(null), 4000);
   };
 
+  const scrollToResultsTop = (isExtraSearch: boolean) => {
+    setSearchCompletedBanner(
+      isExtraSearch
+        ? '이전 지역을 제외한 새로운 유망 후보지 5곳 검색이 완료되었습니다!'
+        : '유망 개발 후보지 5곳 검색이 완료되었습니다! 아래 후보 1부터 확인해 보세요.'
+    );
+    window.setTimeout(() => {
+      resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 90);
+  };
+
   const handleRecommend = async (forceRefresh = false, excludePrevious = false) => {
     const cacheKey = `${selectedPropertyType}__${areaScope}__${focus}`;
     const nextExcluded = excludePrevious
@@ -733,6 +746,7 @@ export default function RecommendSitesModal({
           const hit = parsed[cacheKey];
           if (hit && Date.now() - hit.cachedAt < 6 * 60 * 60 * 1000) {
             setSites(hit.sites);
+            scrollToResultsTop(false);
             return;
           }
         }
@@ -765,6 +779,7 @@ export default function RecommendSitesModal({
         throw new Error(json.error || '후보지를 불러오지 못했습니다.');
       }
       setSites(json.sites);
+      scrollToResultsTop(excludePrevious);
       if (!excludePrevious) {
         try {
           const raw = localStorage.getItem('ai_realestate_recommend_cache_v5');
@@ -930,7 +945,13 @@ export default function RecommendSitesModal({
 
           {/* 추천 결과 카드 */}
           {sites.length > 0 && (
-            <div className="space-y-4">
+            <div ref={resultsRef} className="space-y-4 scroll-mt-3">
+              {searchCompletedBanner && (
+                <div className="flex items-center gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs sm:text-sm font-extrabold text-emerald-900 shadow-sm animate-fadeIn">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>{searchCompletedBanner}</span>
+                </div>
+              )}
               {sites.map((site, idx) => {
                 const curGrade = getScoreGradeInfo(site.currentScore);
                 const futGrade = getScoreGradeInfo(site.futureScore5Y);
@@ -1229,8 +1250,10 @@ export default function RecommendSitesModal({
                   onClick={() => handleRecommend(true, true)}
                   className="shrink-0 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-sm font-extrabold text-white shadow-sm disabled:opacity-50 transition"
                 >
-                  <Sparkles className="h-4 w-4" />
-                  <span>이 지역 외 추천받기</span>
+                  <Sparkles className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+                  <span>
+                    {isLoading ? '새로운 5곳 찾는 중...' : '이 지역 외 추천받기'}
+                  </span>
                 </button>
               </div>
             </div>
