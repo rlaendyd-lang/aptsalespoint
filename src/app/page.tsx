@@ -44,6 +44,7 @@ import {
 } from '@/data/sampleRegions';
 import { buildBaselineDailySnapshots, createTodaySnapshot } from '@/lib/reportGenerator';
 import { generateRegionReportPdfFile } from '@/lib/pdfReportGenerator';
+import { recalibrateRegionAnalysis, SCORING_MODEL_VERSION } from '@/lib/precisionScoring';
 import { getPropertyTypeMeta, PROPERTY_TYPES } from '@/lib/propertyTypes';
 import {
   DEFAULT_PROJECT_OPTIONS,
@@ -160,7 +161,8 @@ export default function HomePage() {
           ) {
             const r = entry.data.region;
             if (!latestAtByRegion[r] || entry.cachedAt > latestAtByRegion[r]) {
-              mapped[r] = entry.data;
+              // 보관함·캐시에 저장된 구버전 채점 데이터도 즉시 최신 보수적 기준으로 재교정
+              mapped[r] = recalibrateRegionAnalysis(entry.data);
               latestAtByRegion[r] = entry.cachedAt;
             }
           }
@@ -337,7 +339,11 @@ export default function HomePage() {
               { cachedAt: number; data: RegionAnalysisResult }
             >;
             const entry = cacheObj[cacheKey];
-            if (entry && Date.now() - entry.cachedAt < CLIENT_CACHE_TTL_MS) {
+            if (
+              entry &&
+              Date.now() - entry.cachedAt < CLIENT_CACHE_TTL_MS &&
+              entry.data?.scoringVersion === SCORING_MODEL_VERSION
+            ) {
               const mergedCached = applyRecommendationOverride(entry.data, true);
               setCurrentData(mergedCached);
               setAnalysisCacheMap((prev) => ({

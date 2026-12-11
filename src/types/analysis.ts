@@ -171,6 +171,8 @@ export interface RegionAnalysisResult {
   lotAddress?: string;
   /** 분석 정밀도 ('lot': 지번 정밀, 'dong': 읍면동 광역) */
   precisionLevel?: 'lot' | 'dong';
+  /** 채점 엔진 버전 (구버전 캐시·보관함 데이터 자동 재보정·무효화 판별용) */
+  scoringVersion?: string;
   /** 분석 일시 (ISO 문자열) */
   analyzedAt: string;
   /** 지역 핵심 요약 한 줄 */

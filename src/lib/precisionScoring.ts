@@ -1,3 +1,11 @@
+import { RegionAnalysisResult } from '@/types/analysis';
+
+/**
+ * 현재 보수적 정밀 채점 엔진 버전
+ * - 채점 기준 개편 시 이 버전을 올리면 구버전 캐시·관심저장함 데이터도 자동으로 재보정/재분석됩니다.
+ */
+export const SCORING_MODEL_VERSION = '2026-12-conservative-v2';
+
 /**
  * 과거 10년 실데이터(청약홈 56,614건·13,728개 주택형 백테스트 통계) 기반 초정밀 보수적 점수 보정 모듈.
  * - 실제 백테스트 통계상 80점 이상(최우수)은 전체의 상위 3.6%에 불과하므로,
@@ -59,5 +67,61 @@ export function calibrateRealisticFutureScores(
     score5Y,
     score10Y,
     maxAllowed5YJump,
+  };
+}
+
+/**
+ * 기존 캐시·관심저장함·샘플 데이터 등 구버전 채점 기준으로 저장된 분석 결과를
+ * 최신 보수적 채점 기준(강제 상승 하한 없음, 상한·실측 기반 보정)으로 즉시 재교정합니다.
+ */
+export function recalibrateRegionAnalysis(data: RegionAnalysisResult): RegionAnalysisResult {
+  if (data.scoringVersion === SCORING_MODEL_VERSION) {
+    return data;
+  }
+
+  const cur = Math.round(data.scores?.totalScore ?? 50);
+  const infraItems = data.tab1Infra?.infraItems || [];
+  const confirmedPositiveCount = infraItems.filter(
+    (item) =>
+      item.progressPercent >= 50 ||
+      /착공|개통|준공|완료/.test(`${item.timeline} ${item.description}`)
+  ).length;
+
+  const unsold = data.tab2Market?.unsoldStats || [];
+  const unsoldIncreasing =
+    unsold.length >= 2 && unsold[unsold.length - 1].count > unsold[0].count;
+  const supply = data.tab2Market?.supplyForecast || [];
+  const oversupply = supply.some(
+    (s) => s.appropriateDemand > 0 && s.households > s.appropriateDemand * 1.4
+  );
+  const minBidLow =
+    typeof data.officialData?.onbidAuction?.avgMinBidRatePercent === 'number' &&
+    data.officialData.onbidAuction.avgMinBidRatePercent < 70;
+  const hasNegativeWarning = unsoldIncreasing || oversupply || minBidLow;
+
+  const calibrated = calibrateRealisticFutureScores({
+    currentScore: cur,
+    rawFuture5Y: data.forecast5Y?.targetScore ?? cur,
+    rawFuture10Y: data.forecast10Y?.targetScore ?? (data.forecast5Y?.targetScore ?? cur),
+    confirmedPositiveCount,
+    hasNegativeWarning,
+    netMeasuredDelta: 0,
+  });
+
+  return {
+    ...data,
+    scoringVersion: SCORING_MODEL_VERSION,
+    forecast5Y: data.forecast5Y
+      ? {
+          ...data.forecast5Y,
+          targetScore: calibrated.score5Y,
+        }
+      : data.forecast5Y,
+    forecast10Y: data.forecast10Y
+      ? {
+          ...data.forecast10Y,
+          targetScore: calibrated.score10Y,
+        }
+      : data.forecast10Y,
   };
 }

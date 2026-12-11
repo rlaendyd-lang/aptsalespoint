@@ -29,7 +29,11 @@ import {
   fetchOnbidAuctionBenchmark,
 } from '@/lib/onbidAuctionApi';
 import { fetchOfficialPublicData } from '@/lib/publicDataApi';
-import { calibrateRealisticFutureScores } from '@/lib/precisionScoring';
+import {
+  calibrateRealisticFutureScores,
+  recalibrateRegionAnalysis,
+  SCORING_MODEL_VERSION,
+} from '@/lib/precisionScoring';
 import { getScoreGradeInfo } from '@/lib/scoring';
 import { getRegionCacheFromDb, upsertRegionCacheToDb } from '@/lib/supabaseStore';
 import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
@@ -184,7 +188,8 @@ export async function GET(request: NextRequest) {
   }
 
   const normalized = normalizeRegionKey(region);
-  const cached = getCachedRegionAnalysis(normalized);
+  const rawCached = getCachedRegionAnalysis(normalized);
+  const cached = rawCached ? recalibrateRegionAnalysis(rawCached) : null;
   const history = getRegionHistory(normalized);
 
   return NextResponse.json(
@@ -251,7 +256,7 @@ export async function POST(request: NextRequest) {
       };
 
       const cached = getCachedRegionAnalysis(cacheKey);
-      if (cached) {
+      if (cached && cached.scoringVersion === SCORING_MODEL_VERSION) {
         const enriched = await enrichVworldIfMissing(cached);
         const history = getRegionHistory(region);
         return NextResponse.json(
@@ -263,7 +268,7 @@ export async function POST(request: NextRequest) {
       }
 
       const dbCached = await getRegionCacheFromDb(cacheKey);
-      if (dbCached) {
+      if (dbCached && dbCached.data?.scoringVersion === SCORING_MODEL_VERSION) {
         const enriched = await enrichVworldIfMissing(dbCached.data);
         setCachedRegionAnalysis(cacheKey, enriched);
         return NextResponse.json(
@@ -687,8 +692,10 @@ ${histPromptBlock}
     if (sanitized.forecast5Y || sanitized.forecast10Y) {
       const calibratedFuture = calibrateRealisticFutureScores({
         currentScore: sanitized.scores.totalScore,
-        rawFuture5Y: sanitized.forecast5Y?.targetScore ?? sanitized.scores.totalScore + 4,
-        rawFuture10Y: sanitized.forecast10Y?.targetScore ?? (sanitized.forecast5Y?.targetScore ?? sanitized.scores.totalScore + 4) + 3,
+        rawFuture5Y: sanitized.forecast5Y?.targetScore ?? sanitized.scores.totalScore,
+        rawFuture10Y:
+          sanitized.forecast10Y?.targetScore ??
+          (sanitized.forecast5Y?.targetScore ?? sanitized.scores.totalScore),
         confirmedPositiveCount,
         hasNegativeWarning,
         netMeasuredDelta: futureDelta + measuredInfraDelta + onbidEval.delta,
@@ -709,6 +716,7 @@ ${histPromptBlock}
 
     sanitized.lotAddress = lotAddress || undefined;
     sanitized.precisionLevel = lotAddress ? 'lot' : 'dong';
+    sanitized.scoringVersion = SCORING_MODEL_VERSION;
     sanitized.officialData = {
       lawdCd: officialData?.lawdCd || '',
       dealYmd: officialData?.dealYmd || '',

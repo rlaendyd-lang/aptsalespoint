@@ -414,11 +414,11 @@ export function buildFiveYearTimelineAndForecast(
       let total = curTotal;
 
       if (forecast5Y && Number.isFinite(forecast5Y.targetScore)) {
-        const clampedTarget5Y = Math.min(96, Math.max(20, Math.round(forecast5Y.targetScore)));
+        const clampedTarget5Y = Math.min(89, Math.max(25, Math.round(forecast5Y.targetScore)));
         const clampedTarget10Y =
           forecast10Y && Number.isFinite(forecast10Y.targetScore)
-            ? Math.min(98, Math.max(20, Math.round(forecast10Y.targetScore)))
-            : Math.min(96, clampedTarget5Y + (clampedTarget5Y >= 80 ? 3 : 2));
+            ? Math.min(92, Math.max(25, Math.round(forecast10Y.targetScore)))
+            : clampedTarget5Y;
 
         let targetTotal: number;
         if (stepsForward <= 10) {

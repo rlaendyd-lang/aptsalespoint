@@ -1,3 +1,4 @@
+import { SCORING_MODEL_VERSION } from '@/lib/precisionScoring';
 import { HistoryPoint, RegionAnalysisResult } from '@/types/analysis';
 
 /** 기본 즐겨찾기(Pinned Regions) 초기 목록 (미리 채우지 않고 사용자가 직접 저장한 지역만 표시) */
@@ -6,6 +7,7 @@ export const DEFAULT_PINNED_REGIONS: string[] = [];
 /** 초기 기본값: 경기도 안성시 원곡면 샘플 분석 데이터 */
 export const ANSEONG_WONGOK_SAMPLE: RegionAnalysisResult = {
   region: '경기도 안성시 원곡면',
+  scoringVersion: SCORING_MODEL_VERSION,
   analyzedAt: new Date().toISOString(),
   summary:
     '평택 고덕·삼성캠퍼스 직주근접 배후지와 서울~세종 고속도로 남안성·안성바우덕이IC 개통 수혜가 기대되나, 안성시·인접 평택권의 입주 및 미분양 물량 부담으로 인해 84㎡ 기준 4억 원대 초중반의 철저한 가격 경쟁력 확보가 필수적인 시장입니다.',
@@ -67,11 +69,11 @@ export const ANSEONG_WONGOK_SAMPLE: RegionAnalysisResult = {
       '평택 브레인시티·지제역 인근 신축 84㎡(5.2~5.7억) 대비 약 15% 이상 저렴한 4.4~4.6억 원대 책정 시 실수요자 유입이 가능합니다.',
   },
   forecast5Y: {
-    targetScore: 76,
+    targetScore: 74,
     catalyst: '안성 동신 반도체 소부장 특화단지 착공 가시화 및 서울~세종 고속도로 배후 수요 유입 반영',
   },
   forecast10Y: {
-    targetScore: 83,
+    targetScore: 78,
     catalyst: '경기 남부 반도체 메가클러스터 정착 및 평택~안성 광역교통망 연계 성숙기 도달',
   },
   historicalEvents10Y: [

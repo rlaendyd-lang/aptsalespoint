@@ -482,7 +482,7 @@ ${scaleInstruction}`;
         const calibratedFuture = calibrateRealisticFutureScores({
           currentScore: calibratedCurrent,
           rawFuture5Y: site.futureScore5Y,
-          rawFuture10Y: site.futureScore10Y || site.futureScore5Y + 4,
+          rawFuture10Y: site.futureScore10Y || site.futureScore5Y,
           confirmedPositiveCount,
           hasNegativeWarning,
           netMeasuredDelta: futureLeadDelta + onbidEval.delta + infraEval.locDelta,
