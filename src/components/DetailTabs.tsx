@@ -417,16 +417,6 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                     <span className="text-[11px] font-bold text-amber-300">
                       캠코 온비드 공매 감정평가 · 최저입찰가 기준 (거품 제거 지표)
                     </span>
-                    {data.officialData.onbidAuction.sourceStatus === 'not_subscribed' && (
-                      <a
-                        href="https://www.data.go.kr/data/15000845/openapi.do"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[11px] font-semibold text-sky-300 underline hover:text-sky-200"
-                      >
-                        공공데이터포털 온비드 API 활용신청 →
-                      </a>
-                    )}
                   </div>
                   <p className="text-xs text-slate-200">
                     {data.officialData.onbidAuction.summaryNote}

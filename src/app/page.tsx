@@ -93,6 +93,7 @@ export default function HomePage() {
   const [isRecommendOpen, setIsRecommendOpen] = useState<boolean>(false);
   const [isGuideOpen, setIsGuideOpen] = useState<boolean>(false);
   const [isApiKeysOpen, setIsApiKeysOpen] = useState<boolean>(false);
+  const [isAdminMode, setIsAdminMode] = useState<boolean>(false);
   const [apiKeySummary, setApiKeySummary] = useState<ApiKeyMonitorSummary | null>(null);
   const [activeChapter, setActiveChapter] = useState<1 | 2 | 3 | 4>(1);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -149,8 +150,13 @@ export default function HomePage() {
     }
   }, []);
 
-  // API 키 유효기간 및 1개월 전 만료 임박 알림 상태 조회
+  // 관리자 전용 모드(?admin=1)일 때만 API 키 유효기간 및 1개월 전 만료 임박 알림 상태 조회
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('admin') !== '1') return;
+    setIsAdminMode(true);
+
     let active = true;
     fetch('/api/api-keys-status')
       .then((res) => (res.ok ? res.json() : null))
@@ -482,10 +488,11 @@ export default function HomePage() {
           onOpenGuide={() => setIsGuideOpen(true)}
           onOpenApiKeys={() => setIsApiKeysOpen(true)}
           apiKeyAlertCount={apiKeySummary?.alertCount || 0}
+          showAdminTools={isAdminMode}
         />
 
-        {/* ①-0 API 키 만료 1개월 전 사전 알림 배너 */}
-        {apiKeySummary && apiKeySummary.alertCount > 0 && (
+        {/* ①-0 API 키 만료 1개월 전 사전 알림 배너 (관리자 전용 모드 ?admin=1 에서만 표시) */}
+        {isAdminMode && apiKeySummary && apiKeySummary.alertCount > 0 && (
           <div
             role="alert"
             className="rounded-2xl border border-amber-400/60 bg-amber-500/15 p-3.5 sm:p-4 text-xs text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg"

@@ -464,16 +464,6 @@ export default function DiscoMapExplorer({
                   <Building2 className="h-3.5 w-3.5 text-cyan-400" />
                   건축물대장 표제부
                 </span>
-                {selectedParcel.buildingInfo.status === 'not_subscribed' && (
-                  <a
-                    href="https://www.data.go.kr/data/15134735/openapi.do"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[11px] font-semibold text-sky-300 underline hover:text-sky-200"
-                  >
-                    건축물대장 API 활용신청 →
-                  </a>
-                )}
               </div>
 
               {selectedParcel.buildingInfo.status === 'live' ? (
