@@ -396,9 +396,15 @@ async function searchNearbyFacilities(
   const queries: Array<{ query: string; category: MeasuredFacility['category'] }> = [
     { query: '초등학교', category: '학교' },
     { query: '역', category: '교통' },
+    { query: 'IC', category: '교통' },
+    { query: '마트', category: '상업·생활' },
+    { query: '종합병원', category: '상업·생활' },
+    { query: '공원', category: '상업·생활' },
     { query: '하수처리', category: '기피시설' },
     { query: '변전소', category: '기피시설' },
-    { query: '마트', category: '상업·생활' },
+    { query: '소각장', category: '기피시설' },
+    { query: '폐기물', category: '기피시설' },
+    { query: '추모공원', category: '기피시설' },
   ];
 
   const bboxSize = 0.025; // 약 반경 2.5km 내외
@@ -424,7 +430,7 @@ async function searchNearbyFacilities(
         });
 
         const res = await fetch(`https://api.vworld.kr/req/search?${params.toString()}`, {
-          signal: AbortSignal.timeout(6500),
+          signal: AbortSignal.timeout(4500),
           cache: 'no-store',
         });
         if (!res.ok) return [];
@@ -460,11 +466,19 @@ async function searchNearbyFacilities(
     })
   );
 
-  return results
-    .flat()
-    .filter((f) => f.distanceMeters <= 4000)
+  const uniqueMap = new Map<string, MeasuredFacility>();
+  for (const item of results.flat()) {
+    if (item.distanceMeters > 4000) continue;
+    const key = `${item.category}:${item.name}`;
+    const existing = uniqueMap.get(key);
+    if (!existing || item.distanceMeters < existing.distanceMeters) {
+      uniqueMap.set(key, item);
+    }
+  }
+
+  return Array.from(uniqueMap.values())
     .sort((a, b) => a.distanceMeters - b.distanceMeters)
-    .slice(0, 8);
+    .slice(0, 12);
 }
 
 /**

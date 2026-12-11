@@ -153,8 +153,23 @@ export function applyDeterministicCalibration(
 
   if (vworldInfo) {
     const school = vworldInfo.nearbyMeasuredFacilities.find((f) => f.category === '학교');
-    const transit = vworldInfo.nearbyMeasuredFacilities.find((f) => f.category === '교통');
-    const nimby = vworldInfo.nearbyMeasuredFacilities.find((f) => f.category === '기피시설');
+    const transit = vworldInfo.nearbyMeasuredFacilities.find(
+      (f) => f.category === '교통' && !/IC|나들목/i.test(f.name)
+    );
+    const icFacility = vworldInfo.nearbyMeasuredFacilities.find(
+      (f) => f.category === '교통' && /IC|나들목/i.test(f.name)
+    );
+    const hospital = vworldInfo.nearbyMeasuredFacilities.find(
+      (f) => f.category === '상업·생활' && /병원/.test(f.name)
+    );
+    const park = vworldInfo.nearbyMeasuredFacilities.find(
+      (f) => f.category === '상업·생활' && /공원/.test(f.name)
+    );
+    const nimby = vworldInfo.nearbyMeasuredFacilities.find(
+      (f) =>
+        f.category === '기피시설' &&
+        (propertyType !== 'data_center' || !f.name.includes('변전소'))
+    );
 
     if (propertyType === 'data_center') {
       // 데이터센터는 변전소 인접이 핵심 전력 호재(+3점), 초등학교 초근접은 전자파·소음 민원 감점(-3점)
@@ -171,6 +186,13 @@ export function applyDeterministicCalibration(
         locDelta -= 3;
         notes.push(
           `[데이터센터 민원] ${school.name} ${school.distanceMeters}m 초근접 (전자파·소음 민원 위험 -3점)`
+        );
+      }
+    } else if (propertyType === 'factory_warehouse') {
+      if (icFacility && icFacility.distanceMeters <= 3000) {
+        locDelta += 2;
+        notes.push(
+          `[공장·물류 교통] 브이월드 실측 ${icFacility.name} ${icFacility.distanceMeters}m (물류 IC 3km 이내 +2점)`
         );
       }
     } else if (propertyType === 'apt_small' || propertyType === 'villa') {
@@ -192,9 +214,40 @@ export function applyDeterministicCalibration(
       }
     }
 
-    if (nimby && nimby.distanceMeters <= 1000 && propertyType !== 'data_center') {
-      locDelta -= 2;
-      notes.push(`브이월드 실측 기피시설(${nimby.name}) ${nimby.distanceMeters}m 근접 (입지 -2점)`);
+    // 주거·상업 유형 추가 선호 인프라 (종합병원 · 근린공원)
+    if (
+      propertyType !== 'data_center' &&
+      propertyType !== 'factory_warehouse'
+    ) {
+      if (hospital && hospital.distanceMeters <= 2000) {
+        locDelta += 1;
+        notes.push(
+          `브이월드 실측 ${hospital.name} ${hospital.distanceMeters}m (의료 인프라 2km 이내 +1점)`
+        );
+      }
+      if (park && park.distanceMeters <= 600) {
+        locDelta += 1;
+        notes.push(
+          `브이월드 실측 ${park.name} ${park.distanceMeters}m (공세권 600m 이내 +1점)`
+        );
+      }
+    }
+
+    // 기피시설 거리별 차등 감점 (300m 초근접 -4 / 500m 근접 -3 / 1,000m 영향권 -2)
+    if (nimby && nimby.distanceMeters <= 1000) {
+      let penalty = -2;
+      let label = '영향권 1km 이내';
+      if (nimby.distanceMeters <= 300) {
+        penalty = -4;
+        label = '초근접 300m 이내';
+      } else if (nimby.distanceMeters <= 500) {
+        penalty = -3;
+        label = '근접 500m 이내';
+      }
+      locDelta += penalty;
+      notes.push(
+        `브이월드 실측 기피시설(${nimby.name}) ${nimby.distanceMeters}m (${label} ${penalty}점)`
+      );
     }
 
     // 3. 브이월드 용도지역 & 인허가 규제지역 채점
