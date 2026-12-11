@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
+  Building2,
   Compass,
+  Gavel,
   Layers,
   Loader2,
   Map as MapIcon,
@@ -51,10 +53,12 @@ export default function DiscoMapExplorer({
     zoning: LType.TileLayer.WMS;
   } | null>(null);
   const highlightLayerRef = useRef<LType.LayerGroup | null>(null);
+  const auctionLayerRef = useRef<LType.LayerGroup | null>(null);
 
   const [mapMode, setMapMode] = useState<'satellite' | 'base'>('satellite');
   const [showCadastral, setShowCadastral] = useState(true);
   const [showZoning, setShowZoning] = useState(false);
+  const [showAuctionPins, setShowAuctionPins] = useState(true);
   const [isFetchingParcel, setIsFetchingParcel] = useState(false);
   const [selectedParcel, setSelectedParcel] = useState<ParcelAtPointResult | null>(null);
   const [clickHintMsg, setClickHintMsg] = useState<string | null>(null);
@@ -117,9 +121,11 @@ export default function DiscoMapExplorer({
       cadastral.addTo(map);
 
       const highlightLayer = L.layerGroup().addTo(map);
+      const auctionLayer = L.layerGroup().addTo(map);
 
       baseLayersRef.current = { satellite, hybrid, base, cadastral, zoning };
       highlightLayerRef.current = highlightLayer;
+      auctionLayerRef.current = auctionLayer;
       mapInstanceRef.current = map;
 
       // 지도 클릭 시 해당 좌표의 실제 필지·공시지가·용도지역 조회
@@ -243,6 +249,39 @@ export default function DiscoMapExplorer({
     }
   }, [mapMode, showCadastral, showZoning]);
 
+  // 지도 위 주변 온비드 공매 물건 핀(마커) 렌더링
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const L = leafletRef.current;
+    const auctionLayer = auctionLayerRef.current;
+    if (!map || !L || !auctionLayer) return;
+
+    auctionLayer.clearLayers();
+    if (!showAuctionPins) return;
+
+    const items = data.officialData?.onbidAuction?.sampleItems || [];
+    for (const item of items) {
+      if (typeof item.lat !== 'number' || typeof item.lng !== 'number') continue;
+      const marker = L.circleMarker([item.lat, item.lng], {
+        radius: 9,
+        color: '#FFFFFF',
+        weight: 2,
+        fillColor: '#F97316',
+        fillOpacity: 0.95,
+      });
+      marker.bindPopup(
+        `<div style="min-width:190px;font-size:12px;line-height:1.45;color:#0f172a;">
+          <div style="font-weight:800;color:#c2410c;margin-bottom:3px;">[공매] ${item.categoryLabel || '부동산'}</div>
+          <div style="font-weight:700;margin-bottom:4px;">${item.name}</div>
+          <div>감정가: <b>${item.appraisalManwon.toLocaleString('ko-KR')}만 원</b></div>
+          <div>최저가: <b style="color:#0369a1;">${item.minBidManwon.toLocaleString('ko-KR')}만 원</b> (${item.minBidRatePercent}%)</div>
+          <div>유찰: ${item.failedCount}회${item.bidCloseDate ? ` · 마감 ${item.bidCloseDate}` : ''}</div>
+        </div>`
+      );
+      marker.addTo(auctionLayer);
+    }
+  }, [data.officialData?.onbidAuction?.sampleItems, showAuctionPins]);
+
   return (
     <section className="rounded-2xl border border-emerald-500/35 bg-[#1E293B] p-4 sm:p-5 shadow-lg space-y-3.5">
       {/* 상단 헤더 & 레이어 컨트롤 */}
@@ -308,6 +347,18 @@ export default function DiscoMapExplorer({
             }`}
           >
             용도지역도
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAuctionPins((v) => !v)}
+            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+              showAuctionPins
+                ? 'border-orange-400/70 bg-orange-500/20 text-orange-200'
+                : 'border-slate-600 bg-slate-800 text-slate-300'
+            }`}
+          >
+            <Gavel className="h-3.5 w-3.5" />
+            공매핀
           </button>
         </div>
       </div>
@@ -404,6 +455,86 @@ export default function DiscoMapExplorer({
               </span>
             </div>
           </div>
+
+          {/* 건축물대장 표제부 정보 */}
+          {selectedParcel.buildingInfo && (
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-xs space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-bold text-slate-200">
+                  <Building2 className="h-3.5 w-3.5 text-cyan-400" />
+                  건축물대장 표제부
+                </span>
+                {selectedParcel.buildingInfo.status === 'not_subscribed' && (
+                  <a
+                    href="https://www.data.go.kr/data/15134735/openapi.do"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[11px] font-semibold text-sky-300 underline hover:text-sky-200"
+                  >
+                    건축물대장 API 활용신청 →
+                  </a>
+                )}
+              </div>
+
+              {selectedParcel.buildingInfo.status === 'live' ? (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px]">
+                  <div>
+                    <span className="block text-slate-400">건물명 · 주용도</span>
+                    <span className="font-bold text-white">
+                      {selectedParcel.buildingInfo.bldNm
+                        ? `${selectedParcel.buildingInfo.bldNm} · `
+                        : ''}
+                      {selectedParcel.buildingInfo.mainPurpsCdNm || '-'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-slate-400">연면적 · 구조</span>
+                    <span className="font-bold text-cyan-200 tabular-nums">
+                      {selectedParcel.buildingInfo.totAreaSqm
+                        ? `${selectedParcel.buildingInfo.totAreaSqm.toLocaleString('ko-KR')}㎡ (${Math.round(
+                            selectedParcel.buildingInfo.totAreaSqm / 3.305785
+                          ).toLocaleString('ko-KR')}평)`
+                        : '-'}
+                    </span>
+                    {selectedParcel.buildingInfo.strctCdNm && (
+                      <span className="block text-slate-400">
+                        {selectedParcel.buildingInfo.strctCdNm}
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <span className="block text-slate-400">규모 · 건폐/용적률</span>
+                    <span className="font-bold text-slate-200 tabular-nums">
+                      지상 {selectedParcel.buildingInfo.grndFlrCnt ?? '-'}층
+                      {selectedParcel.buildingInfo.ugrndFlrCnt
+                        ? ` / 지하 ${selectedParcel.buildingInfo.ugrndFlrCnt}층`
+                        : ''}
+                    </span>
+                    {(selectedParcel.buildingInfo.bcRat || selectedParcel.buildingInfo.vlRat) && (
+                      <span className="block text-slate-400 tabular-nums">
+                        건폐 {selectedParcel.buildingInfo.bcRat ?? '-'}% · 용적{' '}
+                        {selectedParcel.buildingInfo.vlRat ?? '-'}%
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <span className="block text-slate-400">사용승인일</span>
+                    <span className="font-bold text-amber-200 tabular-nums">
+                      {selectedParcel.buildingInfo.useAprDay || '-'}
+                    </span>
+                  </div>
+                </div>
+              ) : selectedParcel.buildingInfo.status === 'empty' ? (
+                <p className="text-[11px] text-slate-400">
+                  등록된 건축물이 없는 토지(나대지·임야 등)입니다.
+                </p>
+              ) : (
+                <p className="text-[11px] text-slate-400">
+                  공공데이터포털에서 &apos;건축HUB 건축물대장정보 서비스&apos; 활용신청 시 주용도·연면적·사용승인일이 자동 표시됩니다.
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
     </section>

@@ -15,6 +15,8 @@ export interface OnbidAuctionSampleItem {
   failedCount: number;
   landSqm?: number | null;
   bidCloseDate?: string;
+  lat?: number | null;
+  lng?: number | null;
 }
 
 export interface OnbidAuctionBenchmark {
@@ -190,6 +192,57 @@ async function queryOnbidV2(
   }
 }
 
+/** 온비드 물건명/주소 문자열을 브이월드 지오코더로 위·경도 변환합니다. */
+async function geocodeOnbidParcel(
+  query: string
+): Promise<{ lat: number; lng: number } | null> {
+  const vwKey = process.env.VWORLD_API_KEY?.trim();
+  if (!vwKey || vwKey.includes('your_') || !query.trim()) return null;
+
+  // 물건명에서 기본 주소 토큰만 정제 (괄호나 면적 표기 등 제거)
+  const cleanAddr = query
+    .replace(/\([^)]*\)/g, '')
+    .replace(/외\s*\d+필지.*$/g, '')
+    .trim();
+  if (!cleanAddr) return null;
+
+  const params = new URLSearchParams({
+    service: 'address',
+    request: 'getCoord',
+    version: '2.0',
+    crs: 'epsg:4326',
+    address: cleanAddr,
+    refine: 'true',
+    simple: 'false',
+    format: 'json',
+    type: 'PARCEL',
+    key: vwKey,
+  });
+
+  try {
+    const res = await fetch(`https://api.vworld.kr/req/address?${params.toString()}`, {
+      signal: AbortSignal.timeout(1800),
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      response?: {
+        status?: string;
+        result?: { point?: { x?: string; y?: string } };
+      };
+    };
+    if (json.response?.status !== 'OK') return null;
+    const x = Number(json.response.result?.point?.x);
+    const y = Number(json.response.result?.point?.y);
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      return { lat: y, lng: x };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * 해당 지역의 온비드 공매 물건을 조회해 감정가·최저입찰가·유찰 지표를 집계합니다.
  */
@@ -293,7 +346,12 @@ export async function fetchOnbidAuctionBenchmark(
     );
   }
 
-  const sampleItems: OnbidAuctionSampleItem[] = collected.slice(0, 3).map((item) => {
+  const topItems = collected.slice(0, 5);
+  const coords = await Promise.all(
+    topItems.map((item) => geocodeOnbidParcel(item.name || item.address))
+  );
+
+  const sampleItems: OnbidAuctionSampleItem[] = topItems.map((item, idx) => {
     const appraisalManwon = Math.round(item.appraisalWon / 10000);
     const minBidManwon = Math.round(item.minBidWon / 10000);
     const minBidRatePercent =
@@ -310,6 +368,8 @@ export async function fetchOnbidAuctionBenchmark(
       failedCount: item.failedCount,
       landSqm: item.landSqm,
       bidCloseDate: item.bidCloseDate,
+      lat: coords[idx]?.lat ?? null,
+      lng: coords[idx]?.lng ?? null,
     };
   });
 

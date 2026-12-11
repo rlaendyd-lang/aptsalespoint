@@ -2,6 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const DEFAULT_DOMAIN = 'https://aptsalespoint.vercel.app';
 
+export interface BuildingRegistryInfo {
+  status: 'live' | 'empty' | 'not_subscribed';
+  bldNm?: string;
+  mainPurpsCdNm?: string;
+  strctCdNm?: string;
+  totAreaSqm?: number | null;
+  archAreaSqm?: number | null;
+  bcRat?: number | null;
+  vlRat?: number | null;
+  grndFlrCnt?: number | null;
+  ugrndFlrCnt?: number | null;
+  useAprDay?: string;
+}
+
 export interface ParcelAtPointResult {
   found: boolean;
   pnu: string;
@@ -17,6 +31,93 @@ export interface ParcelAtPointResult {
   polygonMeters: Array<{ x: number; y: number }>;
   centerLat: number;
   centerLng: number;
+  buildingInfo?: BuildingRegistryInfo;
+}
+
+/** 19자리 PNU 코드로 건축HUB 건축물대장 표제부(getBrTitleInfo)를 조회합니다. */
+async function fetchBuildingRegistryByPnu(
+  pnu: string
+): Promise<BuildingRegistryInfo> {
+  if (!/^\d{19}$/.test(pnu)) {
+    return { status: 'empty' };
+  }
+  const rawKey = process.env.DATA_GO_KR_API_KEY?.trim();
+  if (!rawKey || rawKey.includes('your_')) {
+    return { status: 'not_subscribed' };
+  }
+  const encodedKey = rawKey.includes('%') ? rawKey : encodeURIComponent(rawKey);
+
+  const sigunguCd = pnu.slice(0, 5);
+  const bjdongCd = pnu.slice(5, 10);
+  // PNU 대지구분(1:대지->0, 2:산->1)
+  const platGbCd = pnu.slice(10, 11) === '2' ? '1' : '0';
+  const bun = pnu.slice(11, 15);
+  const ji = pnu.slice(15, 19);
+
+  const url = `https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo?serviceKey=${encodedKey}&sigunguCd=${sigunguCd}&bjdongCd=${bjdongCd}&platGbCd=${platGbCd}&bun=${bun}&ji=${ji}&numOfRows=3&pageNo=1&_type=json`;
+
+  try {
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(2500),
+      cache: 'no-store',
+    });
+    if (!res.ok) return { status: 'not_subscribed' };
+    const text = await res.text();
+    if (!text.trim().startsWith('{')) {
+      return { status: 'not_subscribed' };
+    }
+    const json = JSON.parse(text) as {
+      OpenAPI_ServiceResponse?: { cmmMsgHeader?: { returnReasonCode?: string } };
+      response?: {
+        header?: { resultCode?: string };
+        body?: {
+          items?: {
+            item?: Array<Record<string, unknown>> | Record<string, unknown>;
+          };
+        };
+      };
+    };
+
+    if (json.OpenAPI_ServiceResponse?.cmmMsgHeader?.returnReasonCode) {
+      return { status: 'not_subscribed' };
+    }
+    if (json.response?.header?.resultCode && json.response.header.resultCode !== '00') {
+      return { status: 'not_subscribed' };
+    }
+
+    const rawItem = json.response?.body?.items?.item;
+    const list = Array.isArray(rawItem) ? rawItem : rawItem ? [rawItem] : [];
+    if (list.length === 0) {
+      return { status: 'empty' };
+    }
+
+    const row = list[0];
+    const numOrNull = (val: unknown) => {
+      const n = Number(val);
+      return Number.isFinite(n) && n > 0 ? Number(n.toFixed(1)) : null;
+    };
+    const rawApr = String(row.useAprDay || '').trim();
+    const useAprDay =
+      rawApr.length === 8
+        ? `${rawApr.slice(0, 4)}-${rawApr.slice(4, 6)}-${rawApr.slice(6, 8)}`
+        : rawApr || undefined;
+
+    return {
+      status: 'live',
+      bldNm: String(row.bldNm || '').trim() || undefined,
+      mainPurpsCdNm: String(row.mainPurpsCdNm || '').trim() || undefined,
+      strctCdNm: String(row.strctCdNm || '').trim() || undefined,
+      totAreaSqm: numOrNull(row.totArea),
+      archAreaSqm: numOrNull(row.archArea),
+      bcRat: numOrNull(row.bcRat),
+      vlRat: numOrNull(row.vlRat),
+      grndFlrCnt: numOrNull(row.grndFlrCnt),
+      ugrndFlrCnt: numOrNull(row.ugrndFlrCnt),
+      useAprDay,
+    };
+  } catch {
+    return { status: 'empty' };
+  }
 }
 
 /** 위·경도 좌표 배열을 대략적인 ㎡ 면적과 미터 상대 좌표로 변환합니다. */
@@ -184,6 +285,8 @@ export async function GET(request: NextRequest) {
       )
     );
 
+    const buildingInfo = await fetchBuildingRegistryByPnu(pnu);
+
     const result: ParcelAtPointResult = {
       found: true,
       pnu,
@@ -199,6 +302,7 @@ export async function GET(request: NextRequest) {
       polygonMeters,
       centerLat: lat,
       centerLng: lng,
+      buildingInfo,
     };
 
     return NextResponse.json(result);
