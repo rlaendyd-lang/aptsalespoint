@@ -32,7 +32,7 @@ interface MyManagementTabProps {
 }
 
 /**
- * 5번째 탭 '내 관리': 관심 지역 요약 · 현장 메모 · 삭제/바로가기 · 실무 관리 도구
+ * 5번째 탭 '관심지역': 저장 지역 요약 · 현장 메모 · 삭제/바로가기 · 실무 보고서 도구
  */
 export default function MyManagementTab({
   currentData,

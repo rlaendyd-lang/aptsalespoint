@@ -695,8 +695,8 @@ export default function HomePage() {
                   },
                   {
                     id: 5 as const,
-                    title: '내 관리',
-                    sub: '관심 · 메모 · 보고서',
+                    title: '관심지역',
+                    sub: '저장 · 메모 · 보고서',
                     icon: Bookmark,
                     badgeCount: pinnedRegions.length,
                   },
@@ -1012,7 +1012,7 @@ export default function HomePage() {
             { id: 4 as const, label: '지도·수지', icon: Building2, badgeCount: 0 },
             {
               id: 5 as const,
-              label: '내 관리',
+              label: '관심지역',
               icon: Bookmark,
               badgeCount: pinnedRegions.length,
             },
