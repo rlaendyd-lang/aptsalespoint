@@ -17,7 +17,10 @@ import {
 import {
   getRegionalPulseForRegion,
 } from '@/lib/liveMarketCalibration';
-import { applyDeterministicCalibration } from '@/lib/deterministicScoring';
+import {
+  applyDeterministicCalibration,
+  evaluateNearbyInfrastructureDelta,
+} from '@/lib/deterministicScoring';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
 import { getPropertyTypeMeta } from '@/lib/propertyTypes';
 import { fetchFutureLeadingIndicators } from '@/lib/futureIndicatorsApi';
@@ -542,6 +545,28 @@ ${histPromptBlock}
       );
       if (futureNotes.length > 0) {
         sanitized.forecast10Y.catalyst = `${sanitized.forecast10Y.catalyst} [${futureNotes.join(' · ')}]`;
+      }
+    }
+
+    // 브이월드 실측 선호·기피 인프라 입지 가감점을 5년·10년 미래 예측에도 일관되게 반영
+    if (vworldLandInfo?.nearbyMeasuredFacilities?.length) {
+      const infraEval = evaluateNearbyInfrastructureDelta(
+        vworldLandInfo.nearbyMeasuredFacilities,
+        propertyType
+      );
+      if (infraEval.locDelta !== 0) {
+        if (sanitized.forecast5Y) {
+          sanitized.forecast5Y.targetScore = Math.min(
+            96,
+            Math.max(25, sanitized.forecast5Y.targetScore + infraEval.locDelta)
+          );
+        }
+        if (sanitized.forecast10Y) {
+          sanitized.forecast10Y.targetScore = Math.min(
+            98,
+            Math.max(25, sanitized.forecast10Y.targetScore + infraEval.locDelta)
+          );
+        }
       }
     }
 

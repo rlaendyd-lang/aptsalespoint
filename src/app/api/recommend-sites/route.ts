@@ -10,6 +10,7 @@ import {
 import { getRegionalPulseForRegion } from '@/lib/liveMarketCalibration';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
 import { getPropertyTypeMeta } from '@/lib/propertyTypes';
+import { evaluateNearbyInfrastructureDelta } from '@/lib/deterministicScoring';
 import { fetchFutureLeadingIndicators } from '@/lib/futureIndicatorsApi';
 import {
   evaluateOnbidScoreDelta,
@@ -418,11 +419,28 @@ ${scaleInstruction}`;
           );
         }
 
+        // 브이월드 실측 선호·기피 인프라(11개 키워드, 거리 차등) 동일 기준 반영
+        const infraEval = vworld?.nearbyMeasuredFacilities?.length
+          ? evaluateNearbyInfrastructureDelta(
+              vworld.nearbyMeasuredFacilities,
+              propertyType
+            )
+          : { locDelta: 0, notes: [] };
+        if (infraEval.locDelta !== 0 && infraEval.notes.length > 0) {
+          futureLeadNotes.push(infraEval.notes[0]);
+        }
+
         const calibratedCurrent = Math.min(
           78,
           Math.max(
             38,
-            Math.round(site.currentScore + histDelta + typeDataDelta + onbidEval.delta)
+            Math.round(
+              site.currentScore +
+                histDelta +
+                typeDataDelta +
+                onbidEval.delta +
+                infraEval.locDelta
+            )
           )
         );
         const calibratedFuture5Y = Math.min(
@@ -430,7 +448,12 @@ ${scaleInstruction}`;
           Math.max(
             80,
             calibratedCurrent + 8,
-            Math.round(site.futureScore5Y + futureLeadDelta + onbidEval.delta)
+            Math.round(
+              site.futureScore5Y +
+                futureLeadDelta +
+                onbidEval.delta +
+                infraEval.locDelta
+            )
           )
         );
         const calibratedFuture10Y = Math.min(
@@ -440,7 +463,8 @@ ${scaleInstruction}`;
             Math.round(
               (site.futureScore10Y || calibratedFuture5Y + 5) +
                 futureLeadDelta +
-                onbidEval.delta
+                onbidEval.delta +
+                infraEval.locDelta
             )
           )
         );
