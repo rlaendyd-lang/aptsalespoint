@@ -109,24 +109,24 @@ export default function MonitoringReportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-[2000] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-[#334155] bg-[#0F172A] shadow-2xl animate-fadeIn"
+        className="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-slate-50 shadow-2xl animate-fadeIn"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 헤더 */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#334155] bg-[#1E293B] px-4 py-4 sm:px-5">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-4 sm:px-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
               <FileSpreadsheet className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-lg font-extrabold text-white">
+              <h2 className="text-lg font-extrabold text-slate-900">
                 관심 사업지 관리 &amp; 정기 보고서
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300">
+              <p className="text-xs sm:text-sm text-slate-600">
                 점수 변동 원인 분석 · 관심 지역 삭제 · 월간·분기·반기·년간 리포트
               </p>
             </div>
@@ -136,7 +136,7 @@ export default function MonitoringReportModal({
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="rounded-xl border border-[#475569] bg-[#0F172A] p-2.5 text-slate-300 hover:text-white"
+            className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-600 hover:text-slate-900"
           >
             <X className="h-5 w-5" />
           </button>
@@ -147,13 +147,13 @@ export default function MonitoringReportModal({
           {/* 관심 사업지 선택 및 삭제 */}
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-bold text-slate-200">
+              <span className="text-sm font-bold text-slate-800">
                 관심 사업지 선택 ({pinnedRegions.length}개 · × 누르면 삭제)
               </span>
               <button
                 type="button"
                 onClick={() => onRecordTodaySnapshot(activeRegion)}
-                className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-3 py-1.5 text-xs sm:text-sm font-bold text-emerald-300 hover:bg-emerald-500/25"
+                className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs sm:text-sm font-bold text-emerald-700 hover:bg-emerald-100"
               >
                 <Sparkles className="h-4 w-4" />
                 <span>오늘 점수 기록</span>
@@ -170,7 +170,7 @@ export default function MonitoringReportModal({
                     className={`inline-flex items-center rounded-full border transition ${
                       isActive
                         ? 'border-emerald-400 bg-emerald-500 text-slate-950 font-extrabold'
-                        : 'border-[#475569] bg-[#1E293B] text-slate-200'
+                        : 'border-slate-200 bg-white text-slate-800'
                     }`}
                   >
                     <button
@@ -188,7 +188,7 @@ export default function MonitoringReportModal({
                         className={`pr-3 pl-1 py-1.5 rounded-r-full transition ${
                           isActive
                             ? 'text-slate-900 hover:text-rose-700'
-                            : 'text-slate-400 hover:text-rose-400'
+                            : 'text-slate-500 hover:text-rose-600'
                         }`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -201,7 +201,7 @@ export default function MonitoringReportModal({
           </div>
 
           {/* 보고서 기간 선택 */}
-          <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-[#475569] bg-[#1E293B] p-1">
+          <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-slate-200 bg-white p-1">
             {(
               [
                 { key: 'monthly', label: '월간(30일)' },
@@ -217,7 +217,7 @@ export default function MonitoringReportModal({
                 className={`min-h-[42px] rounded-lg py-2 px-1 text-xs sm:text-sm font-bold transition ${
                   period === tab.key
                     ? 'bg-amber-500 text-slate-950'
-                    : 'text-slate-300 hover:text-white'
+                    : 'text-slate-600 hover:text-white'
                 }`}
               >
                 {tab.label}
@@ -229,43 +229,43 @@ export default function MonitoringReportModal({
             <div className="space-y-4">
               {/* 요약 지표 카드 */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
-                <div className="rounded-xl border border-[#334155] bg-[#1E293B] p-3">
-                  <span className="block text-xs text-slate-300">현재 점수</span>
+                <div className="rounded-xl border border-slate-200 bg-white p-3">
+                  <span className="block text-xs text-slate-600">현재 점수</span>
                   <span className={`text-2xl font-black ${gradeInfo.colorClass}`}>
                     {report.endScore}점
                   </span>
                 </div>
-                <div className="rounded-xl border border-[#334155] bg-[#1E293B] p-3">
-                  <span className="block text-xs text-slate-300">기간 변동</span>
+                <div className="rounded-xl border border-slate-200 bg-white p-3">
+                  <span className="block text-xs text-slate-600">기간 변동</span>
                   <span
                     className={`text-2xl font-black ${
-                      report.scoreDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                      report.scoreDelta >= 0 ? 'text-emerald-600' : 'text-rose-600'
                     }`}
                   >
                     {report.scoreDelta >= 0 ? `+${report.scoreDelta}` : report.scoreDelta}점
                   </span>
                 </div>
-                <div className="rounded-xl border border-[#334155] bg-[#1E293B] p-3">
-                  <span className="block text-xs text-slate-300">기간 평균</span>
-                  <span className="text-2xl font-black text-sky-400">
+                <div className="rounded-xl border border-slate-200 bg-white p-3">
+                  <span className="block text-xs text-slate-600">기간 평균</span>
+                  <span className="text-2xl font-black text-sky-600">
                     {report.avgScore}점
                   </span>
                 </div>
-                <div className="rounded-xl border border-[#334155] bg-[#1E293B] p-3">
-                  <span className="block text-xs text-slate-300">누적 일수</span>
-                  <span className="text-2xl font-black text-white">
+                <div className="rounded-xl border border-slate-200 bg-white p-3">
+                  <span className="block text-xs text-slate-600">누적 일수</span>
+                  <span className="text-2xl font-black text-slate-900">
                     {report.snapshotCount}일
                   </span>
                 </div>
               </div>
 
               {/* 일일 누적 추이 차트 */}
-              <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 space-y-2">
-                <div className="flex items-center gap-1.5 text-sm font-bold text-white">
-                  <Calendar className="h-4 w-4 text-amber-400" />
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
+                <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                  <Calendar className="h-4 w-4 text-amber-600" />
                   <span>{report.periodLabel} 점수 변화 그래프</span>
                 </div>
-                <div className="h-48 w-full rounded-xl bg-[#0F172A]/80 p-2">
+                <div className="h-48 w-full rounded-xl bg-slate-50 p-2">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart
                       data={chartData}
@@ -277,16 +277,16 @@ export default function MonitoringReportModal({
                           <stop offset="95%" stopColor="#F59E0B" stopOpacity={0.02} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                      <XAxis dataKey="dateKey" tick={{ fill: '#CBD5E1', fontSize: 11 }} />
-                      <YAxis domain={[20, 100]} tick={{ fill: '#CBD5E1', fontSize: 11 }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                      <XAxis dataKey="dateKey" tick={{ fill: '#475569', fontSize: 11 }} />
+                      <YAxis domain={[20, 100]} tick={{ fill: '#475569', fontSize: 11 }} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: '#0F172A',
-                          borderColor: '#475569',
+                          backgroundColor: '#FFFFFF',
+                          borderColor: '#E2E8F0',
                           borderRadius: '10px',
                           fontSize: '13px',
-                          color: '#F8FAFC',
+                          color: '#0F172A',
                         }}
                         formatter={(v) => [`${v}점`, '종합 점수']}
                       />
@@ -303,16 +303,16 @@ export default function MonitoringReportModal({
               </div>
 
               {/* 상세 원인 분석 리포트 본문 */}
-              <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-extrabold text-white">
+                  <h3 className="text-base font-extrabold text-slate-900">
                     {report.region} · {report.periodLabel}
                   </h3>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={handleDownloadMarkdown}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-3 py-1.5 text-xs sm:text-sm font-bold text-emerald-300 hover:bg-emerald-500/25"
+                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs sm:text-sm font-bold text-emerald-700 hover:bg-emerald-100"
                     >
                       <Download className="h-4 w-4" />
                       <span>보고서(.md) 저장</span>
@@ -320,7 +320,7 @@ export default function MonitoringReportModal({
                     <button
                       type="button"
                       onClick={handlePrint}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-[#475569] bg-[#0F172A] px-3 py-1.5 text-xs sm:text-sm font-bold text-slate-200 hover:text-white"
+                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs sm:text-sm font-bold text-slate-800 hover:text-slate-900"
                     >
                       <Printer className="h-4 w-4" />
                       <span>인쇄 / PDF</span>
@@ -328,30 +328,30 @@ export default function MonitoringReportModal({
                   </div>
                 </div>
 
-                <p className="text-sm sm:text-base text-slate-100 leading-relaxed bg-[#0F172A] rounded-xl p-3.5 border border-slate-700">
+                <p className="text-sm sm:text-base text-slate-900 leading-relaxed bg-slate-50 rounded-xl p-3.5 border border-slate-200">
                   {report.executiveSummary}
                 </p>
 
                 {/* 왜 오르고 내렸는가? 항목별 구체적 원인 */}
                 <div className="space-y-2.5">
-                  <h4 className="text-sm sm:text-base font-extrabold text-sky-300">
+                  <h4 className="text-sm sm:text-base font-extrabold text-sky-700">
                     📊 왜 점수가 변했나요? (항목별 상세 원인)
                   </h4>
                   <div className="space-y-2">
                     {report.detailedDrivers.map((drv, idx) => (
                       <div
                         key={idx}
-                        className="rounded-xl border border-[#334155] bg-[#0F172A]/85 p-3.5 space-y-1"
+                        className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-sm font-extrabold text-white">
+                          <span className="text-sm font-extrabold text-slate-900">
                             {drv.category}
                           </span>
-                          <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs font-bold text-emerald-300">
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-emerald-700">
                             {drv.deltaText}
                           </span>
                         </div>
-                        <p className="text-sm text-slate-300 leading-relaxed">{drv.reason}</p>
+                        <p className="text-sm text-slate-600 leading-relaxed">{drv.reason}</p>
                       </div>
                     ))}
                   </div>
@@ -360,10 +360,10 @@ export default function MonitoringReportModal({
                 {/* 주변 가점 인프라 & 기피시설 요약 */}
                 {report.infraAndNimbySummary.length > 0 && (
                   <div className="space-y-2">
-                    <h4 className="text-sm sm:text-base font-extrabold text-emerald-300">
+                    <h4 className="text-sm sm:text-base font-extrabold text-emerald-700">
                       📍 핵심 가점 인프라 · 기피시설 요인
                     </h4>
-                    <ul className="space-y-1.5 rounded-xl border border-[#334155] bg-[#0F172A]/85 p-3.5 text-sm text-slate-200">
+                    <ul className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-800">
                       {report.infraAndNimbySummary.map((line, idx) => (
                         <li key={idx} className="leading-relaxed">
                           {line}
@@ -376,20 +376,20 @@ export default function MonitoringReportModal({
                 {/* 기간 내 주요 변동 이벤트 로그 */}
                 {report.timelineEvents.length > 0 && (
                   <div className="space-y-2">
-                    <h4 className="text-sm sm:text-base font-extrabold text-amber-300">
+                    <h4 className="text-sm sm:text-base font-extrabold text-amber-700">
                       🗓 기간 내 주요 공고 · 변동 이력
                     </h4>
                     <div className="space-y-1.5">
                       {report.timelineEvents.map((ev, idx) => (
                         <div
                           key={idx}
-                          className="rounded-xl border border-[#334155] bg-[#0F172A]/85 p-3 text-sm"
+                          className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm"
                         >
-                          <div className="flex items-center justify-between text-xs font-bold text-slate-400 mb-0.5 tabular-nums">
+                          <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-0.5 tabular-nums">
                             <span>{ev.date}</span>
-                            <span className="text-emerald-400">{ev.score}점</span>
+                            <span className="text-emerald-600">{ev.score}점</span>
                           </div>
-                          <p className="text-slate-200 leading-relaxed">{ev.description}</p>
+                          <p className="text-slate-800 leading-relaxed">{ev.description}</p>
                         </div>
                       ))}
                     </div>
@@ -400,12 +400,12 @@ export default function MonitoringReportModal({
                 {(report.opportunities.length > 0 || report.risks.length > 0) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {report.opportunities.length > 0 && (
-                      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 space-y-1.5">
-                        <span className="flex items-center gap-1.5 text-sm font-extrabold text-emerald-300">
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 space-y-1.5">
+                        <span className="flex items-center gap-1.5 text-sm font-extrabold text-emerald-700">
                           <CheckCircle2 className="h-4 w-4" />
                           기회 요인
                         </span>
-                        <ul className="space-y-1 text-sm text-slate-200">
+                        <ul className="space-y-1 text-sm text-slate-800">
                           {report.opportunities.map((o, i) => (
                             <li key={i}>• {o}</li>
                           ))}
@@ -413,12 +413,12 @@ export default function MonitoringReportModal({
                       </div>
                     )}
                     {report.risks.length > 0 && (
-                      <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 space-y-1.5">
-                        <span className="flex items-center gap-1.5 text-sm font-extrabold text-rose-300">
+                      <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5 space-y-1.5">
+                        <span className="flex items-center gap-1.5 text-sm font-extrabold text-rose-700">
                           <AlertTriangle className="h-4 w-4" />
                           리스크 요인
                         </span>
-                        <ul className="space-y-1 text-sm text-slate-200">
+                        <ul className="space-y-1 text-sm text-slate-800">
                           {report.risks.map((r, i) => (
                             <li key={i}>• {r}</li>
                           ))}
@@ -429,8 +429,8 @@ export default function MonitoringReportModal({
                 )}
 
                 {/* 전략 권고 */}
-                <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-3.5 text-sm text-amber-100 leading-relaxed whitespace-pre-line">
-                  <span className="font-extrabold text-amber-300 block mb-1">
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-sm text-amber-900 leading-relaxed whitespace-pre-line">
+                  <span className="font-extrabold text-amber-700 block mb-1">
                     💡 사업성 · 분양 전략 권고
                   </span>
                   {report.actionRecommendation}
@@ -438,11 +438,11 @@ export default function MonitoringReportModal({
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-6 text-center space-y-2">
-              <p className="text-base font-bold text-slate-200">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center space-y-2">
+              <p className="text-base font-bold text-slate-800">
                 아직 이 동네의 누적 기록이 없습니다.
               </p>
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-slate-500">
                 해당 동네를 한 번 조회하거나 [오늘 점수 기록]을 누르면 분석 내용과 함께
                 보고서가 자동으로 쌓입니다.
               </p>

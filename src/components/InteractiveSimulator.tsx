@@ -324,38 +324,38 @@ export default function InteractiveSimulator({
       key: 'locationInfra',
       label: profile.weightLabels.locationInfra,
       defaultVal: DEFAULT_WEIGHTS.locationInfra,
-      accent: 'accent-emerald-500',
+      accent: 'accent-emerald-600',
     },
     {
       key: 'priceSupply',
       label: profile.weightLabels.priceSupply,
       defaultVal: DEFAULT_WEIGHTS.priceSupply,
-      accent: 'accent-sky-500',
+      accent: 'accent-emerald-600',
     },
     {
       key: 'policyDev',
       label: profile.weightLabels.policyDev,
       defaultVal: DEFAULT_WEIGHTS.policyDev,
-      accent: 'accent-violet-500',
+      accent: 'accent-emerald-600',
     },
     {
       key: 'sentimentMomentum',
       label: profile.weightLabels.sentimentMomentum,
       defaultVal: DEFAULT_WEIGHTS.sentimentMomentum,
-      accent: 'accent-amber-500',
+      accent: 'accent-emerald-600',
     },
   ];
 
   return (
-    <section className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 shadow-lg space-y-5">
+    <section className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_6px_24px_rgba(15,23,42,0.06)] space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 border border-sky-200 text-sky-600">
             <Sliders className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white">{profile.title}</h3>
-            <p className="text-[11px] text-slate-400">
+            <h3 className="text-sm font-extrabold text-slate-900">{profile.title}</h3>
+            <p className="text-[11px] text-slate-500">
               슬라이더 조정 시 종합 점수와 등급이 실시간 변동됩니다
             </p>
           </div>
@@ -364,7 +364,7 @@ export default function InteractiveSimulator({
         <button
           type="button"
           onClick={onReset}
-          className="whitespace-nowrap shrink-0 inline-flex items-center gap-1 rounded-lg border border-[#334155] bg-[#0F172A] px-3 py-1.5 text-[11px] font-medium text-slate-300 hover:border-slate-500 hover:text-white"
+          className="whitespace-nowrap shrink-0 inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:border-slate-300 hover:bg-slate-100"
         >
           <RotateCcw className="h-3 w-3 shrink-0" />
           기본값
@@ -372,8 +372,8 @@ export default function InteractiveSimulator({
       </div>
 
       {/* 실시간 시뮬레이션 예상 점수 뱃지 바 */}
-      <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5">
-        <span className="text-xs font-bold text-slate-200">실시간 예상 점수</span>
+      <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5">
+        <span className="text-xs font-bold text-slate-800">실시간 예상 점수</span>
         <div className="flex items-center gap-2">
           <span className={`text-lg font-black tabular-nums ${liveGrade.colorClass}`}>
             {liveScore}점
@@ -387,27 +387,27 @@ export default function InteractiveSimulator({
       </div>
 
       {/* 1. 목표가 슬라이더 (유형별 맞춤 단위) */}
-      <div className="rounded-xl border border-[#334155] bg-[#0F172A]/70 p-3.5 space-y-3">
+      <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span className="text-xs font-semibold text-slate-200">
+            <span className="text-xs font-bold text-slate-800">
               {profile.priceTitle}
             </span>
-            <p className="text-[11px] text-slate-400 tabular-nums">
+            <p className="text-[11px] text-slate-500 tabular-nums">
               {profile.benchmarkPrefix} {displayBenchmark} · {profile.secondaryPrefix}{' '}
               {displaySecondary}
             </p>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-base font-extrabold text-white tabular-nums">
+            <span className="text-base font-extrabold text-slate-900 tabular-nums">
               {displayTarget}
             </span>
             <span
               className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                 isPriceCheaper
-                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/40'
-                  : 'bg-rose-500/15 text-rose-400 border border-rose-500/40'
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  : 'bg-rose-50 text-rose-700 border border-rose-200'
               }`}
             >
               {priceGapPercent > 0 ? `+${priceGapPercent}%` : `${priceGapPercent}%`}
@@ -422,25 +422,25 @@ export default function InteractiveSimulator({
           step={500}
           value={targetPrice84}
           onChange={(e) => onChangeTargetPrice(Number(e.target.value))}
-          className="w-full h-2 rounded-lg bg-slate-800 cursor-pointer accent-emerald-500"
+          className="w-full h-2 rounded-lg bg-slate-200 cursor-pointer accent-emerald-600"
         />
 
         <div className="flex justify-between text-[10px] text-slate-500 tabular-nums">
           <span>{displayMin}</span>
-          <span className="text-slate-400">
+          <span className="text-slate-600 font-medium">
             {profile.benchmarkPrefix}: {displayBenchmark}
           </span>
           <span>{displayMax}</span>
         </div>
       </div>
 
-      {/* 2. 4대 항목 가중치 슬라이더 */}
-      <div className="rounded-xl border border-[#334155] bg-[#0F172A]/70 p-3.5 space-y-3">
+      {/* 2. 4대 항목 가중치 슬라이더 (트랙 색상 bg-slate-200 통일) */}
+      <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-3">
         <div className="flex flex-col gap-1 break-keep">
-          <span className="text-xs font-semibold text-slate-200">
+          <span className="text-xs font-bold text-slate-800">
             사업 전략별 평가 가중치 조절
           </span>
-          <span className="text-[11px] text-slate-400 tabular-nums">
+          <span className="text-[11px] text-slate-500 tabular-nums">
             원점수 합계 {weightSum} (100% 자동 환산)
           </span>
         </div>
@@ -452,8 +452,8 @@ export default function InteractiveSimulator({
             return (
               <div key={item.key} className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-300">{item.label}</span>
-                  <span className="font-semibold text-slate-100 tabular-nums">
+                  <span className="text-slate-700 font-medium">{item.label}</span>
+                  <span className="font-bold text-slate-900 tabular-nums">
                     {normalizedPct}%
                   </span>
                 </div>
@@ -464,7 +464,7 @@ export default function InteractiveSimulator({
                   step={5}
                   value={val}
                   onChange={(e) => handleWeightSlider(item.key, Number(e.target.value))}
-                  className={`w-full h-1.5 rounded-lg bg-slate-800 cursor-pointer ${item.accent}`}
+                  className={`w-full h-2 rounded-lg bg-slate-200 cursor-pointer ${item.accent}`}
                 />
               </div>
             );
@@ -473,14 +473,14 @@ export default function InteractiveSimulator({
       </div>
 
       {/* 3. 유형별 사업 조건 설정 */}
-      <div className="rounded-xl border border-[#334155] bg-[#0F172A]/70 p-3.5 space-y-3">
-        <span className="block text-xs font-semibold text-slate-200">
+      <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-3">
+        <span className="block text-xs font-bold text-slate-800">
           {profile.optionTitle}
         </span>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div className="space-y-1">
-            <span className="block text-[11px] text-slate-400">{profile.opt1Label}</span>
+            <span className="block text-[11px] text-slate-500 font-medium">{profile.opt1Label}</span>
             <div className="flex gap-1">
               {[
                 { label: profile.opt1Choices[0], val: false },
@@ -494,8 +494,8 @@ export default function InteractiveSimulator({
                   }
                   className={`flex-1 min-h-[36px] rounded-lg border px-2 text-[11px] font-bold transition ${
                     projectOptions.isPriceCapApplied === opt.val
-                      ? 'border-emerald-400 bg-emerald-500 text-slate-950'
-                      : 'border-[#334155] bg-[#1E293B] text-slate-300'
+                      ? 'border-emerald-600 bg-emerald-600 text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
                   }`}
                 >
                   {opt.label}
@@ -505,7 +505,7 @@ export default function InteractiveSimulator({
           </div>
 
           <div className="space-y-1">
-            <span className="block text-[11px] text-slate-400">{profile.opt2Label}</span>
+            <span className="block text-[11px] text-slate-500 font-medium">{profile.opt2Label}</span>
             <div className="flex gap-1">
               {[
                 { label: profile.opt2Choices[0], val: 'small' as const },
@@ -520,8 +520,8 @@ export default function InteractiveSimulator({
                   }
                   className={`flex-1 min-h-[36px] rounded-lg border px-1.5 text-[11px] font-bold transition ${
                     projectOptions.scaleTier === opt.val
-                      ? 'border-sky-400 bg-sky-500 text-slate-950'
-                      : 'border-[#334155] bg-[#1E293B] text-slate-300'
+                      ? 'border-sky-600 bg-sky-600 text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
                   }`}
                 >
                   {opt.label}
@@ -531,7 +531,7 @@ export default function InteractiveSimulator({
           </div>
 
           <div className="space-y-1">
-            <span className="block text-[11px] text-slate-400">{profile.opt3Label}</span>
+            <span className="block text-[11px] text-slate-500 font-medium">{profile.opt3Label}</span>
             <div className="flex gap-1">
               {[
                 { label: profile.opt3Choices[0], val: 'standard' as const },
@@ -545,8 +545,8 @@ export default function InteractiveSimulator({
                   }
                   className={`flex-1 min-h-[36px] rounded-lg border px-2 text-[11px] font-bold transition ${
                     projectOptions.brandTier === opt.val
-                      ? 'border-amber-400 bg-amber-500 text-slate-950'
-                      : 'border-[#334155] bg-[#1E293B] text-slate-300'
+                      ? 'border-amber-500 bg-amber-500 text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
                   }`}
                 >
                   {opt.label}

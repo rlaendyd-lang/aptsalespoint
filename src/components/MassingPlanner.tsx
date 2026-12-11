@@ -458,18 +458,18 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
   }, [nearbyParcels, sim.polygon, sim.polygons]);
 
   return (
-    <section className="rounded-2xl border border-cyan-500/40 bg-[#1E293B] p-4 sm:p-5 shadow-lg space-y-4">
+    <section className="rounded-2xl border border-cyan-200 bg-white p-4 sm:p-5 shadow-lg space-y-4">
       {/* 헤더 */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/20 text-cyan-300">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700">
             <Building2 className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm sm:text-base font-extrabold text-white">
+            <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
               지적도 터치 합필 · AI 자동 가설계 도면
             </h3>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-500">
               도면 위 회색 주변 필지를 터치하면 땅이 합쳐지고 세대수·순이익이 바로 바뀝니다
             </p>
           </div>
@@ -478,8 +478,8 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         <span
           className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${
             sim.isRealPolygon
-              ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
-              : 'border-amber-400/40 bg-amber-500/15 text-amber-200'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+              : 'border-amber-200 bg-amber-50 text-amber-800'
           }`}
         >
           {sim.isRealPolygon
@@ -490,12 +490,12 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
 
       {/* 추천 합필 부지 1~3안 선택 (추천 후보지 진입 또는 다필지 조회 시) */}
       {recommendedBundles.length > 0 && (data.isRecommendedAutoAssemble || nearbyParcels.length >= 4) && (
-        <div className="rounded-xl border border-emerald-500/30 bg-[#0F172A]/80 p-3 space-y-2">
+        <div className="rounded-xl border border-emerald-200 bg-slate-50 p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-emerald-300">
+            <span className="text-xs font-extrabold text-emerald-700">
               추천 합필 부지 1~3안 (누르면 지도와 예상 수익이 바뀝니다)
             </span>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-slate-500">
               목표 면적 {getAutoAssembleTargetPyeong(propertyType).toLocaleString('ko-KR')}평 기준
             </span>
           </div>
@@ -512,8 +512,8 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                   }}
                   className={`w-full flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition ${
                     isActive
-                      ? 'border-emerald-400 bg-emerald-500/20 shadow-sm'
-                      : 'border-[#334155] bg-[#1E293B] hover:border-slate-500'
+                      ? 'border-emerald-400 bg-emerald-50 shadow-sm'
+                      : 'border-slate-200 bg-white hover:border-slate-500'
                   }`}
                 >
                   <div className="flex items-center gap-2 shrink-0">
@@ -521,20 +521,20 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                       className={`rounded-lg px-2 py-0.5 text-xs font-extrabold ${
                         isActive
                           ? 'bg-emerald-500 text-slate-950'
-                          : 'bg-slate-700 text-slate-200'
+                          : 'bg-slate-700 text-slate-800'
                       }`}
                     >
                       추천 {bundle.rank}
                     </span>
-                    <span className="text-xs font-extrabold text-white tabular-nums">
+                    <span className="text-xs font-extrabold text-slate-900 tabular-nums">
                       {bundle.pnuList.length}필지 · {bundle.totalPyeong.toLocaleString('ko-KR')}평
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                    <span className="rounded-md border border-sky-400/40 bg-sky-500/15 px-2 py-0.5 text-[11px] font-bold text-sky-300 shrink-0">
+                    <span className="rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700 shrink-0">
                       #{bundle.keyword}
                     </span>
-                    <span className="text-xs text-slate-300 truncate sm:whitespace-normal">
+                    <span className="text-xs text-slate-600 truncate sm:whitespace-normal">
                       {bundle.summary}
                     </span>
                   </div>
@@ -546,8 +546,8 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
       )}
 
       {/* 인터랙티브 주변 필지 터치 합필 SVG 도면 */}
-      <div className="relative rounded-2xl border border-[#334155] bg-[#0B1220] p-3 overflow-hidden space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-cyan-300/90 px-1">
+      <div className="relative rounded-2xl border border-slate-200 bg-[#0B1220] p-3 overflow-hidden space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-cyan-700/90 px-1">
           <span className="inline-flex items-center gap-1 font-bold">
             <Compass className="h-3.5 w-3.5" />
             정북(N) 상단 ·{' '}
@@ -557,7 +557,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
               ? `주변 ${nearbyParcels.length}필지 (붉은 점선: 도로·하천 등 개발불가 제외)`
               : '건폐율·용적률 비례 배치'}
           </span>
-          <span className="tabular-nums text-slate-300">
+          <span className="tabular-nums text-slate-600">
             선택 부지 약 {svgMeta.widthMeters}m × {svgMeta.heightMeters}m
           </span>
         </div>
@@ -685,9 +685,9 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
 
         {/* 선택된 합필 필지 주소 목록 & 복사 */}
         {selectedParcelObjects.length > 0 && (
-          <div className="space-y-2 pt-2 border-t border-slate-800">
+          <div className="space-y-2 pt-2 border-t border-slate-200">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-300">
+              <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-700">
                 <MousePointerClick className="h-3.5 w-3.5" />
                 {data.isRecommendedAutoAssemble
                   ? `추천 최적 합필 부지 (${selectedParcelObjects.length}필지 · ${sim.grossLandPyeong.toLocaleString('ko-KR')}평):`
@@ -701,7 +701,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                     .join(', ')}`;
                   navigator.clipboard?.writeText(fullAddressList);
                 }}
-                className="rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-bold text-sky-300 hover:bg-sky-500/25"
+                className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-700 hover:bg-sky-500/25"
               >
                 합필 지번 주소 전체 복사
               </button>
@@ -712,7 +712,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                   key={p.pnu}
                   type="button"
                   onClick={() => handleToggleParcel(p.pnu)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-200 hover:bg-rose-500/20"
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800 hover:bg-rose-50"
                 >
                   <span>
                     {p.jibun} ({Math.round(p.areaSqm / 3.3058)}평)
@@ -724,7 +724,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                 <button
                   type="button"
                   onClick={() => setSelectedPnus([selectedParcelObjects[0].pnu])}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300 hover:text-white"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:text-slate-900"
                 >
                   <RotateCcw className="h-3 w-3" />
                   1필지로 초기화
@@ -737,9 +737,9 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
 
       {/* 조건 조절 (기부채납 & 실측/가상 면적) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3 space-y-1.5">
-          <span className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
-            <Layers className="h-3.5 w-3.5 text-cyan-400" />
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1.5">
+          <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+            <Layers className="h-3.5 w-3.5 text-cyan-600" />
             기부채납 비율 (도로·공원 제외)
           </span>
           <div className="flex gap-1">
@@ -751,7 +751,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                 className={`flex-1 min-h-[36px] rounded-lg border text-xs font-bold tabular-nums ${
                   donationRate === rate
                     ? 'border-cyan-400 bg-cyan-500 text-slate-950 font-extrabold'
-                    : 'border-[#334155] bg-[#1E293B] text-slate-300'
+                    : 'border-slate-200 bg-white text-slate-600'
                 }`}
               >
                 {rate}%
@@ -760,13 +760,13 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3 space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-200">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-800">
             <span className="flex items-center gap-1.5">
-              <Ruler className="h-3.5 w-3.5 text-emerald-400" />
+              <Ruler className="h-3.5 w-3.5 text-emerald-600" />
               {sim.isRealPolygon ? '합필 총 대지면적' : '시뮬레이션 대지면적 (평)'}
             </span>
-            <span className="text-emerald-300 tabular-nums">
+            <span className="text-emerald-700 tabular-nums">
               {sim.grossLandPyeong.toLocaleString('ko-KR')}평 ({sim.grossLandSqm.toLocaleString('ko-KR')}㎡)
             </span>
           </div>
@@ -778,10 +778,10 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
               step={propertyType === 'villa' || propertyType === 'house' ? 10 : 200}
               value={customPyeong}
               onChange={(e) => setCustomPyeong(Number(e.target.value))}
-              className="w-full h-2 rounded-lg bg-slate-800 cursor-pointer accent-emerald-500"
+              className="w-full h-2 rounded-lg bg-slate-100 cursor-pointer accent-emerald-500"
             />
           ) : (
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-500">
               기부채납 {donationRate}% 제외 실가용 대지: {sim.usableLandPyeong.toLocaleString('ko-KR')}평
             </p>
           )}
@@ -789,15 +789,15 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
       </div>
 
       {/* 법정·지자체 조례·교통영향평가 자동 주차 산정 & 변수 조절 */}
-      <div className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3 space-y-2.5">
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="space-y-0.5">
-            <span className="block text-xs font-bold text-slate-200">
+            <span className="block text-xs font-bold text-slate-800">
               {sim.estimatedHouseholds > 0
                 ? '주차 자동 산정 (법정 × 지자체 조례 · 교통영향평가 · 평형구성)'
                 : '주차 자동 산정 (법정 × 지자체 조례 · 교통영향평가)'}
             </span>
-            <span className="block text-[11px] text-amber-300/90 font-medium">
+            <span className="block text-[11px] text-amber-700/90 font-medium">
               {isManualParking
                 ? '수동 변수 적용 중 (자동 심의 계산으로 돌아가려면 "자동심의" 클릭)'
                 : `자동 산정: ${autoParkingSpec.formulaLabel} = ${autoParkingSpec.value}${
@@ -825,8 +825,8 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                   }}
                   className={`min-h-[30px] rounded-lg border px-2 py-0.5 text-[11px] font-bold transition ${
                     unitMix === mix.id && !isManualParking
-                      ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
-                      : 'border-[#334155] bg-[#1E293B] text-slate-400 hover:text-slate-200'
+                      ? 'border-cyan-400 bg-cyan-50 text-cyan-800'
+                      : 'border-slate-200 bg-white text-slate-500 hover:text-slate-800'
                   }`}
                 >
                   {mix.label}
@@ -836,7 +836,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/80">
           <div className="flex flex-wrap items-center gap-1.5">
             {(sim.estimatedHouseholds > 0
               ? [
@@ -875,7 +875,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                   Math.abs(parkingParam - preset.val) < 0.01 &&
                   isManualParking === preset.manual
                     ? 'border-amber-400 bg-amber-500 text-slate-950 font-extrabold'
-                    : 'border-[#334155] bg-[#1E293B] text-slate-300 hover:border-slate-500'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-500'
                 }`}
               >
                 {preset.label}
@@ -895,9 +895,9 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                 setIsManualParking(true);
                 setParkingParam(Number.isFinite(num) ? num : 0);
               }}
-              className="w-16 min-h-[34px] rounded-lg border border-[#475569] bg-[#1E293B] px-2 py-1 text-xs font-bold text-white text-right tabular-nums"
+              className="w-16 min-h-[34px] rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-900 text-right tabular-nums"
             />
-            <span className="text-[11px] font-semibold text-slate-400">
+            <span className="text-[11px] font-semibold text-slate-500">
               {sim.estimatedHouseholds > 0 ? '대/세대' : '㎡/대'}
             </span>
           </div>
@@ -906,46 +906,46 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
 
       {/* 가설계 산출 결과 4대 핵심 지표 */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
-        <div className="rounded-xl border border-[#334155] bg-[#0F172A] p-3">
-          <span className="block text-[11px] text-slate-400">적용 용도지역</span>
-          <span className="text-sm font-extrabold text-cyan-300 block mt-0.5">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <span className="block text-[11px] text-slate-500">적용 용도지역</span>
+          <span className="text-sm font-extrabold text-cyan-700 block mt-0.5">
             {sim.zoningRule.zoneName}
           </span>
-          <span className="text-[10px] text-slate-400">
+          <span className="text-[10px] text-slate-500">
             건폐 {sim.zoningRule.coverageLimitPercent}% · 용적 {sim.zoningRule.farLimitPercent}%
           </span>
         </div>
 
-        <div className="rounded-xl border border-[#334155] bg-[#0F172A] p-3">
-          <span className="block text-[11px] text-slate-400">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <span className="block text-[11px] text-slate-500">
             {sim.estimatedHouseholds > 0 ? '예상 건립 세대수' : '예상 배치 주동'}
           </span>
-          <span className="text-lg font-extrabold text-emerald-400 block mt-0.5">
+          <span className="text-lg font-extrabold text-emerald-600 block mt-0.5">
             {sim.estimatedHouseholds > 0
               ? `약 ${sim.estimatedHouseholds.toLocaleString('ko-KR')}세대`
               : `${sim.buildings.length}개동`}
           </span>
-          <span className="text-[10px] text-slate-400">
+          <span className="text-[10px] text-slate-500">
             최고 약 {sim.estimatedFloors}층 규모
           </span>
         </div>
 
-        <div className="rounded-xl border border-[#334155] bg-[#0F172A] p-3">
-          <span className="block text-[11px] text-slate-400">지상 최대 연면적</span>
-          <span className="text-lg font-extrabold text-white block mt-0.5">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <span className="block text-[11px] text-slate-500">지상 최대 연면적</span>
+          <span className="text-lg font-extrabold text-slate-900 block mt-0.5">
             {sim.maxTotalFloorAreaPyeong.toLocaleString('ko-KR')}평
           </span>
-          <span className="text-[10px] text-slate-400">
+          <span className="text-[10px] text-slate-500">
             건축면적 {Math.round(sim.maxBuildingAreaSqm / 3.3058).toLocaleString('ko-KR')}평
           </span>
         </div>
 
-        <div className="rounded-xl border border-[#334155] bg-[#0F172A] p-3">
-          <span className="block text-[11px] text-slate-400">법정 최소 주차</span>
-          <span className="text-lg font-extrabold text-amber-300 block mt-0.5">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <span className="block text-[11px] text-slate-500">법정 최소 주차</span>
+          <span className="text-lg font-extrabold text-amber-700 block mt-0.5">
             {sim.requiredParkingSpaces.toLocaleString('ko-KR')}대
           </span>
-          <span className="text-[10px] text-slate-400">
+          <span className="text-[10px] text-slate-500">
             {sim.estimatedHouseholds > 0
               ? `세대당 ${parkingParam || getDefaultParkingParamByType(propertyType)}대 기준`
               : `${parkingParam || getDefaultParkingParamByType(propertyType)}㎡당 1대 기준`}
@@ -954,9 +954,9 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
       </div>
 
       {/* 가설계 연동 예상 사업수지(수익성) 자동 계산기 */}
-      <div className="rounded-2xl border border-amber-400/40 bg-[#0F172A]/90 p-4 space-y-3">
+      <div className="rounded-2xl border border-amber-200 bg-slate-50 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-sm font-extrabold text-amber-300 flex items-center gap-1.5">
+          <h4 className="text-sm font-extrabold text-amber-700 flex items-center gap-1.5">
             <Calculator className="h-4 w-4" />
             <span>가설계 연동 예상 사업수지 (매출 · 원가 · 순이익)</span>
           </h4>
@@ -975,7 +975,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
           <div className="space-y-1">
-            <label className="block font-bold text-slate-300">
+            <label className="block font-bold text-slate-600">
               원토지 매입가 (평당 만원)
             </label>
             <input
@@ -987,11 +987,11 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                 const digits = e.target.value.replace(/[^0-9]/g, '');
                 setLandPerPyeong(digits ? Number(digits) : 0);
               }}
-              className="w-full min-h-[40px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-1.5 text-sm font-bold text-white tabular-nums"
+              className="w-full min-h-[40px] rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-bold text-slate-900 tabular-nums"
             />
           </div>
           <div className="space-y-1">
-            <label className="block font-bold text-slate-300">
+            <label className="block font-bold text-slate-600">
               예상 분양/매각가 (평당 만원)
             </label>
             <input
@@ -1003,11 +1003,11 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                 const digits = e.target.value.replace(/[^0-9]/g, '');
                 setSalePerPyeong(digits ? Number(digits) : 0);
               }}
-              className="w-full min-h-[40px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-1.5 text-sm font-bold text-white tabular-nums"
+              className="w-full min-h-[40px] rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-bold text-slate-900 tabular-nums"
             />
           </div>
           <div className="space-y-1">
-            <label className="block font-bold text-slate-300">
+            <label className="block font-bold text-slate-600">
               표준 건축비 (평당 만원)
             </label>
             <input
@@ -1019,35 +1019,35 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                 const digits = e.target.value.replace(/[^0-9]/g, '');
                 setBuildCostPerPyeong(digits ? Number(digits) : 0);
               }}
-              className="w-full min-h-[40px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-1.5 text-sm font-bold text-white tabular-nums"
+              className="w-full min-h-[40px] rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-bold text-slate-900 tabular-nums"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-800 tabular-nums">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-200 tabular-nums">
           <div>
-            <span className="block text-[10px] text-slate-400">예상 총 매출</span>
-            <span className="text-sm font-extrabold text-sky-300">
+            <span className="block text-[10px] text-slate-500">예상 총 매출</span>
+            <span className="text-sm font-extrabold text-sky-700">
               {feasibility.totalRevenueEok.toLocaleString('ko-KR')}억 원
             </span>
           </div>
           <div>
-            <span className="block text-[10px] text-slate-400">토지 + 건축비</span>
-            <span className="text-sm font-bold text-slate-200">
+            <span className="block text-[10px] text-slate-500">토지 + 건축비</span>
+            <span className="text-sm font-bold text-slate-800">
               {(feasibility.landCostEok + feasibility.constructionCostEok).toFixed(1)}억 원
             </span>
           </div>
           <div>
-            <span className="block text-[10px] text-slate-400">금융·간접비(18%)</span>
-            <span className="text-sm font-bold text-slate-300">
+            <span className="block text-[10px] text-slate-500">금융·간접비(18%)</span>
+            <span className="text-sm font-bold text-slate-600">
               {feasibility.indirectAndFinanceCostEok.toLocaleString('ko-KR')}억 원
             </span>
           </div>
           <div>
-            <span className="block text-[10px] text-slate-400">예상 개발 순이익</span>
+            <span className="block text-[10px] text-slate-500">예상 개발 순이익</span>
             <span
               className={`text-base font-black ${
-                feasibility.netProfitEok >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                feasibility.netProfitEok >= 0 ? 'text-emerald-600' : 'text-rose-600'
               }`}
             >
               {feasibility.netProfitEok >= 0 ? '+' : ''}

@@ -45,7 +45,7 @@ interface DetailTabsProps {
 
 type TabKey = 'infra' | 'market' | 'strategy';
 
-const SENTIMENT_COLORS = ['#10B981', '#64748B', '#F43F5E'];
+const SENTIMENT_COLORS = ['#10B981', '#94A3B8', '#F43F5E'];
 
 interface AccordionCardProps {
   title: string;
@@ -67,16 +67,16 @@ function AccordionCard({
   const [open, setOpen] = useState(defaultOpen);
 
   const badgeStyleMap = {
-    emerald: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
-    sky: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
-    amber: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
-    rose: 'border-rose-500/40 bg-rose-500/15 text-rose-300',
-    violet: 'border-violet-500/40 bg-violet-500/15 text-violet-300',
-    slate: 'border-slate-600 bg-slate-800 text-slate-300',
+    emerald: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    sky: 'border-sky-200 bg-sky-50 text-sky-700',
+    amber: 'border-amber-200 bg-amber-50 text-amber-700',
+    rose: 'border-rose-200 bg-rose-50 text-rose-700',
+    violet: 'border-violet-200 bg-violet-50 text-violet-700',
+    slate: 'border-slate-200 bg-slate-100 text-slate-700',
   };
 
   return (
-    <div className="rounded-2xl border border-[#334155] bg-[#1E293B] overflow-hidden">
+    <div className="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-[0_4px_16px_rgba(15,23,42,0.04)]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -84,7 +84,7 @@ function AccordionCard({
       >
         <div className="flex items-center gap-2 min-w-0">
           {icon}
-          <span className="text-xs sm:text-sm font-bold text-white truncate">{title}</span>
+          <span className="text-xs sm:text-sm font-bold text-slate-900 truncate">{title}</span>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           {badge && (
@@ -103,7 +103,7 @@ function AccordionCard({
       </button>
 
       {open && (
-        <div className="px-4 pb-4 pt-2 border-t border-slate-800 space-y-3 animate-fadeIn">
+        <div className="px-4 pb-4 pt-2 border-t border-slate-100 space-y-3 animate-fadeIn">
           {children}
         </div>
       )}
@@ -112,7 +112,7 @@ function AccordionCard({
 }
 
 /**
- * 핵심 숫자 4개 요약 그리드 + 접이식 아코디언 기반 상세 분석 탭
+ * 상업용 라이트 테마: 핵심 숫자 4개 요약 그리드 + 접이식 아코디언 기반 상세 분석 탭
  */
 export default function DetailTabs({ data }: DetailTabsProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('infra');
@@ -130,7 +130,6 @@ export default function DetailTabs({ data }: DetailTabsProps) {
     { key: 'strategy', label: '심리·전략', icon: MessageSquareHeart },
   ];
 
-  // 상단 4대 핵심 지표 계산
   const tradePriceDisplay = data.officialData?.landAvgPerPyeongManwon
     ? `평당 ${data.officialData.landAvgPerPyeongManwon.toLocaleString('ko-KR')}만`
     : data.officialData?.aptTradeAvg84
@@ -142,12 +141,12 @@ export default function DetailTabs({ data }: DetailTabsProps) {
   const jeonseRatioDisplay =
     data.officialData?.jeonseRatioPercent != null
       ? `${data.officialData.jeonseRatioPercent}%`
-      : '—';
+      : '미조회';
 
   const onbidRateDisplay =
     data.officialData?.onbidAuction && data.officialData.onbidAuction.sampleCount > 0
       ? `${data.officialData.onbidAuction.avgMinBidRatePercent}%`
-      : '—';
+      : '내역 없음';
 
   const landZoneDisplay =
     data.officialData?.vworldLandInfo?.landUseZones?.[0] || '상세지번 필요';
@@ -156,34 +155,34 @@ export default function DetailTabs({ data }: DetailTabsProps) {
     <section className="space-y-3">
       {/* 상단 핵심 숫자 4개 요약 그리드 */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div className="rounded-xl border border-[#334155] bg-[#1E293B] p-3">
-          <span className="block text-[11px] font-semibold text-slate-400">실거래 시세</span>
-          <span className="mt-0.5 block text-sm sm:text-base font-extrabold text-emerald-400 tabular-nums truncate">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm">
+          <span className="block text-[11px] font-semibold text-slate-500">실거래 시세</span>
+          <span className="mt-0.5 block text-sm sm:text-base font-extrabold text-emerald-600 tabular-nums truncate">
             {tradePriceDisplay}
           </span>
         </div>
-        <div className="rounded-xl border border-[#334155] bg-[#1E293B] p-3">
-          <span className="block text-[11px] font-semibold text-slate-400">전세가율</span>
-          <span className="mt-0.5 block text-sm sm:text-base font-extrabold text-sky-400 tabular-nums">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm">
+          <span className="block text-[11px] font-semibold text-slate-500">전세가율</span>
+          <span className="mt-0.5 block text-sm sm:text-base font-extrabold text-sky-600 tabular-nums">
             {jeonseRatioDisplay}
           </span>
         </div>
-        <div className="rounded-xl border border-[#334155] bg-[#1E293B] p-3">
-          <span className="block text-[11px] font-semibold text-slate-400">공매 최저가율</span>
-          <span className="mt-0.5 block text-sm sm:text-base font-extrabold text-amber-400 tabular-nums">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm">
+          <span className="block text-[11px] font-semibold text-slate-500">공매 최저가율</span>
+          <span className="mt-0.5 block text-sm sm:text-base font-extrabold text-amber-600 tabular-nums">
             {onbidRateDisplay}
           </span>
         </div>
-        <div className="rounded-xl border border-[#334155] bg-[#1E293B] p-3">
-          <span className="block text-[11px] font-semibold text-slate-400">용도지역</span>
-          <span className="mt-0.5 block text-xs sm:text-sm font-extrabold text-violet-300 truncate">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm">
+          <span className="block text-[11px] font-semibold text-slate-500">용도지역</span>
+          <span className="mt-0.5 block text-xs sm:text-sm font-extrabold text-violet-600 truncate">
             {landZoneDisplay}
           </span>
         </div>
       </div>
 
       {/* 세그먼트 3탭 네비게이션 */}
-      <div className="sticky top-2 z-20 rounded-2xl border border-[#475569] bg-[#0F172A]/95 p-1 backdrop-blur-md shadow-lg">
+      <div className="sticky top-2 z-20 rounded-2xl border border-slate-200/90 bg-white/95 p-1 backdrop-blur-md shadow-[0_6px_20px_rgba(15,23,42,0.06)]">
         <div className="grid grid-cols-3 gap-1">
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -195,8 +194,8 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                 onClick={() => setActiveTab(tab.key)}
                 className={`min-h-[42px] flex items-center justify-center gap-1 rounded-xl py-2 px-1.5 text-xs sm:text-sm font-bold whitespace-nowrap transition ${
                   active
-                    ? 'bg-emerald-500 text-slate-950 shadow-sm'
-                    : 'text-slate-300 hover:text-white'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -210,27 +209,26 @@ export default function DetailTabs({ data }: DetailTabsProps) {
       {/* 탭 1: 정부·지자체 공고 & 미래 인프라 */}
       {activeTab === 'infra' && (
         <div className="space-y-2.5">
-          {/* 브이월드 공간정보 API 실측 용도지역 & 시설 직선거리 */}
           {data.officialData?.vworldLandInfo && (
             <AccordionCard
               title="브이월드 공간정보 · 주변 시설 거리"
               badge={`${data.officialData.vworldLandInfo.nearbyMeasuredFacilities.length}곳 실측`}
               badgeTone="sky"
-              icon={<MapPin className="h-4 w-4 text-sky-400 shrink-0" />}
+              icon={<MapPin className="h-4 w-4 text-sky-600 shrink-0" />}
               defaultOpen
             >
-              <p className="text-[11px] text-slate-400 tabular-nums">
+              <p className="text-[11px] text-slate-500 tabular-nums">
                 {data.officialData.vworldLandInfo.address} ({data.officialData.vworldLandInfo.lat},{' '}
                 {data.officialData.vworldLandInfo.lng})
               </p>
 
               {data.officialData.vworldLandInfo.landUseZones.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-bold text-slate-300">용도지역:</span>
+                  <span className="text-[11px] font-bold text-slate-600">용도지역:</span>
                   {data.officialData.vworldLandInfo.landUseZones.map((zone, i) => (
                     <span
                       key={i}
-                      className="rounded-lg border border-sky-400/40 bg-[#0F172A]/80 px-2 py-0.5 text-[11px] font-bold text-sky-200"
+                      className="rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700"
                     >
                       {zone}
                     </span>
@@ -240,8 +238,8 @@ export default function DetailTabs({ data }: DetailTabsProps) {
 
               {data.officialData.vworldLandInfo.officialLandPricePerPyeongManwon && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-bold text-slate-300">개별공시지가:</span>
-                  <span className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-200 tabular-nums">
+                  <span className="text-[11px] font-bold text-slate-600">개별공시지가:</span>
+                  <span className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 tabular-nums">
                     평당 약{' '}
                     {data.officialData.vworldLandInfo.officialLandPricePerPyeongManwon.toLocaleString(
                       'ko-KR'
@@ -256,18 +254,18 @@ export default function DetailTabs({ data }: DetailTabsProps) {
 
               {data.officialData.vworldLandInfo.regulatoryAlerts && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-bold text-slate-300">규제 점검:</span>
+                  <span className="text-[11px] font-bold text-slate-600">규제 점검:</span>
                   {data.officialData.vworldLandInfo.regulatoryAlerts.length > 0 ? (
                     data.officialData.vworldLandInfo.regulatoryAlerts.map((alert, i) => (
                       <span
                         key={i}
-                        className="rounded-lg border border-rose-500/50 bg-rose-500/20 px-2 py-0.5 text-[11px] font-bold text-rose-200"
+                        className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700"
                       >
                         ⚠️ {alert}
                       </span>
                     ))
                   ) : (
-                    <span className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
+                    <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
                       개발제한·상수원·군사보호 미검출
                     </span>
                   )}
@@ -281,8 +279,8 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                       key={idx}
                       className={`rounded-lg border px-2 py-1 text-[11px] font-semibold tabular-nums ${
                         fac.category === '기피시설'
-                          ? 'border-rose-500/40 bg-rose-500/15 text-rose-200'
-                          : 'border-emerald-500/30 bg-[#0F172A]/80 text-emerald-200'
+                          ? 'border-rose-200 bg-rose-50 text-rose-700'
+                          : 'border-emerald-200 bg-emerald-50 text-emerald-700'
                       }`}
                     >
                       {fac.name} ·{' '}
@@ -296,27 +294,27 @@ export default function DetailTabs({ data }: DetailTabsProps) {
             </AccordionCard>
           )}
 
-          {/* 정부·지자체 공고 타임라인 */}
+          {/* 정부·지자체 공고 타임라인 (기본 접힘) */}
           <AccordionCard
             title="정부·지자체 주요 공고 타임라인"
             badge={`${data.tab1Infra.announcements.length}건`}
             badgeTone="emerald"
-            icon={<FileText className="h-4 w-4 text-emerald-400 shrink-0" />}
+            icon={<FileText className="h-4 w-4 text-emerald-600 shrink-0" />}
           >
             <div className="space-y-2">
               {data.tab1Infra.announcements.map((item, idx) => {
                 const isOpen = openAnnouncementIdx === idx;
                 const impactBadge =
                   item.impact === '긍정'
-                    ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                     : item.impact === '부정'
-                    ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
-                    : 'bg-slate-700/50 text-slate-300 border-slate-600';
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200';
 
                 return (
                   <div
                     key={idx}
-                    className="rounded-xl border border-[#334155] bg-[#0F172A]/80 overflow-hidden"
+                    className="rounded-xl border border-slate-200/80 bg-slate-50 overflow-hidden"
                   >
                     <button
                       type="button"
@@ -325,14 +323,14 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                          <span className="text-slate-400 tabular-nums">{item.date}</span>
-                          <span className="text-slate-600">·</span>
-                          <span className="font-medium text-sky-400">{item.source}</span>
-                          <span className={`rounded border px-1.5 py-0.5 ${impactBadge}`}>
+                          <span className="text-slate-500 tabular-nums">{item.date}</span>
+                          <span className="text-slate-300">·</span>
+                          <span className="font-semibold text-sky-600">{item.source}</span>
+                          <span className={`rounded border px-1.5 py-0.5 font-bold ${impactBadge}`}>
                             {item.impact}
                           </span>
                         </div>
-                        <p className="text-xs font-semibold text-slate-100 leading-snug">
+                        <p className="text-xs font-bold text-slate-900 leading-snug">
                           {item.title}
                         </p>
                       </div>
@@ -344,7 +342,7 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                     </button>
 
                     {isOpen && (
-                      <div className="px-3 pb-3 pt-1 text-xs leading-relaxed text-slate-300 border-t border-slate-800/80">
+                      <div className="px-3 pb-3 pt-2 text-xs leading-relaxed text-slate-700 border-t border-slate-200 bg-white">
                         {item.summary}
                       </div>
                     )}
@@ -359,39 +357,39 @@ export default function DetailTabs({ data }: DetailTabsProps) {
             title="핵심 인프라 추진 현황"
             badge={`${data.tab1Infra.infraItems.length}건`}
             badgeTone="sky"
-            icon={<Train className="h-4 w-4 text-sky-400 shrink-0" />}
+            icon={<Train className="h-4 w-4 text-sky-600 shrink-0" />}
           >
             <div className="space-y-2.5">
               {data.tab1Infra.infraItems.map((infra, idx) => (
                 <div
                   key={idx}
-                  className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3 space-y-1.5"
+                  className="rounded-xl border border-slate-200/80 bg-slate-50 p-3 space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="shrink-0 rounded bg-sky-500/15 border border-sky-500/30 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
+                      <span className="shrink-0 rounded bg-sky-50 border border-sky-200 px-1.5 py-0.5 text-[10px] font-bold text-sky-700">
                         {infra.category}
                       </span>
-                      <span className="text-xs font-bold text-slate-100 truncate">
+                      <span className="text-xs font-bold text-slate-900 truncate">
                         {infra.name}
                       </span>
                     </div>
-                    <span className="shrink-0 text-xs font-bold text-emerald-400 tabular-nums">
+                    <span className="shrink-0 text-xs font-extrabold text-emerald-600 tabular-nums">
                       {infra.progressPercent}%
                     </span>
                   </div>
 
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-400"
+                      className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-500"
                       style={{ width: `${Math.min(100, Math.max(0, infra.progressPercent))}%` }}
                     />
                   </div>
 
-                  <p className="text-[11px] font-medium text-amber-300/90">
+                  <p className="text-[11px] font-semibold text-amber-700">
                     일정: {infra.timeline}
                   </p>
-                  <p className="text-xs text-slate-300 leading-relaxed">{infra.description}</p>
+                  <p className="text-xs text-slate-600 leading-relaxed">{infra.description}</p>
                 </div>
               ))}
             </div>
@@ -409,9 +407,9 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                   ? 'sky'
                   : 'amber'
               }
-              icon={<GraduationCap className="h-4 w-4 text-emerald-400 shrink-0" />}
+              icon={<GraduationCap className="h-4 w-4 text-emerald-600 shrink-0" />}
             >
-              <p className="text-xs text-slate-300 leading-relaxed">
+              <p className="text-xs text-slate-700 leading-relaxed">
                 {data.schoolCapacity.note}
               </p>
             </AccordionCard>
@@ -422,7 +420,6 @@ export default function DetailTabs({ data }: DetailTabsProps) {
       {/* 탭 2: 부동산 시장 데이터 & 수급 비교 */}
       {activeTab === 'market' && (
         <div className="space-y-2.5">
-          {/* 국토부 실거래가 & 인구 추이 */}
           {(data.officialData?.aptTradeAvg84 || data.officialData?.populationTrend) && (
             <AccordionCard
               title="국토부 실거래가 · 인구 순이동"
@@ -432,16 +429,16 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                   : '공식 API'
               }
               badgeTone="emerald"
-              icon={<TrendingUp className="h-4 w-4 text-emerald-400 shrink-0" />}
+              icon={<TrendingUp className="h-4 w-4 text-emerald-600 shrink-0" />}
               defaultOpen
             >
               {data.officialData.aptTradeAvg84 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#0F172A]/80 border border-[#334155] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200/80 p-3">
                   <div>
-                    <span className="block text-[11px] font-bold text-emerald-300">
+                    <span className="block text-[11px] font-bold text-emerald-700">
                       {data.officialData.sourceLabel}
                     </span>
-                    <p className="text-xs text-slate-300 mt-0.5">
+                    <p className="text-xs text-slate-600 mt-0.5">
                       최근 거래 {data.officialData.aptTradeCount}건
                       {data.officialData.aptJeonseAvg84
                         ? ` · 전세 ${formatKoreanPrice(data.officialData.aptJeonseAvg84)}`
@@ -449,12 +446,12 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                     </p>
                   </div>
                   <div className="text-right tabular-nums">
-                    <span className="block text-base font-extrabold text-white">
+                    <span className="block text-base font-extrabold text-slate-900">
                       {tradePriceDisplay}
                     </span>
                     <div className="flex flex-wrap justify-end gap-1 mt-1">
                       {data.officialData.tradeVolumeChangePercent != null && (
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
+                        <span className="rounded bg-sky-50 border border-sky-200 px-1.5 py-0.5 text-[10px] font-bold text-sky-700">
                           거래량{' '}
                           {data.officialData.tradeVolumeChangePercent >= 0
                             ? `+${data.officialData.tradeVolumeChangePercent}`
@@ -463,7 +460,7 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                         </span>
                       )}
                       {data.officialData.aging20PlusRatioPercent != null && (
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-violet-300">
+                        <span className="rounded bg-violet-50 border border-violet-200 px-1.5 py-0.5 text-[10px] font-bold text-violet-700">
                           20년+ 노후 {data.officialData.aging20PlusRatioPercent}%
                         </span>
                       )}
@@ -473,19 +470,19 @@ export default function DetailTabs({ data }: DetailTabsProps) {
               )}
 
               {data.officialData.populationTrend && (
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-200">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
                   <span
                     className={`rounded-md px-2 py-0.5 text-[10px] font-bold border ${
                       data.officialData.populationTrend.status === '유입'
-                        ? 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                         : data.officialData.populationTrend.status === '유출'
-                        ? 'border-rose-400/40 bg-rose-500/20 text-rose-200'
-                        : 'border-slate-500/40 bg-slate-700/40 text-slate-300'
+                        ? 'border-rose-200 bg-rose-50 text-rose-700'
+                        : 'border-slate-200 bg-slate-100 text-slate-700'
                     }`}
                   >
                     인구 순이동: {data.officialData.populationTrend.status}
                   </span>
-                  <span className="text-[11px] text-slate-300">
+                  <span className="text-[11px] text-slate-600">
                     {data.officialData.populationTrend.note}
                   </span>
                 </div>
@@ -493,20 +490,17 @@ export default function DetailTabs({ data }: DetailTabsProps) {
             </AccordionCard>
           )}
 
-          {/* 5대 미래가치 선행지표 */}
           {(data.officialData?.futureIndicators ||
             data.officialData?.vworldLandInfo?.urbanPlanSummary) && (
             <AccordionCard
               title="5대 미래가치 선행지표 (인허가·미분양·도시계획)"
-              badge={
-                data.officialData.futureIndicators?.supplyPressureStatus || '공식 실측'
-              }
+              badge={data.officialData.futureIndicators?.supplyPressureStatus || '공식 실측'}
               badgeTone="sky"
-              icon={<Sparkles className="h-4 w-4 text-sky-400 shrink-0" />}
+              icon={<Sparkles className="h-4 w-4 text-sky-600 shrink-0" />}
             >
               <div className="flex flex-wrap gap-1.5 text-[11px]">
                 {data.officialData.vworldLandInfo?.urbanPlanSummary && (
-                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-1 text-emerald-200 font-semibold">
+                  <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-emerald-700 font-semibold">
                     도시계획:{' '}
                     {data.officialData.vworldLandInfo.urbanPlanSummary.highlights
                       .slice(0, 2)
@@ -514,18 +508,18 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                   </span>
                 )}
                 {data.officialData.futureIndicators?.recentPermitCount != null && (
-                  <span className="rounded-md border border-cyan-400/40 bg-cyan-500/15 px-2 py-1 text-cyan-200 font-semibold">
+                  <span className="rounded-md border border-cyan-200 bg-cyan-50 px-2 py-1 text-cyan-700 font-semibold">
                     인허가 {data.officialData.futureIndicators.recentPermitCount}건 (
                     {data.officialData.futureIndicators.supplyPressureStatus || '보통'})
                   </span>
                 )}
                 {data.officialData.futureIndicators?.unsoldHousingNote && (
-                  <span className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-1 text-amber-200 font-semibold">
+                  <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-amber-700 font-semibold">
                     {data.officialData.futureIndicators.unsoldHousingNote}
                   </span>
                 )}
                 {data.officialData.futureIndicators?.factoryRegistryNote && (
-                  <span className="rounded-md border border-violet-400/40 bg-violet-500/15 px-2 py-1 text-violet-200 font-semibold">
+                  <span className="rounded-md border border-violet-200 bg-violet-50 px-2 py-1 text-violet-700 font-semibold">
                     {data.officialData.futureIndicators.factoryRegistryNote}
                   </span>
                 )}
@@ -533,7 +527,6 @@ export default function DetailTabs({ data }: DetailTabsProps) {
             </AccordionCard>
           )}
 
-          {/* 캠코 온비드 공매 */}
           {data.officialData?.onbidAuction && (
             <AccordionCard
               title="캠코 온비드 공매 감정평가 · 최저입찰가"
@@ -543,22 +536,22 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                   : '내역 없음'
               }
               badgeTone="amber"
-              icon={<Gavel className="h-4 w-4 text-amber-400 shrink-0" />}
+              icon={<Gavel className="h-4 w-4 text-amber-600 shrink-0" />}
             >
-              <p className="text-xs text-slate-200">
+              <p className="text-xs text-slate-700">
                 {data.officialData.onbidAuction.summaryNote}
               </p>
               {data.officialData.onbidAuction.sampleCount > 0 && (
                 <>
                   <div className="flex flex-wrap gap-1.5 text-[11px]">
-                    <span className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-amber-200 font-semibold tabular-nums">
+                    <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-amber-700 font-semibold tabular-nums">
                       최저가율 {data.officialData.onbidAuction.avgMinBidRatePercent}%
                     </span>
-                    <span className="rounded-md border border-slate-600 bg-slate-800/80 px-2 py-0.5 text-slate-200 font-semibold tabular-nums">
+                    <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-slate-700 font-semibold tabular-nums">
                       평균 유찰 {data.officialData.onbidAuction.avgFailedCount}회
                     </span>
                     {data.officialData.onbidAuction.appraisalPricePerPyeong != null && (
-                      <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-emerald-200 font-semibold tabular-nums">
+                      <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-700 font-semibold tabular-nums">
                         감정 평당{' '}
                         {data.officialData.onbidAuction.appraisalPricePerPyeong.toLocaleString(
                           'ko-KR'
@@ -572,12 +565,12 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                       {data.officialData.onbidAuction.sampleItems.map((item, idx) => (
                         <div
                           key={`${item.name}-${idx}`}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#0F172A]/80 px-2.5 py-2 text-[11px]"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px]"
                         >
-                          <span className="font-medium text-slate-200 truncate max-w-[220px]">
+                          <span className="font-semibold text-slate-800 truncate max-w-[220px]">
                             {item.name} {item.address ? `(${item.address})` : ''}
                           </span>
-                          <span className="text-amber-200 font-semibold tabular-nums">
+                          <span className="text-amber-700 font-bold tabular-nums">
                             최저 {item.minBidManwon.toLocaleString('ko-KR')}만 ({item.minBidRatePercent}
                             %, 유찰 {item.failedCount}회)
                           </span>
@@ -590,18 +583,17 @@ export default function DetailTabs({ data }: DetailTabsProps) {
             </AccordionCard>
           )}
 
-          {/* 공식 수치 기반 고정 채점 반영 내역 (deterministicNotes) */}
           {data.officialData?.deterministicNotes &&
             data.officialData.deterministicNotes.length > 0 && (
               <AccordionCard
                 title="공식 수치 고정 채점 반영 내역"
                 badge={`${data.officialData.deterministicNotes.length}항목`}
                 badgeTone="emerald"
-                icon={<Layers className="h-4 w-4 text-emerald-400 shrink-0" />}
+                icon={<Layers className="h-4 w-4 text-emerald-600 shrink-0" />}
               >
                 <ul className="space-y-1.5">
                   {data.officialData.deterministicNotes.map((note, idx) => (
-                    <li key={idx} className="text-xs text-slate-300 leading-snug">
+                    <li key={idx} className="text-xs text-slate-700 leading-snug">
                       • {note}
                     </li>
                   ))}
@@ -609,32 +601,31 @@ export default function DetailTabs({ data }: DetailTabsProps) {
               </AccordionCard>
             )}
 
-          {/* 행정구역 경계 밖 실질 경쟁 생활권 비교 */}
           {data.crossBorderCompetitors && data.crossBorderCompetitors.length > 0 && (
             <AccordionCard
               title="인접 시·군 실질 경쟁 생활권 비교"
               badge={`${data.crossBorderCompetitors.length}곳`}
               badgeTone="sky"
-              icon={<Compass className="h-4 w-4 text-sky-400 shrink-0" />}
+              icon={<Compass className="h-4 w-4 text-sky-600 shrink-0" />}
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {data.crossBorderCompetitors.map((comp, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3 space-y-1"
+                    className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="text-[10px] font-bold text-sky-400">
+                        <span className="text-[10px] font-bold text-sky-600">
                           {comp.regionName} ({comp.distanceNote})
                         </span>
-                        <p className="text-xs font-bold text-white">{comp.complexName}</p>
+                        <p className="text-xs font-bold text-slate-900">{comp.complexName}</p>
                       </div>
-                      <span className="shrink-0 text-xs font-extrabold text-amber-300 tabular-nums">
+                      <span className="shrink-0 text-xs font-extrabold text-amber-600 tabular-nums">
                         {formatKoreanPrice(comp.price84)}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-300 leading-snug">
+                    <p className="text-[11px] text-slate-600 leading-snug">
                       {comp.competitiveness}
                     </p>
                   </div>
@@ -643,35 +634,34 @@ export default function DetailTabs({ data }: DetailTabsProps) {
             </AccordionCard>
           )}
 
-          {/* 인근 비교 단지 분양가/실거래가 */}
           <AccordionCard
             title="인근 비교 단지 분양가 · 실거래가"
             badge={`${data.tab2Market.nearbyComplexes.length}개 단지`}
             badgeTone="slate"
-            icon={<Building className="h-4 w-4 text-slate-300 shrink-0" />}
+            icon={<Building className="h-4 w-4 text-slate-600 shrink-0" />}
           >
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-600 leading-relaxed">
               {data.tab2Market.recentCompetitionSummary}
             </p>
             <div className="space-y-2">
               {data.tab2Market.nearbyComplexes.map((cx, idx) => (
                 <div
                   key={idx}
-                  className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3 space-y-2"
+                  className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-xs sm:text-sm font-bold text-slate-100">{cx.name}</p>
-                      <p className="text-[11px] text-slate-400">{cx.location}</p>
+                      <p className="text-xs sm:text-sm font-bold text-slate-900">{cx.name}</p>
+                      <p className="text-[11px] text-slate-500">{cx.location}</p>
                     </div>
-                    <span className="shrink-0 rounded-full border border-slate-600 bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+                    <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">
                       {cx.status}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 pt-1.5 border-t border-slate-800 text-xs">
+                  <div className="grid grid-cols-3 gap-2 pt-1.5 border-t border-slate-200 text-xs">
                     <div>
-                      <span className="block text-[10px] text-slate-400">
+                      <span className="block text-[10px] text-slate-500">
                         {data.propertyType === 'villa'
                           ? '전용 59㎡'
                           : data.propertyType === 'officetel'
@@ -682,19 +672,19 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                           ? '전용 84㎡'
                           : '기준 가격'}
                       </span>
-                      <span className="font-bold text-emerald-400 tabular-nums">
+                      <span className="font-bold text-emerald-600 tabular-nums">
                         {formatKoreanPrice(cx.price84)}
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[10px] text-slate-400">전용 59㎡</span>
-                      <span className="font-semibold text-slate-200 tabular-nums">
+                      <span className="block text-[10px] text-slate-500">전용 59㎡</span>
+                      <span className="font-semibold text-slate-800 tabular-nums">
                         {formatKoreanPrice(cx.price59)}
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[10px] text-slate-400">경쟁률</span>
-                      <span className="font-medium text-amber-300">{cx.competitionRate}</span>
+                      <span className="block text-[10px] text-slate-500">경쟁률</span>
+                      <span className="font-semibold text-amber-600">{cx.competitionRate}</span>
                     </div>
                   </div>
                 </div>
@@ -702,34 +692,33 @@ export default function DetailTabs({ data }: DetailTabsProps) {
             </div>
           </AccordionCard>
 
-          {/* 입주물량 vs 적정 수요 & 미분양 추이 차트 */}
           <AccordionCard
             title="향후 3년 입주물량 · 시군 미분양 차트"
             badge="수급 그래프"
             badgeTone="violet"
-            icon={<BarChart3 className="h-4 w-4 text-violet-400 shrink-0" />}
+            icon={<BarChart3 className="h-4 w-4 text-violet-600 shrink-0" />}
           >
             <div className="space-y-4">
               <div>
-                <span className="block text-xs font-bold text-slate-200 mb-2">
+                <span className="block text-xs font-bold text-slate-800 mb-2">
                   향후 3년 연도별 입주 물량 vs 적정 수요
                 </span>
-                <div className="h-52 w-full rounded-xl border border-[#334155] bg-[#0F172A]/70 p-2">
+                <div className="h-52 w-full rounded-xl border border-slate-200 bg-slate-50 p-2">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={data.tab2Market.supplyForecast}
                       margin={{ top: 8, right: 8, left: -14, bottom: 0 }}
                     >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                      <XAxis dataKey="year" tick={{ fill: '#94A3B8', fontSize: 11 }} />
-                      <YAxis tick={{ fill: '#94A3B8', fontSize: 10 }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                      <XAxis dataKey="year" tick={{ fill: '#475569', fontSize: 11 }} />
+                      <YAxis tick={{ fill: '#475569', fontSize: 10 }} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: '#0F172A',
-                          borderColor: '#334155',
+                          backgroundColor: '#FFFFFF',
+                          borderColor: '#E2E8F0',
                           borderRadius: '10px',
                           fontSize: '12px',
-                          color: '#F8FAFC',
+                          color: '#0F172A',
                         }}
                         formatter={(value) => [`${Number(value).toLocaleString('ko-KR')}세대`]}
                       />
@@ -752,10 +741,10 @@ export default function DetailTabs({ data }: DetailTabsProps) {
               </div>
 
               <div>
-                <span className="block text-xs font-bold text-slate-200 mb-2">
+                <span className="block text-xs font-bold text-slate-800 mb-2">
                   시·군 단위 미분양 물량 추이
                 </span>
-                <div className="h-44 w-full rounded-xl border border-[#334155] bg-[#0F172A]/70 p-2">
+                <div className="h-44 w-full rounded-xl border border-slate-200 bg-slate-50 p-2">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart
                       data={data.tab2Market.unsoldStats}
@@ -763,20 +752,20 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                     >
                       <defs>
                         <linearGradient id="unsoldGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#F43F5E" stopOpacity={0.45} />
+                          <stop offset="5%" stopColor="#F43F5E" stopOpacity={0.35} />
                           <stop offset="95%" stopColor="#F43F5E" stopOpacity={0.02} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                      <XAxis dataKey="period" tick={{ fill: '#94A3B8', fontSize: 10 }} />
-                      <YAxis tick={{ fill: '#94A3B8', fontSize: 10 }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                      <XAxis dataKey="period" tick={{ fill: '#475569', fontSize: 10 }} />
+                      <YAxis tick={{ fill: '#475569', fontSize: 10 }} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: '#0F172A',
-                          borderColor: '#334155',
+                          backgroundColor: '#FFFFFF',
+                          borderColor: '#E2E8F0',
                           borderRadius: '10px',
                           fontSize: '12px',
-                          color: '#F8FAFC',
+                          color: '#0F172A',
                         }}
                         formatter={(value) => [
                           `${Number(value).toLocaleString('ko-KR')}세대`,
@@ -786,7 +775,7 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                       <Area
                         type="monotone"
                         dataKey="count"
-                        stroke="#F43F5E"
+                        stroke="#E11D48"
                         strokeWidth={2}
                         fill="url(#unsoldGrad)"
                       />
@@ -802,12 +791,11 @@ export default function DetailTabs({ data }: DetailTabsProps) {
       {/* 탭 3: 시장 심리 & 사업성 전략 제언 */}
       {activeTab === 'strategy' && (
         <div className="space-y-2.5">
-          {/* 심리 분포 도넛 차트 & 키워드 태그 */}
           <AccordionCard
             title="실시간 뉴스·커뮤니티 시장 심리"
             badge={`긍정 ${data.tab3Strategy.sentiment.positive}%`}
             badgeTone="emerald"
-            icon={<MessageSquareHeart className="h-4 w-4 text-emerald-400 shrink-0" />}
+            icon={<MessageSquareHeart className="h-4 w-4 text-emerald-600 shrink-0" />}
             defaultOpen
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
@@ -823,6 +811,7 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                       innerRadius={40}
                       outerRadius={62}
                       paddingAngle={3}
+                      isAnimationActive={false}
                     >
                       {sentimentData.map((entry, idx) => (
                         <Cell
@@ -833,11 +822,11 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                     </Pie>
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: '#0F172A',
-                        borderColor: '#334155',
+                        backgroundColor: '#FFFFFF',
+                        borderColor: '#E2E8F0',
                         borderRadius: '10px',
                         fontSize: '12px',
-                        color: '#F8FAFC',
+                        color: '#0F172A',
                       }}
                       formatter={(value) => [`${value}%`]}
                     />
@@ -847,19 +836,19 @@ export default function DetailTabs({ data }: DetailTabsProps) {
               </div>
 
               <div className="space-y-2">
-                <span className="text-xs font-semibold text-slate-300">핵심 여론 키워드</span>
+                <span className="text-xs font-bold text-slate-700">핵심 여론 키워드</span>
                 <div className="flex flex-wrap gap-1.5">
                   {data.tab3Strategy.keywords.map((kw, idx) => {
                     const toneStyle =
                       kw.tone === 'positive'
-                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                         : kw.tone === 'negative'
-                        ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
-                        : 'border-slate-600 bg-slate-800 text-slate-300';
+                        ? 'border-rose-200 bg-rose-50 text-rose-700'
+                        : 'border-slate-200 bg-slate-100 text-slate-700';
                     return (
                       <span
                         key={idx}
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${toneStyle}`}
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${toneStyle}`}
                       >
                         #{kw.text}
                       </span>
@@ -870,38 +859,37 @@ export default function DetailTabs({ data }: DetailTabsProps) {
             </div>
           </AccordionCard>
 
-          {/* 핵심 기회 요인 vs 리스크 요인 */}
           <AccordionCard
             title="핵심 기회 요인 vs 리스크 요인"
             badge={`기회 ${data.tab3Strategy.opportunities.length} · 리스크 ${data.tab3Strategy.risks.length}`}
             badgeTone="slate"
-            icon={<ShieldAlert className="h-4 w-4 text-rose-400 shrink-0" />}
+            icon={<ShieldAlert className="h-4 w-4 text-rose-600 shrink-0" />}
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="rounded-xl border border-emerald-500/30 bg-[#0F172A]/70 p-3 space-y-2">
-                <div className="flex items-center gap-1.5 text-emerald-400">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2">
+                <div className="flex items-center gap-1.5 text-emerald-700">
                   <CheckCircle2 className="h-4 w-4" />
                   <h4 className="text-xs font-bold">기회 요인</h4>
                 </div>
-                <ul className="space-y-1.5 text-xs text-slate-300 leading-relaxed">
+                <ul className="space-y-1.5 text-xs text-slate-700 leading-relaxed">
                   {data.tab3Strategy.opportunities.map((op, idx) => (
                     <li key={idx} className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                       <span>{op}</span>
                     </li>
                   ))}
                 </ul>
               </div>
 
-              <div className="rounded-xl border border-rose-500/30 bg-[#0F172A]/70 p-3 space-y-2">
-                <div className="flex items-center gap-1.5 text-rose-400">
+              <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3 space-y-2">
+                <div className="flex items-center gap-1.5 text-rose-700">
                   <AlertTriangle className="h-4 w-4" />
                   <h4 className="text-xs font-bold">리스크 요인</h4>
                 </div>
-                <ul className="space-y-1.5 text-xs text-slate-300 leading-relaxed">
+                <ul className="space-y-1.5 text-xs text-slate-700 leading-relaxed">
                   {data.tab3Strategy.risks.map((rk, idx) => (
                     <li key={idx} className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-400" />
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
                       <span>{rk}</span>
                     </li>
                   ))}
@@ -910,31 +898,30 @@ export default function DetailTabs({ data }: DetailTabsProps) {
             </div>
           </AccordionCard>
 
-          {/* AI 사업성 · 분양 전략 제언 */}
           <AccordionCard
             title="AI 사업성 · 분양 전략 제언"
             badge="분양가·타이밍"
             badgeTone="amber"
-            icon={<Lightbulb className="h-4 w-4 text-amber-400 shrink-0" />}
+            icon={<Lightbulb className="h-4 w-4 text-amber-600 shrink-0" />}
           >
             <div className="space-y-2 text-xs">
-              <div className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3">
-                <span className="block font-bold text-emerald-400 mb-1">1. 권장 분양가 밴드</span>
-                <p className="text-slate-200 leading-relaxed">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <span className="block font-bold text-emerald-700 mb-1">1. 권장 분양가 밴드</span>
+                <p className="text-slate-700 leading-relaxed">
                   {data.tab3Strategy.strategy.recommendedPriceBand}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3">
-                <span className="block font-bold text-sky-400 mb-1">2. 최적 분양 타이밍</span>
-                <p className="text-slate-200 leading-relaxed">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <span className="block font-bold text-sky-700 mb-1">2. 최적 분양 타이밍</span>
+                <p className="text-slate-700 leading-relaxed">
                   {data.tab3Strategy.strategy.optimalTiming}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3">
-                <span className="block font-bold text-amber-400 mb-1">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <span className="block font-bold text-amber-700 mb-1">
                   3. 금융 · 상품 특화 조건
                 </span>
-                <p className="text-slate-200 leading-relaxed">
+                <p className="text-slate-700 leading-relaxed">
                   {data.tab3Strategy.strategy.productAndFinance}
                 </p>
               </div>

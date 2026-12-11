@@ -33,9 +33,9 @@ export function getScoreGradeInfo(totalScore: number): {
     return {
       grade: '최우수',
       description: '흥행 유력 시장',
-      colorClass: 'text-emerald-400',
-      bgClass: 'bg-emerald-500/15',
-      borderClass: 'border-emerald-500/40',
+      colorClass: 'text-emerald-700',
+      bgClass: 'bg-emerald-50',
+      borderClass: 'border-emerald-200',
       hexColor: '#10B981',
     };
   }
@@ -43,29 +43,29 @@ export function getScoreGradeInfo(totalScore: number): {
     return {
       grade: '양호',
       description: '선별적 청약 흥행',
-      colorClass: 'text-sky-400',
-      bgClass: 'bg-sky-500/15',
-      borderClass: 'border-sky-500/40',
-      hexColor: '#38BDF8',
+      colorClass: 'text-sky-700',
+      bgClass: 'bg-sky-50',
+      borderClass: 'border-sky-200',
+      hexColor: '#0284C7',
     };
   }
   if (totalScore >= 50) {
     return {
       grade: '조건부',
       description: '가격 민감형 시장',
-      colorClass: 'text-amber-400',
-      bgClass: 'bg-amber-500/15',
-      borderClass: 'border-amber-500/40',
-      hexColor: '#F59E0B',
+      colorClass: 'text-amber-700',
+      bgClass: 'bg-amber-50',
+      borderClass: 'border-amber-200',
+      hexColor: '#D97706',
     };
   }
   return {
     grade: '고위험',
     description: '공급 과잉/미분양 경계',
-    colorClass: 'text-rose-400',
-    bgClass: 'bg-rose-500/15',
-    borderClass: 'border-rose-500/40',
-    hexColor: '#F43F5E',
+    colorClass: 'text-rose-700',
+    bgClass: 'bg-rose-50',
+    borderClass: 'border-rose-200',
+    hexColor: '#E11D48',
   };
 }
 

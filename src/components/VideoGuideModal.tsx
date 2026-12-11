@@ -202,19 +202,19 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5"
+      className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label="랜드 인사이트 동영상 사용법"
     >
-      <div className="w-full max-w-3xl rounded-2xl border border-[#475569] bg-[#0F172A] shadow-2xl overflow-hidden flex flex-col max-h-[94dvh]">
+      <div className="w-full max-w-3xl rounded-2xl border border-slate-200 bg-slate-50 shadow-2xl overflow-hidden flex flex-col max-h-[94dvh]">
         {/* 헤더 */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#334155] bg-[#1E293B] px-4 py-3">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
           <div>
-            <h2 className="text-base sm:text-lg font-extrabold text-white">
+            <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
               랜드 인사이트 · 음성 동영상 사용법 (TTS Pro)
             </h2>
-            <p className="text-xs text-slate-300">
+            <p className="text-xs text-slate-600">
               어르신이 놓치기 쉬운 핵심 기능을 아나운서 목소리로 직접 보여드립니다
             </p>
           </div>
@@ -222,7 +222,7 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="rounded-xl border border-[#475569] bg-[#0F172A] p-2 text-slate-300 hover:text-white"
+            className="rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-600 hover:text-slate-900"
           >
             <X className="h-5 w-5" />
           </button>
@@ -247,7 +247,7 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
         {/* 본문 스크롤 */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
           {/* 동영상 스크린 영역 */}
-          <div className="relative w-full h-[280px] sm:h-[380px] rounded-2xl border border-[#334155] bg-[#020617] overflow-hidden select-none">
+          <div className="relative w-full h-[280px] sm:h-[380px] rounded-2xl border border-slate-200 bg-[#020617] overflow-hidden select-none">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               key={chapter.id}
@@ -260,10 +260,10 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
 
             {/* 상단 챕터 배지 */}
             <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
-              <span className="rounded-lg bg-slate-950/85 border border-emerald-400/50 px-3 py-1 text-xs sm:text-sm font-extrabold text-emerald-300 shadow">
+              <span className="rounded-lg bg-slate-100/85 border border-emerald-200 px-3 py-1 text-xs sm:text-sm font-extrabold text-emerald-700 shadow">
                 {chapter.title}
               </span>
-              <span className="rounded-lg bg-slate-950/85 border border-slate-600 px-2.5 py-1 text-xs font-bold text-slate-200 tabular-nums">
+              <span className="rounded-lg bg-slate-100/85 border border-slate-300 px-2.5 py-1 text-xs font-bold text-slate-800 tabular-nums">
                 {chapterIdx + 1} / {GUIDE_CHAPTERS.length}
               </span>
             </div>
@@ -291,12 +291,12 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
               <button
                 type="button"
                 onClick={togglePlay}
-                className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/20 hover:bg-slate-950/10 transition group"
+                className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-100/20 hover:bg-slate-100/10 transition group"
               >
                 <span className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-slate-950 shadow-xl group-hover:scale-105 transition">
                   <Play className="h-8 w-8 ml-1 fill-current" />
                 </span>
-                <span className="rounded-xl bg-slate-950/90 border border-emerald-400/50 px-4 py-1.5 text-sm sm:text-base font-extrabold text-white">
+                <span className="rounded-xl bg-white/40 border border-emerald-200 px-4 py-1.5 text-sm sm:text-base font-extrabold text-slate-900">
                   누르시면 목소리와 화면이 함께 재생됩니다
                 </span>
               </button>
@@ -304,21 +304,21 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
 
             {/* 하단 큰 자막 바 */}
             <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-4 pt-8 pb-3 pointer-events-none">
-              <p className="text-sm sm:text-base font-bold text-white leading-snug text-center drop-shadow">
+              <p className="text-sm sm:text-base font-bold text-slate-900 leading-snug text-center drop-shadow">
                 {chapter.subtitle}
               </p>
             </div>
           </div>
 
           {/* 핵심 꿀팁 배너 */}
-          <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-amber-200">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-amber-800">
             💡 {chapter.keyTip}
           </div>
 
           {/* 동영상 재생 컨트롤 & 타임라인 */}
-          <div className="rounded-xl border border-[#334155] bg-[#1E293B] p-3 space-y-2.5">
+          <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-300 tabular-nums w-10">
+              <span className="text-xs font-bold text-slate-600 tabular-nums w-10">
                 {formatSec(currentTime)}
               </span>
               <input
@@ -330,7 +330,7 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
                 className="flex-1 h-2 rounded-lg bg-slate-700 cursor-pointer accent-emerald-500"
                 aria-label="재생 위치"
               />
-              <span className="text-xs font-bold text-slate-400 tabular-nums w-10 text-right">
+              <span className="text-xs font-bold text-slate-500 tabular-nums w-10 text-right">
                 {formatSec(duration)}
               </span>
             </div>
@@ -341,7 +341,7 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
                   type="button"
                   onClick={() => playChapter(Math.max(0, chapterIdx - 1))}
                   disabled={chapterIdx === 0}
-                  className="min-h-[40px] inline-flex items-center gap-1 rounded-xl border border-[#475569] bg-[#0F172A] px-3 py-1.5 text-xs font-bold text-slate-200 disabled:opacity-40"
+                  className="min-h-[40px] inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 disabled:opacity-40"
                 >
                   <ChevronLeft className="h-4 w-4" />
                   이전 장
@@ -369,7 +369,7 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
                     playChapter(Math.min(GUIDE_CHAPTERS.length - 1, chapterIdx + 1))
                   }
                   disabled={chapterIdx === GUIDE_CHAPTERS.length - 1}
-                  className="min-h-[40px] inline-flex items-center gap-1 rounded-xl border border-[#475569] bg-[#0F172A] px-3 py-1.5 text-xs font-bold text-slate-200 disabled:opacity-40"
+                  className="min-h-[40px] inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 disabled:opacity-40"
                 >
                   다음 장
                   <ChevronRight className="h-4 w-4" />
@@ -380,7 +380,7 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
                 <button
                   type="button"
                   onClick={() => playChapter(0)}
-                  className="min-h-[40px] inline-flex items-center gap-1 rounded-xl border border-[#475569] bg-[#0F172A] px-2.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
+                  className="min-h-[40px] inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   처음부터
@@ -389,12 +389,12 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
                   type="button"
                   onClick={() => setIsMuted((m) => !m)}
                   aria-label={isMuted ? '소리 켜기' : '음소거'}
-                  className="min-h-[40px] rounded-xl border border-[#475569] bg-[#0F172A] p-2 text-slate-200 hover:text-white"
+                  className="min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-800 hover:text-slate-900"
                 >
                   {isMuted ? (
-                    <VolumeX className="h-4 w-4 text-rose-400" />
+                    <VolumeX className="h-4 w-4 text-rose-600" />
                   ) : (
-                    <Volume2 className="h-4 w-4 text-emerald-400" />
+                    <Volume2 className="h-4 w-4 text-emerald-600" />
                   )}
                 </button>
               </div>
@@ -413,7 +413,7 @@ export default function VideoGuideModal({ isOpen, onClose }: VideoGuideModalProp
                   className={`min-h-[42px] rounded-xl border px-2 py-2 text-xs font-extrabold transition ${
                     active
                       ? 'border-emerald-400 bg-emerald-500 text-slate-950'
-                      : 'border-[#334155] bg-[#1E293B] text-slate-200 hover:border-slate-500'
+                      : 'border-slate-200 bg-white text-slate-800 hover:border-slate-500'
                   }`}
                 >
                   {c.shortTitle}

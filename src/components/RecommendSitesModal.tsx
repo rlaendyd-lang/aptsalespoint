@@ -236,17 +236,17 @@ function SiteLandHelper({
   };
 
   return (
-    <div className="mt-2 space-y-4 rounded-2xl border border-amber-400/40 bg-[#0F172A]/90 p-4">
+    <div className="mt-2 space-y-4 rounded-2xl border border-amber-200 bg-slate-50 p-4">
       {/* 1. 적정 땅값 계산기 */}
       <div className="space-y-3">
-        <h4 className="text-base font-extrabold text-amber-300 flex items-center gap-1.5">
+        <h4 className="text-base font-extrabold text-amber-700 flex items-center gap-1.5">
           <Calculator className="h-4 w-4" />
           <span>이 후보지 적정 땅값 계산기 (실거래 매입 기준)</span>
         </h4>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div className="space-y-1">
-            <label className="block text-xs font-bold text-slate-300">
+            <label className="block text-xs font-bold text-slate-600">
               예상 {getPropertyTypeMeta(propertyType).recommendedPriceTitle} (만원)
             </label>
             <input
@@ -258,15 +258,15 @@ function SiteLandHelper({
                 const digits = e.target.value.replace(/[^0-9]/g, '');
                 setTargetPrice84(digits ? Number(digits) : 0);
               }}
-              className="w-full min-h-[44px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-2 text-base font-bold text-white tabular-nums"
+              className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-base font-bold text-slate-900 tabular-nums"
             />
-            <span className="block text-xs text-amber-300 font-semibold">
+            <span className="block text-xs text-amber-700 font-semibold">
               = {formatKoreanPrice(targetPrice84)}원
             </span>
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-bold text-slate-300">
+            <label className="block text-xs font-bold text-slate-600">
               용적률 (%)
             </label>
             <div className="flex gap-1">
@@ -278,7 +278,7 @@ function SiteLandHelper({
                   className={`flex-1 min-h-[44px] rounded-xl border text-sm font-bold tabular-nums ${
                     farPercent === v
                       ? 'border-amber-400 bg-amber-500 text-slate-950 font-extrabold'
-                      : 'border-[#475569] bg-[#1E293B] text-slate-200'
+                      : 'border-slate-200 bg-white text-slate-800'
                   }`}
                 >
                   {v}%
@@ -288,7 +288,7 @@ function SiteLandHelper({
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-bold text-slate-300">
+            <label className="block text-xs font-bold text-slate-600">
               지주 요구 땅값 (평당 만원)
             </label>
             <input
@@ -300,7 +300,7 @@ function SiteLandHelper({
                 const digits = e.target.value.replace(/[^0-9]/g, '');
                 setAskingPerPyeong(digits ? Number(digits) : 0);
               }}
-              className="w-full min-h-[44px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-2 text-base font-bold text-white tabular-nums"
+              className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-base font-bold text-slate-900 tabular-nums"
             />
           </div>
         </div>
@@ -308,7 +308,7 @@ function SiteLandHelper({
         {/* 기부채납 비율 & 인허가 기간(금융이자) 실전 옵션 */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div className="space-y-1">
-            <label className="block text-xs font-bold text-slate-300">
+            <label className="block text-xs font-bold text-slate-600">
               기부채납 비율 (도로·공원 등 제외)
             </label>
             <div className="flex gap-1">
@@ -320,7 +320,7 @@ function SiteLandHelper({
                   className={`flex-1 min-h-[40px] rounded-xl border text-xs font-bold tabular-nums ${
                     donationRatePercent === rate
                       ? 'border-sky-400 bg-sky-500 text-slate-950 font-extrabold'
-                      : 'border-[#475569] bg-[#1E293B] text-slate-200'
+                      : 'border-slate-200 bg-white text-slate-800'
                   }`}
                 >
                   {rate}% (가용 {100 - rate}%)
@@ -330,7 +330,7 @@ function SiteLandHelper({
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-bold text-slate-300">
+            <label className="block text-xs font-bold text-slate-600">
               인허가·사업기간 (금융이자 반영)
             </label>
             <div className="flex gap-1">
@@ -342,7 +342,7 @@ function SiteLandHelper({
                   className={`flex-1 min-h-[40px] rounded-xl border text-xs font-bold tabular-nums ${
                     projectYears === yr
                       ? 'border-violet-400 bg-violet-500 text-slate-950 font-extrabold'
-                      : 'border-[#475569] bg-[#1E293B] text-slate-200'
+                      : 'border-slate-200 bg-white text-slate-800'
                   }`}
                 >
                   {yr}년
@@ -355,21 +355,21 @@ function SiteLandHelper({
         <div
           className={`rounded-xl border-2 p-3.5 space-y-2 ${
             valuation.verdict === '추천'
-              ? 'border-emerald-400 bg-emerald-500/15'
+              ? 'border-emerald-400 bg-emerald-50'
               : valuation.verdict === '협상필요'
-              ? 'border-amber-400 bg-amber-500/15'
-              : 'border-rose-400 bg-rose-500/15'
+              ? 'border-amber-400 bg-amber-50'
+              : 'border-rose-400 bg-rose-50'
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="block text-xs font-bold text-slate-200">
+              <span className="block text-xs font-bold text-slate-800">
                 사업성 확보 최대 땅값 (평당 상한선)
               </span>
-              <span className="text-2xl font-black text-white tabular-nums">
+              <span className="text-2xl font-black text-slate-900 tabular-nums">
                 평당 {valuation.maxLandPricePerPyeong.toLocaleString('ko-KR')}만 원
               </span>
-              <span className="block text-[11px] text-slate-300 tabular-nums">
+              <span className="block text-[11px] text-slate-600 tabular-nums">
                 (기부채납 제외 가용 {valuation.usableLandRatePercent}% · 금융이자 -{valuation.financeCostImpactPercent}% 반영)
               </span>
             </div>
@@ -389,7 +389,7 @@ function SiteLandHelper({
                 : '🔴 매입 위험'}
             </span>
           </div>
-          <p className="text-sm font-semibold text-slate-100">
+          <p className="text-sm font-semibold text-slate-900">
             {valuation.verdictMessage}
           </p>
           <button
@@ -400,7 +400,7 @@ function SiteLandHelper({
                 '지주 설득용 문구가 복사되었습니다!'
               )
             }
-            className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-[#1E293B] px-3 py-2 text-xs sm:text-sm font-bold text-white hover:bg-slate-800"
+            className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white px-3 py-2 text-xs sm:text-sm font-bold text-slate-900 hover:bg-slate-100"
           >
             <Copy className="h-4 w-4" />
             <span>지주 설득용 문구 복사 (카톡 전송용)</span>
@@ -409,9 +409,9 @@ function SiteLandHelper({
       </div>
 
       {/* 2. 다필지·다지주 매입 도우미 */}
-      <div className="space-y-3 pt-2 border-t border-slate-700/80">
+      <div className="space-y-3 pt-2 border-t border-slate-200/80">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-base font-extrabold text-emerald-300 flex items-center gap-1.5">
+          <h4 className="text-base font-extrabold text-emerald-700 flex items-center gap-1.5">
             <ClipboardList className="h-4 w-4" />
             <span>쪼개진 필지·지주 매입 도우미</span>
           </h4>
@@ -419,7 +419,7 @@ function SiteLandHelper({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-300"
+              className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700"
             >
               <Download className="h-3.5 w-3.5" />
               <span>엑셀(CSV) 저장</span>
@@ -428,23 +428,23 @@ function SiteLandHelper({
         </div>
 
         {/* 요약 (확보율 + 탄력 상한가 + 제척) */}
-        <div className="rounded-xl border border-[#475569] bg-[#1E293B]/80 p-3 space-y-2 text-sm">
+        <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2 text-sm">
           <div className="flex justify-between tabular-nums">
-            <span className="font-bold text-white">
+            <span className="font-bold text-slate-900">
               확보 {multiSummary.securedArea.toLocaleString('ko-KR')} /{' '}
               {multiSummary.totalArea.toLocaleString('ko-KR')}평 (
-              <span className="text-emerald-400">{multiSummary.securedRate}%</span>)
+              <span className="text-emerald-600">{multiSummary.securedRate}%</span>)
             </span>
-            <span className="font-bold text-amber-300">
+            <span className="font-bold text-amber-700">
               평균 {multiSummary.avgPrice.toLocaleString('ko-KR')}만/평
             </span>
           </div>
 
           {multiSummary.remainingArea > 0 && (
-            <div className="rounded-lg bg-sky-500/15 border border-sky-400/30 p-2.5 text-xs sm:text-sm text-sky-100">
+            <div className="rounded-lg bg-sky-50 border border-sky-400/30 p-2.5 text-xs sm:text-sm text-sky-100">
               💡 남은 땅({multiSummary.remainingArea.toLocaleString('ko-KR')}평)에는 평당
               최대{' '}
-              <strong className="text-white underline">
+              <strong className="text-slate-900 underline">
                 {multiSummary.remainingFlexibleMaxPrice.toLocaleString('ko-KR')}만 원
               </strong>
               까지 줘도 사업성이 유지됩니다.
@@ -452,19 +452,19 @@ function SiteLandHelper({
           )}
 
           {multiSummary.excludedRefusalArea > 0 && (
-            <div className="rounded-lg bg-emerald-500/15 border border-emerald-400/30 p-2.5 text-xs sm:text-sm text-emerald-100">
+            <div className="rounded-lg bg-emerald-50 border border-emerald-400/30 p-2.5 text-xs sm:text-sm text-emerald-100">
               ✂️ 외곽 매각거부 땅(
               {multiSummary.excludedRefusalArea.toLocaleString('ko-KR')}평) 빼고 설계 시
               확보율{' '}
-              <strong className="text-emerald-300">
+              <strong className="text-emerald-700">
                 {multiSummary.effectiveRateAfterExclusion}%
               </strong>
             </div>
           )}
 
           {multiSummary.coreRefusalCount > 0 && (
-            <div className="rounded-lg bg-rose-500/15 border border-rose-400/40 p-2.5 text-xs sm:text-sm font-bold text-rose-200 flex items-center gap-1.5">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-rose-400" />
+            <div className="rounded-lg bg-rose-50 border border-rose-400/40 p-2.5 text-xs sm:text-sm font-bold text-rose-800 flex items-center gap-1.5">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
               <span>
                 핵심 필지 {multiSummary.coreRefusalCount}곳 매각거부! 아래 우회 협상 카드
                 참고
@@ -476,8 +476,8 @@ function SiteLandHelper({
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 ${
                 multiSummary.effectiveRateAfterExclusion >= 80
-                  ? 'bg-emerald-500/20 text-emerald-300'
-                  : 'bg-slate-800 text-slate-400'
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'bg-slate-100 text-slate-500'
               }`}
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -487,8 +487,8 @@ function SiteLandHelper({
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 ${
                 multiSummary.effectiveRateAfterExclusion >= 95
-                  ? 'bg-emerald-500/20 text-emerald-300'
-                  : 'bg-slate-800 text-slate-400'
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'bg-slate-100 text-slate-500'
               }`}
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -505,26 +505,26 @@ function SiteLandHelper({
             value={lotInput}
             onChange={(e) => setLotInput(e.target.value)}
             placeholder="지번 (예: 123-4)"
-            className="col-span-2 sm:col-span-2 min-h-[44px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-2 text-base text-white placeholder:text-slate-400"
+            className="col-span-2 sm:col-span-2 min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-500"
           />
           <input
             type="number"
             value={areaInput}
             onChange={(e) => setAreaInput(e.target.value)}
             placeholder="평수"
-            className="min-h-[44px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-2 text-base text-white placeholder:text-slate-400"
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-500"
           />
           <input
             type="number"
             value={priceInput}
             onChange={(e) => setPriceInput(e.target.value)}
             placeholder={`평당(${askingPerPyeong})`}
-            className="min-h-[44px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-2 text-base text-white placeholder:text-slate-400"
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-500"
           />
           <select
             value={importanceInput}
             onChange={(e) => setImportanceInput(e.target.value as ParcelImportance)}
-            className="min-h-[44px] rounded-xl border border-[#475569] bg-[#1E293B] px-2 py-2 text-sm font-bold text-white"
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm font-bold text-slate-900"
           >
             <option value="핵심(필수)">핵심(필수)</option>
             <option value="외곽(제척가능)">외곽(제척가능)</option>
@@ -532,7 +532,7 @@ function SiteLandHelper({
           <select
             value={statusInput}
             onChange={(e) => setStatusInput(e.target.value as ParcelStatus)}
-            className="min-h-[44px] rounded-xl border border-[#475569] bg-[#1E293B] px-2 py-2 text-sm font-bold text-white"
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm font-bold text-slate-900"
           >
             {STATUS_ORDER.map((st) => (
               <option key={st} value={st}>
@@ -545,7 +545,7 @@ function SiteLandHelper({
             value={memoInput}
             onChange={(e) => setMemoInput(e.target.value)}
             placeholder="지주 메모 (예: 박씨 종중 / 양도세 걱정)"
-            className="col-span-2 sm:col-span-6 min-h-[42px] rounded-xl border border-[#475569] bg-[#1E293B] px-3 py-2 text-sm text-white placeholder:text-slate-400"
+            className="col-span-2 sm:col-span-6 min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500"
           />
           <button
             type="submit"
@@ -562,23 +562,23 @@ function SiteLandHelper({
             {regionParcels.map((p) => (
               <div
                 key={p.id}
-                className="rounded-xl border border-[#475569] bg-[#1E293B] p-3 flex flex-wrap items-center justify-between gap-2"
+                className="rounded-xl border border-slate-200 bg-white p-3 flex flex-wrap items-center justify-between gap-2"
               >
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-extrabold text-white">
+                    <span className="text-sm font-extrabold text-slate-900">
                       {p.lotNumber} ({p.areaPyeong.toLocaleString('ko-KR')}평)
                     </span>
-                    <span className="rounded bg-slate-700 px-1.5 py-0.5 text-[11px] font-bold text-slate-200">
+                    <span className="rounded bg-slate-700 px-1.5 py-0.5 text-[11px] font-bold text-slate-800">
                       {p.importance || '핵심(필수)'}
                     </span>
                   </div>
-                  <span className="text-xs text-slate-300 tabular-nums block">
+                  <span className="text-xs text-slate-600 tabular-nums block">
                     평당 {p.pricePerPyeong.toLocaleString('ko-KR')}만 ·{' '}
                     {formatKoreanPrice(p.areaPyeong * p.pricePerPyeong)}원
                   </span>
                   {p.ownerMemo && (
-                    <span className="text-xs text-amber-200 block">
+                    <span className="text-xs text-amber-800 block">
                       메모: {p.ownerMemo}
                     </span>
                   )}
@@ -597,7 +597,7 @@ function SiteLandHelper({
                         ? 'bg-amber-500 text-slate-950'
                         : p.status === '매각거부'
                         ? 'bg-rose-500 text-white'
-                        : 'bg-slate-700 text-slate-200'
+                        : 'bg-slate-700 text-slate-800'
                     }`}
                   >
                     {p.status} (변경)
@@ -606,7 +606,7 @@ function SiteLandHelper({
                     type="button"
                     onClick={() => handleDeleteParcel(p.id)}
                     aria-label="삭제"
-                    className="p-1.5 text-slate-400 hover:text-rose-400"
+                    className="p-1.5 text-slate-500 hover:text-rose-600"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -620,7 +620,7 @@ function SiteLandHelper({
         <button
           type="button"
           onClick={() => setShowCards((v) => !v)}
-          className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/15 px-3 py-2 text-xs sm:text-sm font-extrabold text-amber-200"
+          className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs sm:text-sm font-extrabold text-amber-800"
         >
           <Handshake className="h-4 w-4" />
           <span>
@@ -635,10 +635,10 @@ function SiteLandHelper({
             {NEGOTIATION_ALTERNATIVES.map((card) => (
               <div
                 key={card.title}
-                className="rounded-xl border border-[#475569] bg-[#1E293B] p-3 space-y-1.5"
+                className="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5"
               >
-                <h5 className="text-sm font-extrabold text-amber-300">{card.title}</h5>
-                <p className="text-xs sm:text-sm text-slate-200">{card.desc}</p>
+                <h5 className="text-sm font-extrabold text-amber-700">{card.title}</h5>
+                <p className="text-xs sm:text-sm text-slate-800">{card.desc}</p>
                 <button
                   type="button"
                   onClick={() =>
@@ -647,7 +647,7 @@ function SiteLandHelper({
                       `"${card.title}" 설득 문구가 복사되었습니다!`
                     )
                   }
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#475569] bg-[#0F172A] px-2.5 py-1 text-xs font-bold text-white"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-900"
                 >
                   <Copy className="h-3.5 w-3.5" />
                   <span>설득 문구 복사</span>
@@ -781,24 +781,24 @@ export default function RecommendSitesModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-[2000] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-[#334155] bg-[#0F172A] shadow-2xl animate-fadeIn"
+        className="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-slate-50 shadow-2xl animate-fadeIn"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 헤더 */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#334155] bg-[#1E293B] px-4 py-4 sm:px-5">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-4 sm:px-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
               <Compass className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-lg font-extrabold text-white">
+              <h2 className="text-lg font-extrabold text-slate-900">
                 유망 개발 후보지 추천 (5~10년 미래가치)
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300">
+              <p className="text-xs sm:text-sm text-slate-600">
                 유형별 10년 실거래와 공시·법령을 분석해 5~10년 뒤 80점+ 도약 입지를 추천합니다
               </p>
             </div>
@@ -808,7 +808,7 @@ export default function RecommendSitesModal({
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="rounded-xl border border-[#475569] bg-[#0F172A] p-2.5 text-slate-300 hover:text-white"
+            className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-600 hover:text-slate-900"
           >
             <X className="h-5 w-5" />
           </button>
@@ -817,15 +817,15 @@ export default function RecommendSitesModal({
         {/* 본문 */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           {copiedNotice && (
-            <div className="rounded-xl border border-emerald-400/60 bg-emerald-500/20 p-3.5 text-sm font-bold text-emerald-200">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm font-bold text-emerald-800">
               {copiedNotice}
             </div>
           )}
 
           {/* 권역 및 조건 선택 */}
-          <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 space-y-3.5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3.5">
             <div className="space-y-2">
-              <label className="block text-base font-bold text-white">
+              <label className="block text-base font-bold text-slate-900">
                 0. 어떤 부동산 유형을 찾으시나요?
               </label>
               <div className="flex flex-wrap gap-1.5">
@@ -837,7 +837,7 @@ export default function RecommendSitesModal({
                     className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs sm:text-sm font-bold transition ${
                       selectedPropertyType === pt.id
                         ? 'border-amber-400 bg-amber-500 text-slate-950 font-extrabold'
-                        : 'border-[#475569] bg-[#0F172A] text-slate-200 hover:border-slate-400'
+                        : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-400'
                     }`}
                   >
                     {pt.shortLabel}
@@ -847,7 +847,7 @@ export default function RecommendSitesModal({
             </div>
 
             <div className="space-y-2 pt-1">
-              <label className="block text-base font-bold text-white">
+              <label className="block text-base font-bold text-slate-900">
                 1. 어느 지역을 찾아볼까요?
               </label>
               <div className="flex flex-wrap gap-2">
@@ -859,7 +859,7 @@ export default function RecommendSitesModal({
                     className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-sm font-semibold transition ${
                       areaScope === area
                         ? 'border-emerald-400 bg-emerald-500 text-slate-950 font-extrabold'
-                        : 'border-[#475569] bg-[#0F172A] text-slate-200 hover:border-slate-400'
+                        : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-400'
                     }`}
                   >
                     {area}
@@ -869,7 +869,7 @@ export default function RecommendSitesModal({
             </div>
 
             <div className="space-y-2 pt-1">
-              <label className="block text-base font-bold text-white">
+              <label className="block text-base font-bold text-slate-900">
                 2. 어떤 조건으로 찾을까요?
               </label>
               <div className="flex flex-wrap gap-2">
@@ -881,7 +881,7 @@ export default function RecommendSitesModal({
                     className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-sm font-semibold transition ${
                       focus === item
                         ? 'border-sky-400 bg-sky-500 text-slate-950 font-extrabold'
-                        : 'border-[#475569] bg-[#0F172A] text-slate-200 hover:border-slate-400'
+                        : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-400'
                     }`}
                   >
                     {item}
@@ -906,7 +906,7 @@ export default function RecommendSitesModal({
           </div>
 
           {errorMsg && (
-            <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 p-3.5 text-sm text-rose-200">
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800">
               {errorMsg}
             </div>
           )}
@@ -927,19 +927,19 @@ export default function RecommendSitesModal({
                 return (
                   <div
                     key={idx}
-                    className="rounded-2xl border border-[#475569] bg-[#1E293B] p-4 space-y-3"
+                    className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="rounded-lg bg-emerald-500/20 px-2.5 py-0.5 text-xs font-extrabold text-emerald-300">
+                          <span className="rounded-lg bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700">
                             후보 {idx + 1}
                           </span>
-                          <h3 className="text-lg font-extrabold text-white">
+                          <h3 className="text-lg font-extrabold text-slate-900">
                             {site.region}
                           </h3>
                         </div>
-                        <p className="mt-1 text-sm font-semibold text-sky-300 flex items-center gap-1">
+                        <p className="mt-1 text-sm font-semibold text-sky-700 flex items-center gap-1">
                           <MapPin className="h-4 w-4 shrink-0" />
                           <span>
                             {getPropertyTypeMeta(selectedPropertyType).shortLabel} 유망 일대:{' '}
@@ -959,68 +959,68 @@ export default function RecommendSitesModal({
                           >
                             현재(요약) {site.currentScore}점
                           </span>
-                          <span className="text-slate-400 font-bold">→</span>
+                          <span className="text-slate-500 font-bold">→</span>
                           <span
                             className={`rounded-xl border px-3 py-1 text-sm font-extrabold ${futGrade.bgClass} ${futGrade.borderClass} ${futGrade.colorClass}`}
                           >
                             5년 뒤 {site.futureScore5Y}점 ({scoreDiff >= 0 ? `+${scoreDiff}` : scoreDiff}▲)
                           </span>
                           {site.futureScore10Y && (
-                            <span className="rounded-xl border border-violet-400/50 bg-violet-500/15 px-2.5 py-1 text-xs font-extrabold text-violet-200">
+                            <span className="rounded-xl border border-violet-400/50 bg-violet-50 px-2.5 py-1 text-xs font-extrabold text-violet-800">
                               10년 뒤 {site.futureScore10Y}점
                             </span>
                           )}
                         </div>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-[11px] text-slate-500">
                           ※ 정밀 분석 시 현재 점수는 실시간 4단계 데이터로 재계산됩니다
                         </span>
                       </div>
                     </div>
 
                     {/* 왜 5년 뒤 80점 이상으로 오르는가? 핵심 개발 가치 박스 */}
-                    <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 p-3 text-sm leading-relaxed text-emerald-100">
-                      <strong className="text-emerald-300 block mb-0.5">
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-sm leading-relaxed text-emerald-100">
+                      <strong className="text-emerald-700 block mb-0.5">
                         📈 왜 5년 뒤 {site.futureScore5Y}점이 되나요? (개발 가치 근거)
                       </strong>
                       {site.scoreJumpReason}
                     </div>
 
-                    <div className="space-y-2 rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3.5 text-sm leading-relaxed text-slate-200">
+                    <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm leading-relaxed text-slate-800">
                       <p>
-                        <strong className="text-emerald-300">• 개발 호재:</strong>{' '}
+                        <strong className="text-emerald-700">• 개발 호재:</strong>{' '}
                         {site.catalystSummary}
                       </p>
                       <p>
-                        <strong className="text-sky-300">• 수급·가격:</strong>{' '}
+                        <strong className="text-sky-700">• 수급·가격:</strong>{' '}
                         {site.supplyGapReason}
                       </p>
                       <p>
-                        <strong className="text-amber-300">
+                        <strong className="text-amber-700">
                           • {getPropertyTypeMeta(selectedPropertyType).recommendedPriceTitle}:
                         </strong>{' '}
                         {site.recommendedPrice84}
                       </p>
                       <p>
-                        <strong className="text-rose-300">• 땅 확인 포인트:</strong>{' '}
+                        <strong className="text-rose-700">• 땅 확인 포인트:</strong>{' '}
                         {site.landCheckTip}
                       </p>
                       {site.developabilityCheck && (
                         <p>
-                          <strong className="text-emerald-300">• 개발 가능 검증(기개발·예정·불가 제외):</strong>{' '}
+                          <strong className="text-emerald-700">• 개발 가능 검증(기개발·예정·불가 제외):</strong>{' '}
                           {site.developabilityCheck}
                         </p>
                       )}
                     </div>
 
                     {/* 인근 부동산 & 시골 이장님/면사무소 바로 연결 */}
-                    <div className="rounded-xl border border-sky-500/30 bg-[#0F172A]/90 p-3.5 space-y-2.5">
+                    <div className="rounded-xl border border-sky-200 bg-slate-50 p-3.5 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-sky-300">
+                        <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-sky-700">
                           <Phone className="h-4 w-4 shrink-0" />
                           인근 부동산 · {site.isRuralArea ? '이장님/마을·면사무소' : '지역'} 바로 연결
                         </span>
                         {site.isRuralArea && (
-                          <span className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-200">
+                          <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
                             시골(읍·면·리) 지역
                           </span>
                         )}
@@ -1034,17 +1034,17 @@ export default function RecommendSitesModal({
                             return (
                               <div
                                 key={`${contact.name}-${cIdx}`}
-                                className="flex items-center justify-between gap-2 rounded-xl border border-[#334155] bg-[#1E293B] px-3 py-2"
+                                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
                               >
                                 <div className="min-w-0">
-                                  <span className="inline-block rounded bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 mb-0.5">
+                                  <span className="inline-block rounded bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-slate-800 mb-0.5">
                                     {contact.role}
                                   </span>
-                                  <p className="text-xs sm:text-sm font-extrabold text-white truncate">
+                                  <p className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
                                     {contact.name}
                                   </p>
                                   {contact.addressHint && (
-                                    <p className="text-[11px] text-slate-400 truncate">
+                                    <p className="text-[11px] text-slate-500 truncate">
                                       {contact.addressHint}
                                     </p>
                                   )}
@@ -1065,7 +1065,7 @@ export default function RecommendSitesModal({
                                     )}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-sky-400/40 bg-sky-500/15 px-2.5 py-1.5 text-[11px] font-bold text-sky-200 hover:bg-sky-500/25"
+                                    className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] font-bold text-sky-800 hover:bg-sky-500/25"
                                   >
                                     <span>번호 찾기</span>
                                     <ExternalLink className="h-3 w-3" />
@@ -1084,7 +1084,7 @@ export default function RecommendSitesModal({
                           )}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[40px] flex items-center justify-between gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-500/20"
+                          className="min-h-[40px] flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-50"
                         >
                           <span>📍 네이버 지도 인근 부동산 전체 보기</span>
                           <ExternalLink className="h-3.5 w-3.5 shrink-0" />
@@ -1098,7 +1098,7 @@ export default function RecommendSitesModal({
                           )}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[40px] flex items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/20"
+                          className="min-h-[40px] flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-50"
                         >
                           <span>
                             {site.isRuralArea
@@ -1142,7 +1142,7 @@ export default function RecommendSitesModal({
                         className={`min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-extrabold transition ${
                           isHelperOpen
                             ? 'border-amber-400 bg-amber-500 text-slate-950'
-                            : 'border-amber-400/60 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
+                            : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-500/30'
                         }`}
                       >
                         <Calculator className="h-4 w-4" />
@@ -1158,7 +1158,7 @@ export default function RecommendSitesModal({
                     <button
                       type="button"
                       onClick={() => setExpandedPublicIdx(isRegOpen ? null : idx)}
-                      className="w-full min-h-[44px] rounded-xl border border-[#475569] bg-[#0F172A] px-3 py-2 text-sm font-bold text-slate-200 hover:border-slate-400"
+                      className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-800 hover:border-slate-400"
                     >
                       {isRegOpen
                         ? '▲ 중심 지번 공적장부 닫기'
@@ -1172,7 +1172,7 @@ export default function RecommendSitesModal({
                             key={reg.name}
                             type="button"
                             onClick={() => handleOpenRegister(reg.url, fullQuery)}
-                            className="min-h-[44px] flex items-center justify-between gap-2 rounded-xl border border-sky-400/40 bg-sky-500/10 px-3 py-2 text-left text-sm font-bold text-sky-200 hover:bg-sky-500/20"
+                            className="min-h-[44px] flex items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2 text-left text-sm font-bold text-sky-800 hover:bg-sky-50"
                           >
                             <span>{reg.name}</span>
                             <ExternalLink className="h-4 w-4 shrink-0" />

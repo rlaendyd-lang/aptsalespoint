@@ -480,28 +480,28 @@ export default function HomePage() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-[#0F172A] text-slate-100 overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[calc(5.2rem+env(safe-area-inset-bottom))] sm:pb-10 print:bg-white print:text-black print:p-0">
+    <main className="min-h-screen bg-[#F4F6FA] text-slate-900 overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[calc(5.2rem+env(safe-area-inset-bottom))] sm:pb-10 print:bg-white print:text-black print:p-0">
       <PrintableSummarySheet data={currentData} simulatedTotal={simulation.totalScore} />
       <div className="mx-auto max-w-3xl px-3 py-3 sm:p-4 space-y-3 sm:space-y-4 print:hidden">
         {/* 2~4장에서는 상단 검색·유형 영역 1줄 컴팩트 바로 접기 (클릭 시 펼침) */}
         {activeChapter !== 1 && !isTopSearchExpanded ? (
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#334155] bg-[#1E293B] px-3.5 py-2.5 shadow">
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-[0_4px_16px_rgba(15,23,42,0.05)]">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-xs sm:text-sm font-extrabold text-white truncate">
+              <span className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
                 {currentData.region}
                 {currentData.lotAddress ? ` ${currentData.lotAddress}` : ''}
               </span>
-              <span className="shrink-0 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
+              <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
                 {getPropertyTypeMeta(propertyType).shortLabel}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setIsTopSearchExpanded(true)}
-              className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-[#475569] bg-[#0F172A] px-2.5 py-1.5 text-xs font-bold text-slate-200 hover:border-emerald-400/60"
+              className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50"
             >
               <span>검색/유형 열기</span>
-              <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+              <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
             </button>
           </div>
         ) : (
@@ -511,7 +511,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => setIsTopSearchExpanded(false)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[#334155] bg-[#1E293B] px-2.5 py-1 text-[11px] font-bold text-slate-300 hover:text-white"
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:text-slate-900 shadow-sm"
                 >
                   <span>검색/유형 접기</span>
                   <ChevronUp className="h-3.5 w-3.5" />
@@ -543,15 +543,15 @@ export default function HomePage() {
             {isAdminMode && apiKeySummary && apiKeySummary.alertCount > 0 && (
               <div
                 role="alert"
-                className="rounded-2xl border border-amber-400/60 bg-amber-500/15 p-3.5 sm:p-4 text-xs text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg"
+                className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 sm:p-4 text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm"
               >
                 <div className="flex items-start gap-2.5">
-                  <AlertTriangle className="h-5 w-5 shrink-0 text-amber-300 mt-0.5 animate-pulse" />
+                  <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 mt-0.5 animate-pulse" />
                   <div className="space-y-1">
-                    <p className="font-extrabold text-amber-200 text-xs sm:text-sm">
+                    <p className="font-extrabold text-amber-900 text-xs sm:text-sm">
                       API 키 유효기간 만료 사전 알림 ({apiKeySummary.alertCount}건 확인 필요)
                     </p>
-                    <p className="text-amber-100/90 leading-relaxed">
+                    <p className="text-amber-800 leading-relaxed">
                       {[
                         ...apiKeySummary.expiredOrMissingItems.map(
                           (i) =>
@@ -568,7 +568,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => setIsApiKeysOpen(true)}
-                  className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-extrabold text-slate-950 transition"
+                  className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-white transition"
                 >
                   <KeyRound className="h-3.5 w-3.5" />
                   재발급·만료일 관리
@@ -577,10 +577,10 @@ export default function HomePage() {
             )}
 
             {/* ①-1 7대 부동산 유형 선택 바 (가로 스크롤 1줄 슬림 세그먼트 + 우측 페이드 힌트) */}
-            <div className="rounded-2xl border border-[#334155] bg-[#1E293B]/90 px-3 py-2.5 space-y-1.5">
+            <div className="rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)] space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-slate-400 shrink-0">유형</span>
-                <span className="text-[11px] text-emerald-300 font-semibold truncate">
+                <span className="text-[11px] font-bold text-slate-500 shrink-0">유형</span>
+                <span className="text-[11px] text-emerald-700 font-semibold truncate">
                   {getPropertyTypeMeta(propertyType).description}
                 </span>
               </div>
@@ -605,8 +605,8 @@ export default function HomePage() {
                         }}
                         className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
                           active
-                            ? 'border-emerald-400 bg-emerald-500 text-slate-950 font-extrabold shadow-sm'
-                            : 'border-[#334155] bg-[#0F172A] text-slate-300 hover:border-slate-500'
+                            ? 'border-emerald-600 bg-emerald-600 text-white font-extrabold shadow-sm'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
                         } disabled:opacity-50`}
                       >
                         {pt.shortLabel}
@@ -614,7 +614,7 @@ export default function HomePage() {
                     );
                   })}
                 </div>
-                <div className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[#1E293B] to-transparent" />
+                <div className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-white to-transparent" />
               </div>
             </div>
           </>
@@ -622,11 +622,11 @@ export default function HomePage() {
 
         {/* 에러 알림 배너 + 재시도 버튼 */}
         {errorMessage && (
-          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
               <div className="space-y-1">
-                <p className="font-semibold text-rose-300">실시간 분석 요청 오류</p>
+                <p className="font-bold text-rose-900">실시간 분석 요청 오류</p>
                 <p className="leading-relaxed">{errorMessage}</p>
               </div>
             </div>
@@ -642,7 +642,7 @@ export default function HomePage() {
                     lastFailedQuery.propertyType
                   )
                 }
-                className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-400"
+                className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-500"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 재시도
@@ -659,7 +659,7 @@ export default function HomePage() {
             {/* 데스크톱용 4개 챕터 세그먼트 탭 (모바일은 하단 고정 탭바 사용) */}
             <nav
               aria-label="분석 결과 챕터 이동"
-              className="hidden sm:block rounded-2xl border border-[#334155] bg-[#1E293B] p-1.5 shadow-lg"
+              className="hidden sm:block rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-[0_6px_24px_rgba(15,23,42,0.05)]"
             >
               <div className="grid grid-cols-4 gap-1.5">
                 {[
@@ -691,19 +691,19 @@ export default function HomePage() {
                   const Icon = ch.icon;
                   const active = activeChapter === ch.id;
                   return (
-                      <button
-                        key={ch.id}
-                        type="button"
-                        onClick={() => handleSelectChapter(ch.id)}
+                    <button
+                      key={ch.id}
+                      type="button"
+                      onClick={() => handleSelectChapter(ch.id)}
                       className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-left transition ${
                         active
-                          ? 'bg-emerald-500 text-slate-950 shadow-sm'
-                          : 'bg-[#0F172A]/70 text-slate-200 hover:bg-[#0F172A]'
+                          ? 'bg-emerald-600 text-white shadow-sm'
+                          : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
                       <Icon
                         className={`h-4 w-4 shrink-0 ${
-                          active ? 'text-slate-950' : 'text-emerald-400'
+                          active ? 'text-white' : 'text-emerald-600'
                         }`}
                       />
                       <div className="min-w-0">
@@ -712,7 +712,7 @@ export default function HomePage() {
                         </span>
                         <span
                           className={`block text-[10px] truncate ${
-                            active ? 'text-slate-900 font-semibold' : 'text-slate-400'
+                            active ? 'text-emerald-100 font-semibold' : 'text-slate-500'
                           }`}
                         >
                           {ch.sub}
@@ -759,9 +759,9 @@ export default function HomePage() {
                 {currentData.lotAddress && currentData.lotAddress.trim() ? (
                   <MassingPlanner data={currentData} />
                 ) : (
-                  <div className="rounded-2xl border border-amber-400/40 bg-[#1E293B] p-4 space-y-2.5">
-                    <div className="flex items-center gap-2 text-amber-300">
-                      <Building2 className="h-4 w-4 shrink-0" />
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-2.5">
+                    <div className="flex items-center gap-2 text-amber-800">
+                      <Building2 className="h-4 w-4 shrink-0 text-amber-600" />
                       <h3 className="text-sm font-extrabold">
                         상세 지번 입력 시 가설계 · 예상 순이익이 열립니다
                       </h3>
@@ -772,7 +772,7 @@ export default function HomePage() {
                         value={quickLotInput}
                         onChange={(e) => setQuickLotInput(e.target.value)}
                         placeholder="예: 칠곡리 285 (또는 쉼표로 여러 지번)"
-                        className="flex-1 min-h-[44px] py-2.5 px-3.5 rounded-xl border border-[#475569] bg-[#0F172A] text-sm font-semibold text-white placeholder:text-slate-500"
+                        className="flex-1 min-h-[44px] py-2.5 px-3.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none"
                       />
                       <button
                         type="button"
@@ -787,7 +787,7 @@ export default function HomePage() {
                             propertyType
                           );
                         }}
-                        className="h-[44px] shrink-0 rounded-xl bg-emerald-500 px-4 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-40"
+                        className="h-[44px] shrink-0 rounded-xl bg-emerald-600 px-4 text-sm font-extrabold text-white hover:bg-emerald-500 disabled:opacity-40"
                       >
                         가설계 열기
                       </button>
@@ -816,10 +816,9 @@ export default function HomePage() {
                 type="button"
                 disabled={activeChapter === 1}
                 onClick={() => {
-                  setActiveChapter((c) => Math.max(1, c - 1) as 1 | 2 | 3 | 4);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  handleSelectChapter(Math.max(1, activeChapter - 1) as 1 | 2 | 3 | 4);
                 }}
-                className="min-h-[48px] flex items-center justify-center gap-2 rounded-2xl border border-[#475569] bg-[#1E293B] px-4 py-2.5 text-sm font-extrabold text-slate-100 hover:border-slate-400 disabled:opacity-35"
+                className="min-h-[48px] flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-extrabold text-slate-700 hover:border-slate-300 shadow-sm disabled:opacity-35"
               >
                 <ChevronLeft className="h-4 w-4" />
                 이전 장
@@ -829,10 +828,9 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setActiveChapter((c) => Math.min(4, c + 1) as 1 | 2 | 3 | 4);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    handleSelectChapter(Math.min(4, activeChapter + 1) as 1 | 2 | 3 | 4);
                   }}
-                  className="col-span-2 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400"
+                  className="col-span-2 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-500 shadow-sm"
                 >
                   <span>
                     {activeChapter === 1
@@ -847,7 +845,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="col-span-2 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-amber-300"
+                  className="col-span-2 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-amber-500 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-amber-400 shadow-sm"
                 >
                   <Printer className="h-4 w-4 shrink-0" />
                   <span>최종 A4 보고서 인쇄 · PDF 저장</span>
@@ -860,7 +858,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="w-full min-h-[46px] flex items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-amber-300"
+                  className="w-full min-h-[46px] flex items-center justify-center gap-2 rounded-2xl bg-amber-500 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-amber-400 shadow-sm"
                 >
                   <Printer className="h-4 w-4 shrink-0" />
                   <span>최종 A4 보고서 인쇄 · PDF 저장</span>
@@ -870,11 +868,11 @@ export default function HomePage() {
 
             {/* 검색 그라운딩 출처 푸터 (기본 접힘 아코디언) */}
             {currentData.sources && currentData.sources.length > 0 && (
-              <footer className="rounded-2xl border border-[#334155] bg-[#1E293B]/60 overflow-hidden">
+              <footer className="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
                 <button
                   type="button"
                   onClick={() => setIsSourcesOpen((v) => !v)}
-                  className="w-full flex items-center justify-between px-4 py-3 text-left text-xs font-semibold text-slate-300"
+                  className="w-full flex items-center justify-between px-4 py-3 text-left text-xs font-bold text-slate-600"
                 >
                   <span>데이터 출처 및 참고 링크 ({currentData.sources.length}건)</span>
                   {isSourcesOpen ? (
@@ -884,14 +882,14 @@ export default function HomePage() {
                   )}
                 </button>
                 {isSourcesOpen && (
-                  <div className="px-4 pb-3.5 pt-1 border-t border-slate-800 flex flex-wrap gap-1.5 animate-fadeIn">
+                  <div className="px-4 pb-3.5 pt-2 border-t border-slate-100 flex flex-wrap gap-1.5 animate-fadeIn">
                     {currentData.sources.map((src, idx) => (
                       <a
                         key={idx}
                         href={src.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#334155] bg-[#0F172A] px-2.5 py-1 text-[11px] text-slate-300 hover:border-emerald-500/50 hover:text-emerald-400"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600 hover:border-emerald-300 hover:text-emerald-700"
                       >
                         <span className="truncate max-w-[180px]">{src.title}</span>
                         <ExternalLink className="h-3 w-3 shrink-0" />
@@ -958,7 +956,7 @@ export default function HomePage() {
       {/* 모바일 전용 하단 고정 4탭 네비게이션 (엄지손가락 즉시 전환) */}
       <nav
         aria-label="모바일 하단 챕터 탭"
-        className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#334155] bg-[#0F172A]/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)] print:hidden"
+        className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] print:hidden"
       >
         <div className="grid grid-cols-4 h-16">
           {[
@@ -975,11 +973,11 @@ export default function HomePage() {
                 type="button"
                 onClick={() => handleSelectChapter(tab.id)}
                 className={`flex flex-col items-center justify-center gap-1 transition active:scale-95 ${
-                  active ? 'text-emerald-400' : 'text-slate-400 hover:text-slate-200'
+                  active ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-700'
                 }`}
               >
                 <Icon className={`h-5 w-5 ${active ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
-                <span className={`text-[11px] ${active ? 'font-extrabold' : 'font-medium'}`}>
+                <span className={`text-[11px] ${active ? 'font-extrabold' : 'font-semibold'}`}>
                   {tab.label}
                 </span>
               </button>

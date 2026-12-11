@@ -8,7 +8,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: 'cover',
-  themeColor: '#0F172A',
+  themeColor: '#F4F6FA',
 };
 
 export const metadata: Metadata = {
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     '대한민국 전국 어디든 실시간 공공·시장·지적도 데이터를 종합해 분양성 점수와 가설계·사업수지를 도출하는 랜드 인사이트',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'default',
     title: '랜드 인사이트',
   },
   icons: {
@@ -32,8 +32,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko" className="dark">
-      <body className="bg-[#0F172A] text-slate-100 antialiased selection:bg-emerald-500/30">
+    <html lang="ko">
+      <body className="bg-[#F4F6FA] text-slate-900 antialiased selection:bg-emerald-500/20">
         <SecurityShield />
         {children}
       </body>

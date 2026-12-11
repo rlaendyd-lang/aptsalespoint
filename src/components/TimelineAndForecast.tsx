@@ -13,7 +13,6 @@ import {
 } from 'recharts';
 import {
   ArrowRight,
-  CalendarClock,
   ChevronDown,
   ChevronUp,
   ExternalLink,
@@ -31,7 +30,7 @@ interface TimelineAndForecastProps {
 }
 
 /**
- * 5년/10년 목표 점수 요약 + 20년 궤적 차트 + 연도별 상세 이력 아코디언
+ * 상업용 라이트 테마: 3D 일러스트 + 5년/10년 목표 점수 요약 + 20년 궤적 차트 + 연도별 상세 이력 아코디언
  */
 export default function TimelineAndForecast({ data }: TimelineAndForecastProps) {
   const now = useMemo(() => new Date(), []);
@@ -70,22 +69,26 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
   const maxMonthStr = `${now.getFullYear() + 10}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
   const curScore = data.scores.totalScore;
-  const target5Y = data.forecast5Y?.targetScore ?? curScore;
-  const target10Y = data.forecast10Y?.targetScore ?? target5Y;
+  const pt5Y = timeline.find((p) => p.monthOffset === 60);
+  const pt10Y = timeline.find((p) => p.monthOffset === 120);
+  const target5Y = data.forecast5Y?.targetScore ?? pt5Y?.totalScore ?? curScore;
+  const target10Y = data.forecast10Y?.targetScore ?? pt10Y?.totalScore ?? target5Y;
 
   return (
-    <section className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 shadow-lg space-y-4">
-      {/* 상단 헤더 */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-400">
-            <CalendarClock className="h-4 w-4" />
-          </div>
+    <section className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-[0_6px_24px_rgba(15,23,42,0.06)] space-y-4">
+      {/* 상단 헤더 + 3D 일러스트 */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <img
+            src="/assets/growth-chart-3d.jpg"
+            alt="3D 미래가치 상승 그래프"
+            className="w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-2xl object-cover border border-slate-200/80 shadow-sm"
+          />
           <div className="min-w-0">
-            <h3 className="text-sm sm:text-base font-extrabold text-white truncate">
+            <h3 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
               20년 가치 변화 전망
             </h3>
-            <p className="text-[11px] text-slate-400 truncate">
+            <p className="text-xs text-slate-500 truncate">
               {data.region} 과거 10년 ~ 미래 10년 궤적
             </p>
           </div>
@@ -94,54 +97,55 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
 
       {/* 1. 상단 핵심 요약: 현재 -> 5년 뒤 -> 10년 뒤 목표 점수 */}
       <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3 text-center">
-          <span className="block text-[11px] font-semibold text-slate-400">현재 점수</span>
-          <span className="mt-0.5 block text-xl sm:text-2xl font-black text-white tabular-nums">
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-center">
+          <span className="block text-[11px] font-semibold text-slate-500">현재 점수</span>
+          <span className="mt-0.5 block text-xl sm:text-2xl font-black text-slate-900 tabular-nums">
             {curScore}점
           </span>
         </div>
 
-        <div className="rounded-xl border border-violet-500/40 bg-violet-500/10 p-3 text-center relative">
-          <ArrowRight className="hidden sm:block absolute -left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
-          <span className="block text-[11px] font-semibold text-violet-300">5년 뒤 목표</span>
-          <span className="mt-0.5 block text-xl sm:text-2xl font-black text-violet-200 tabular-nums">
+        <div className="rounded-2xl border border-violet-200 bg-violet-50 p-3 text-center relative">
+          <ArrowRight className="hidden sm:block absolute -left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+          <span className="block text-[11px] font-semibold text-violet-700">5년 뒤 목표</span>
+          <span className="mt-0.5 block text-xl sm:text-2xl font-black text-violet-700 tabular-nums">
             {target5Y}점
           </span>
-          <span className="text-[10px] font-bold text-emerald-300 tabular-nums">
+          <span className="text-[10px] font-bold text-emerald-600 tabular-nums">
             {target5Y - curScore >= 0 ? `+${target5Y - curScore}` : target5Y - curScore}점
           </span>
         </div>
 
-        <div className="rounded-xl border border-sky-500/40 bg-sky-500/10 p-3 text-center relative">
-          <ArrowRight className="hidden sm:block absolute -left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
-          <span className="block text-[11px] font-semibold text-sky-300">10년 뒤 목표</span>
-          <span className="mt-0.5 block text-xl sm:text-2xl font-black text-sky-200 tabular-nums">
+        <div className="rounded-2xl border border-sky-200 bg-sky-50 p-3 text-center relative">
+          <ArrowRight className="hidden sm:block absolute -left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+          <span className="block text-[11px] font-semibold text-sky-700">10년 뒤 목표</span>
+          <span className="mt-0.5 block text-xl sm:text-2xl font-black text-sky-700 tabular-nums">
             {target10Y}점
           </span>
-          <span className="text-[10px] font-bold text-emerald-300 tabular-nums">
+          <span className="text-[10px] font-bold text-emerald-600 tabular-nums">
             {target10Y - curScore >= 0 ? `+${target10Y - curScore}` : target10Y - curScore}점
           </span>
         </div>
       </div>
 
       {/* 2. 핵심 20년 궤적 꺾은선 차트 */}
-      <div className="h-56 w-full rounded-xl border border-[#334155] bg-[#0F172A]/75 p-2.5">
+      <div className="h-56 w-full rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={timeline} margin={{ top: 24, right: 20, left: -16, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
+          <LineChart data={timeline} margin={{ top: 24, right: 24, left: -12, bottom: 4 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
             <XAxis
               dataKey="label"
               interval={3}
-              tick={{ fill: '#94A3B8', fontSize: 10 }}
+              padding={{ left: 10, right: 16 }}
+              tick={{ fill: '#475569', fontSize: 10 }}
             />
-            <YAxis domain={[20, 100]} tick={{ fill: '#94A3B8', fontSize: 10 }} />
+            <YAxis domain={[20, 100]} tick={{ fill: '#475569', fontSize: 10 }} />
             <Tooltip
               contentStyle={{
-                backgroundColor: '#0F172A',
-                borderColor: '#334155',
+                backgroundColor: '#FFFFFF',
+                borderColor: '#E2E8F0',
                 borderRadius: '10px',
                 fontSize: '12px',
-                color: '#F8FAFC',
+                color: '#0F172A',
               }}
               formatter={(value) => [`${value}점`, '종합 점수']}
               labelFormatter={(label, payload) => {
@@ -151,16 +155,16 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
             />
             <ReferenceLine
               x="현재"
-              stroke="#38BDF8"
+              stroke="#2563EB"
               strokeDasharray="4 4"
-              label={{ value: '현재', fill: '#38BDF8', fontSize: 10, position: 'top' }}
+              label={{ value: '현재', fill: '#2563EB', fontSize: 10, fontWeight: 700, position: 'top' }}
             />
             <Line
               type="monotone"
               dataKey="totalScore"
-              stroke="#A78BFA"
+              stroke="#7C3AED"
               strokeWidth={2.5}
-              dot={{ r: 2.5, fill: '#A78BFA' }}
+              dot={{ r: 2.5, fill: '#7C3AED' }}
               activeDot={{ r: 5 }}
             />
           </LineChart>
@@ -168,11 +172,11 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
       </div>
 
       {/* 3. 시점별 타임머신 예측 카드 */}
-      <div className="rounded-xl border border-violet-500/30 bg-[#0F172A]/80 p-3.5 space-y-3">
+      <div className="rounded-2xl border border-violet-200/80 bg-violet-50/40 p-3.5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor="forecast-month-picker"
-            className="text-xs font-bold text-violet-300 flex items-center gap-1.5"
+            className="text-xs font-bold text-violet-700 flex items-center gap-1.5"
           >
             <Sparkles className="h-3.5 w-3.5" />
             원하는 시점 선택
@@ -187,7 +191,7 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
             onChange={(e) => {
               if (e.target.value) setTargetYearMonth(e.target.value);
             }}
-            className="rounded-lg border border-[#334155] bg-[#1E293B] px-2.5 py-1 text-xs font-semibold text-white tabular-nums focus:border-violet-400 focus:outline-none"
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 tabular-nums focus:border-violet-500 focus:outline-none"
           />
         </div>
 
@@ -207,20 +211,20 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
                 key={btn.label}
                 type="button"
                 onClick={() => setQuickOffset(btn.months)}
-                className="shrink-0 rounded-full border border-[#334155] bg-[#1E293B] px-3 py-1 text-[11px] font-semibold text-slate-300 hover:border-violet-400 hover:text-violet-300 whitespace-nowrap"
+                className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:border-violet-400 hover:text-violet-700 whitespace-nowrap"
               >
                 {btn.label}
               </button>
             ))}
           </div>
-          <div className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[#0F172A] to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-violet-50/90 to-transparent" />
         </div>
 
         {/* 지정 시점 예측 결과 */}
-        <div className="rounded-xl border border-[#334155] bg-[#1E293B]/90 p-3 space-y-2">
+        <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2 shadow-sm">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-slate-500">
                 {prediction.yearMonth} 예상 점수
               </span>
               <div className="flex items-baseline gap-1.5">
@@ -229,7 +233,7 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
                 >
                   {prediction.totalScore}점
                 </span>
-                <span className="text-xs text-slate-400 tabular-nums">
+                <span className="text-xs text-slate-500 tabular-nums">
                   (현재 대비{' '}
                   {prediction.totalScore - curScore >= 0
                     ? `+${prediction.totalScore - curScore}`
@@ -246,33 +250,33 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
             </span>
           </div>
 
-          <div className="grid grid-cols-4 gap-1.5 text-center text-[11px] pt-1.5 border-t border-slate-700/60 tabular-nums">
-            <div className="rounded-lg bg-[#0F172A] p-1.5">
-              <span className="block text-[10px] text-slate-400">입지</span>
-              <span className="font-bold text-emerald-400">{prediction.locationInfra}</span>
+          <div className="grid grid-cols-4 gap-1.5 text-center text-[11px] pt-1.5 border-t border-slate-100 tabular-nums">
+            <div className="rounded-lg bg-slate-50 p-1.5">
+              <span className="block text-[10px] text-slate-500">입지</span>
+              <span className="font-bold text-emerald-600">{prediction.locationInfra}</span>
             </div>
-            <div className="rounded-lg bg-[#0F172A] p-1.5">
-              <span className="block text-[10px] text-slate-400">가격</span>
-              <span className="font-bold text-sky-400">{prediction.priceSupply}</span>
+            <div className="rounded-lg bg-slate-50 p-1.5">
+              <span className="block text-[10px] text-slate-500">가격</span>
+              <span className="font-bold text-sky-600">{prediction.priceSupply}</span>
             </div>
-            <div className="rounded-lg bg-[#0F172A] p-1.5">
-              <span className="block text-[10px] text-slate-400">정책</span>
-              <span className="font-bold text-violet-400">{prediction.policyDev}</span>
+            <div className="rounded-lg bg-slate-50 p-1.5">
+              <span className="block text-[10px] text-slate-500">정책</span>
+              <span className="font-bold text-violet-600">{prediction.policyDev}</span>
             </div>
-            <div className="rounded-lg bg-[#0F172A] p-1.5">
-              <span className="block text-[10px] text-slate-400">심리</span>
-              <span className="font-bold text-amber-400">{prediction.sentimentMomentum}</span>
+            <div className="rounded-lg bg-slate-50 p-1.5">
+              <span className="block text-[10px] text-slate-500">심리</span>
+              <span className="font-bold text-amber-600">{prediction.sentimentMomentum}</span>
             </div>
           </div>
 
-          <p className="text-xs text-slate-300 leading-relaxed">{prediction.catalyst}</p>
+          <p className="text-xs text-slate-700 leading-relaxed">{prediction.catalyst}</p>
 
           {prediction.sourceUrl && (
             <a
               href={prediction.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/20 transition"
+              className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-100 transition"
             >
               <ExternalLink className="h-3 w-3 shrink-0" />
               <span>출처: {prediction.sourceTitle || '원문 보기'}</span>
@@ -282,11 +286,11 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
       </div>
 
       {/* 4. 연도별 상세 이력 보기 아코디언 (기본 접힘) */}
-      <div className="rounded-xl border border-[#334155] bg-[#0F172A]/60 overflow-hidden">
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 overflow-hidden">
         <button
           type="button"
           onClick={() => setShowPastEvents((v) => !v)}
-          className="flex w-full items-center justify-between px-4 py-3 text-xs sm:text-sm font-bold text-slate-200 hover:bg-slate-800/40 transition"
+          className="flex w-full items-center justify-between px-4 py-3 text-xs sm:text-sm font-bold text-slate-800 hover:bg-slate-100 transition"
         >
           <span>연도별 상세 이력 보기 ({timeline.length}개 시점)</span>
           {showPastEvents ? (
@@ -297,24 +301,24 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
         </button>
 
         {showPastEvents && (
-          <div className="max-h-72 overflow-y-auto dark-scrollbar space-y-1.5 p-3 pt-1 border-t border-slate-800 animate-fadeIn">
+          <div className="max-h-72 overflow-y-auto dark-scrollbar space-y-1.5 p-3 pt-1 border-t border-slate-200 bg-white animate-fadeIn">
             {timeline.map((pt) => (
               <div
                 key={pt.monthOffset}
                 className={`rounded-xl border p-2.5 text-xs flex items-start justify-between gap-3 ${
                   pt.phase === 'current'
-                    ? 'border-sky-500/40 bg-sky-500/10'
+                    ? 'border-sky-200 bg-sky-50'
                     : pt.phase === 'forecast'
-                    ? 'border-violet-500/30 bg-violet-500/5'
-                    : 'border-[#334155] bg-[#1E293B]/70'
+                    ? 'border-violet-200 bg-violet-50/50'
+                    : 'border-slate-200 bg-slate-50'
                 }`}
               >
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-bold text-white tabular-nums">
+                    <span className="font-bold text-slate-900 tabular-nums">
                       {pt.yearMonth} ({pt.label})
                     </span>
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-[10px] text-slate-500">
                       {pt.phase === 'past'
                         ? '과거 추정'
                         : pt.phase === 'current'
@@ -322,25 +326,25 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
                         : '미래 예측'}
                     </span>
                     {pt.milestoneTag && (
-                      <span className="rounded bg-slate-800 border border-slate-600/80 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
+                      <span className="rounded bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">
                         {pt.milestoneTag}
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-slate-300 leading-snug">{pt.catalyst}</p>
+                  <p className="text-[11px] text-slate-600 leading-snug">{pt.catalyst}</p>
                   {pt.sourceUrl && (
                     <a
                       href={pt.sourceUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-400 hover:text-sky-300 underline underline-offset-2"
+                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-600 hover:text-sky-700 underline underline-offset-2"
                     >
                       <ExternalLink className="h-2.5 w-2.5 shrink-0" />
                       <span>출처: {pt.sourceTitle || '원문 보기'}</span>
                     </a>
                   )}
                 </div>
-                <span className="shrink-0 font-extrabold text-emerald-400 tabular-nums">
+                <span className="shrink-0 font-extrabold text-emerald-600 tabular-nums">
                   {pt.totalScore}점
                 </span>
               </div>

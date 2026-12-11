@@ -46,7 +46,7 @@ interface ScoreOverviewCardProps {
 }
 
 /**
- * 토스/호갱노노 스타일 모바일 퍼스트 종합 점수 Hero 카드 + 아코디언 4대 영역
+ * 토스/직방 스타일 라이트 테마 종합 점수 Hero 카드 + 3D 일러스트 + 아코디언 4대 영역
  */
 export default function ScoreOverviewCard({
   data,
@@ -100,7 +100,7 @@ export default function ScoreOverviewCard({
       rationale: data.scores.locationInfra.rationale,
       highlights: data.scores.locationInfra.highlights,
       icon: Building2,
-      accent: 'text-emerald-400',
+      accent: 'text-emerald-600',
       barColor: 'bg-emerald-500',
     },
     {
@@ -115,7 +115,7 @@ export default function ScoreOverviewCard({
       rationale: data.scores.priceSupply.rationale,
       highlights: data.scores.priceSupply.highlights,
       icon: Coins,
-      accent: 'text-sky-400',
+      accent: 'text-sky-600',
       barColor: 'bg-sky-500',
     },
     {
@@ -130,7 +130,7 @@ export default function ScoreOverviewCard({
       rationale: data.scores.policyDev.rationale,
       highlights: data.scores.policyDev.highlights,
       icon: Landmark,
-      accent: 'text-violet-400',
+      accent: 'text-violet-600',
       barColor: 'bg-violet-500',
     },
     {
@@ -145,7 +145,7 @@ export default function ScoreOverviewCard({
       rationale: data.scores.sentimentMomentum.rationale,
       highlights: data.scores.sentimentMomentum.highlights,
       icon: TrendingUp,
-      accent: 'text-amber-400',
+      accent: 'text-amber-600',
       barColor: 'bg-amber-500',
     },
   ];
@@ -169,33 +169,39 @@ export default function ScoreOverviewCard({
 
   return (
     <section className="space-y-3">
-      {/* 1. Hero 카드: 한눈에 들어오는 지역 · 점수 · 등급 · 한줄 결론 · 5/10년 방향성 */}
-      <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-4 sm:p-5 shadow-lg space-y-3.5">
-        {/* 상단 타이틀 & 등급 배지 */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
+      {/* 1. Hero 카드: 3D 랜드마크 에셋 + 지역 · 점수 · 등급 · 한줄 결론 · 5/10년 방향성 */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-[0_6px_24px_rgba(15,23,42,0.06)] space-y-4">
+        {/* 상단 타이틀 & 3D 에셋 */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1.5">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <h2 className="text-lg sm:text-xl font-extrabold text-white leading-tight truncate">
-                {data.region}
-                {data.lotAddress ? ` ${data.lotAddress}` : ''}
-              </h2>
+              <span
+                className={`rounded-lg border px-2 py-0.5 text-[11px] font-extrabold ${gradeInfo.bgClass} ${gradeInfo.borderClass} ${gradeInfo.colorClass}`}
+              >
+                {gradeInfo.grade} · {gradeInfo.description}
+              </span>
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${
                   data.precisionLevel === 'lot'
-                    ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
-                    : 'border-slate-500/40 bg-slate-700/40 text-slate-300'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : 'border-slate-200 bg-slate-100 text-slate-600'
                 }`}
               >
                 {data.precisionLevel === 'lot' ? '지번 정밀' : '동네 평균'}
               </span>
             </div>
+
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
+              {data.region}
+              {data.lotAddress ? ` ${data.lotAddress}` : ''}
+            </h2>
           </div>
 
-          <span
-            className={`shrink-0 rounded-xl border px-2.5 py-1 text-xs sm:text-sm font-extrabold ${gradeInfo.bgClass} ${gradeInfo.borderClass} ${gradeInfo.colorClass}`}
-          >
-            {gradeInfo.grade} · {gradeInfo.description}
-          </span>
+          <img
+            src="/assets/hero-building-3d.jpg"
+            alt="3D 모던 랜드마크 건물"
+            className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-2xl object-cover border border-slate-200/80 shadow-sm"
+          />
         </div>
 
         {/* 반원형 핵심 게이지 + 5/10년 방향성 칩 */}
@@ -205,7 +211,7 @@ export default function ScoreOverviewCard({
               <path
                 d="M 22 90 A 68 68 0 0 1 158 90"
                 fill="none"
-                stroke="#0F172A"
+                stroke="#E2E8F0"
                 strokeWidth="15"
                 strokeLinecap="round"
               />
@@ -236,20 +242,20 @@ export default function ScoreOverviewCard({
           {/* 5년 / 10년 방향성 칩 & 시뮬레이션 초기화 */}
           <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5">
             {data.forecast5Y && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-violet-400/40 bg-violet-500/15 px-2.5 py-1 text-xs font-bold text-violet-200 tabular-nums">
+              <span className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-700 tabular-nums">
                 5년 뒤 {data.forecast5Y.targetScore}점
                 {delta5Y !== null && (
-                  <span className={delta5Y >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
+                  <span className={delta5Y >= 0 ? 'text-emerald-600' : 'text-rose-600'}>
                     ({delta5Y >= 0 ? `+${delta5Y}` : delta5Y})
                   </span>
                 )}
               </span>
             )}
             {data.forecast10Y && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 text-xs font-bold text-sky-200 tabular-nums">
+              <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700 tabular-nums">
                 10년 뒤 {data.forecast10Y.targetScore}점
                 {delta10Y !== null && (
-                  <span className={delta10Y >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
+                  <span className={delta10Y >= 0 ? 'text-emerald-600' : 'text-rose-600'}>
                     ({delta10Y >= 0 ? `+${delta10Y}` : delta10Y})
                   </span>
                 )}
@@ -259,7 +265,7 @@ export default function ScoreOverviewCard({
               <button
                 type="button"
                 onClick={onResetSimulation}
-                className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-200"
+                className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700"
               >
                 <RotateCcw className="h-3 w-3" />
                 원점수 복원
@@ -272,16 +278,16 @@ export default function ScoreOverviewCard({
         <button
           type="button"
           onClick={() => setIsSummaryExpanded((v) => !v)}
-          className="w-full text-left rounded-xl border border-[#334155] bg-[#0F172A]/80 p-3 transition hover:border-slate-500"
+          className="w-full text-left rounded-2xl border border-slate-200/80 bg-slate-50/90 p-3.5 transition hover:border-slate-300"
         >
           <p
-            className={`text-sm leading-relaxed text-slate-100 ${
+            className={`text-sm leading-relaxed text-slate-700 font-medium ${
               isSummaryExpanded ? '' : 'line-clamp-2'
             }`}
           >
             {data.summary}
           </p>
-          <span className="mt-1 inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-400">
+          <span className="mt-1 inline-flex items-center gap-0.5 text-[11px] font-bold text-slate-500">
             {isSummaryExpanded ? '접기' : '요약 전체 보기'}
             {isSummaryExpanded ? (
               <ChevronUp className="h-3 w-3" />
@@ -297,13 +303,13 @@ export default function ScoreOverviewCard({
             <button
               type="button"
               onClick={handleOpenTojiEum}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-500/20"
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-bold text-amber-700 transition hover:bg-amber-100"
             >
               <span>토지이음에서 &apos;{data.lotAddress}&apos; 규제·용적률 확인</span>
               <ExternalLink className="h-3.5 w-3.5 shrink-0" />
             </button>
             {copiedMsg && (
-              <p className="mt-1 text-[11px] font-bold text-emerald-300 text-center">
+              <p className="mt-1 text-[11px] font-bold text-emerald-600 text-center">
                 {copiedMsg}
               </p>
             )}
@@ -312,20 +318,20 @@ export default function ScoreOverviewCard({
       </div>
 
       {/* 2. 4대 영역 컴팩트 아코디언 (점수+프로그레스바 기본, 터치 시 상세 근거 펼침) */}
-      <div className="rounded-2xl border border-[#334155] bg-[#1E293B] p-3.5 sm:p-4 space-y-2.5">
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_6px_24px_rgba(15,23,42,0.06)] space-y-2.5">
         <div className="flex items-center justify-between px-0.5">
-          <h3 className="text-xs font-bold text-slate-300">영역별 점수 (터치하여 근거 확인)</h3>
-          <span className="text-[11px] text-slate-400">가중치 반영</span>
+          <h3 className="text-xs font-bold text-slate-700">영역별 점수 (터치하여 근거 확인)</h3>
+          <span className="text-[11px] text-slate-500">가중치 반영</span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {categories.map((cat) => {
             const Icon = cat.icon;
             const isExpanded = expandedKey === cat.key;
             return (
               <div
                 key={cat.key}
-                className="rounded-xl border border-[#334155] bg-[#0F172A]/85 p-3 transition hover:border-slate-500"
+                className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-slate-300"
               >
                 <button
                   type="button"
@@ -335,7 +341,7 @@ export default function ScoreOverviewCard({
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <Icon className={`h-4 w-4 shrink-0 ${cat.accent}`} />
-                      <span className="text-sm font-bold text-white truncate">
+                      <span className="text-sm font-bold text-slate-900 truncate">
                         {cat.label}
                       </span>
                     </div>
@@ -354,7 +360,7 @@ export default function ScoreOverviewCard({
                     </div>
                   </div>
 
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${cat.barColor}`}
                       style={{ width: `${cat.percent}%` }}
@@ -363,10 +369,10 @@ export default function ScoreOverviewCard({
                 </button>
 
                 {isExpanded && (
-                  <div className="mt-2.5 pt-2.5 border-t border-slate-800 space-y-2 text-xs text-slate-200 animate-fadeIn">
+                  <div className="mt-2.5 pt-2.5 border-t border-slate-200 space-y-2 text-xs text-slate-700 animate-fadeIn">
                     <p className="leading-relaxed">{cat.rationale}</p>
                     {cat.highlights?.length > 0 && (
-                      <ul className="space-y-1 text-xs text-slate-300">
+                      <ul className="space-y-1 text-xs text-slate-600">
                         {cat.highlights.map((item, i) => (
                           <li key={i} className="flex items-start gap-1.5">
                             <span
@@ -389,20 +395,20 @@ export default function ScoreOverviewCard({
       <div className="space-y-2">
         {/* 가점 인프라 거리 아코디언 */}
         {data.positiveInfraFactors && data.positiveInfraFactors.length > 0 && (
-          <div className="rounded-2xl border border-emerald-500/30 bg-[#1E293B] overflow-hidden">
+          <div className="rounded-2xl border border-emerald-200 bg-white overflow-hidden shadow-sm">
             <button
               type="button"
               onClick={() => setIsPositiveOpen((v) => !v)}
               className="w-full flex items-center justify-between gap-2 px-4 py-3 text-left"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                <span className="text-xs sm:text-sm font-bold text-white truncate">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span className="text-xs sm:text-sm font-bold text-slate-900 truncate">
                   상업·교통·학군 가점 인프라 ({data.positiveInfraFactors.length}건)
                 </span>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
-                <span className="rounded-lg bg-emerald-500/20 px-2 py-0.5 text-xs font-extrabold text-emerald-300 tabular-nums">
+                <span className="rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-extrabold text-emerald-700 tabular-nums">
                   +{positiveBonus}점
                 </span>
                 {isPositiveOpen ? (
@@ -414,29 +420,29 @@ export default function ScoreOverviewCard({
             </button>
 
             {isPositiveOpen && (
-              <div className="px-4 pb-3.5 pt-1 space-y-2 border-t border-slate-800 animate-fadeIn">
+              <div className="px-4 pb-3.5 pt-2 space-y-2 border-t border-slate-100 animate-fadeIn">
                 {data.positiveInfraFactors.map((item, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border border-[#334155] bg-[#0F172A]/85 p-2.5 space-y-1"
+                    className="rounded-xl border border-slate-200/80 bg-slate-50 p-2.5 space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                        <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
                           {item.category}
                         </span>
-                        <span className="text-xs font-bold text-white truncate">
+                        <span className="text-xs font-bold text-slate-900 truncate">
                           {item.facilityName}
                         </span>
-                        <span className="text-[11px] font-semibold text-sky-300">
+                        <span className="text-[11px] font-semibold text-sky-600">
                           {item.distance}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-emerald-400 tabular-nums shrink-0">
+                      <span className="text-xs font-extrabold text-emerald-600 tabular-nums shrink-0">
                         +{item.bonusPoints}점
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-300 leading-relaxed">{item.reason}</p>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">{item.reason}</p>
                   </div>
                 ))}
               </div>
@@ -447,8 +453,8 @@ export default function ScoreOverviewCard({
         {/* 기피시설 거리 감점 아코디언 */}
         {data.nimbyFactors && data.nimbyFactors.length > 0 && (
           <div
-            className={`rounded-2xl border bg-[#1E293B] overflow-hidden ${
-              nimbyDeduction < 0 ? 'border-rose-500/35' : 'border-[#334155]'
+            className={`rounded-2xl border bg-white overflow-hidden shadow-sm ${
+              nimbyDeduction < 0 ? 'border-rose-200' : 'border-slate-200/80'
             }`}
           >
             <button
@@ -458,20 +464,20 @@ export default function ScoreOverviewCard({
             >
               <div className="flex items-center gap-2 min-w-0">
                 {nimbyDeduction < 0 ? (
-                  <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
+                  <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
                 ) : (
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                 )}
-                <span className="text-xs sm:text-sm font-bold text-white truncate">
+                <span className="text-xs sm:text-sm font-bold text-slate-900 truncate">
                   주변 기피시설 거리 점검 ({data.nimbyFactors.length}건)
                 </span>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <span
-                  className={`rounded-lg px-2 py-0.5 text-xs font-extrabold tabular-nums ${
+                  className={`rounded-lg border px-2 py-0.5 text-xs font-extrabold tabular-nums ${
                     nimbyDeduction < 0
-                      ? 'bg-rose-500/20 text-rose-300'
-                      : 'bg-emerald-500/20 text-emerald-300'
+                      ? 'bg-rose-50 border-rose-200 text-rose-700'
+                      : 'bg-emerald-50 border-emerald-200 text-emerald-700'
                   }`}
                 >
                   {nimbyDeduction < 0 ? `${nimbyDeduction}점` : '감점 없음'}
@@ -485,33 +491,33 @@ export default function ScoreOverviewCard({
             </button>
 
             {isNimbyOpen && (
-              <div className="px-4 pb-3.5 pt-1 space-y-2 border-t border-slate-800 animate-fadeIn">
+              <div className="px-4 pb-3.5 pt-2 space-y-2 border-t border-slate-100 animate-fadeIn">
                 {data.nimbyFactors.map((item, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border border-[#334155] bg-[#0F172A]/85 p-2.5 space-y-1"
+                    className="rounded-xl border border-slate-200/80 bg-slate-50 p-2.5 space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
+                        <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
                           {item.category}
                         </span>
-                        <span className="text-xs font-bold text-white truncate">
+                        <span className="text-xs font-bold text-slate-900 truncate">
                           {item.facilityName}
                         </span>
-                        <span className="text-[11px] font-semibold text-amber-300">
+                        <span className="text-[11px] font-semibold text-amber-600">
                           {item.distance}
                         </span>
                       </div>
                       <span
                         className={`text-xs font-extrabold tabular-nums shrink-0 ${
-                          item.deductionPoints < 0 ? 'text-rose-400' : 'text-emerald-400'
+                          item.deductionPoints < 0 ? 'text-rose-600' : 'text-emerald-600'
                         }`}
                       >
                         {item.deductionPoints < 0 ? `${item.deductionPoints}점` : '감점 없음'}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-300 leading-relaxed">{item.reason}</p>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">{item.reason}</p>
                   </div>
                 ))}
               </div>
@@ -520,15 +526,15 @@ export default function ScoreOverviewCard({
         )}
 
         {/* 항목별 비교 그래프 아코디언 */}
-        <div className="rounded-2xl border border-[#334155] bg-[#1E293B] overflow-hidden">
+        <div className="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
           <button
             type="button"
             onClick={() => setIsChartOpen((v) => !v)}
             className="w-full flex items-center justify-between gap-2 px-4 py-3 text-left"
           >
             <div className="flex items-center gap-2">
-              <BarChart2 className="h-4 w-4 text-sky-400 shrink-0" />
-              <span className="text-xs sm:text-sm font-bold text-white">
+              <BarChart2 className="h-4 w-4 text-sky-600 shrink-0" />
+              <span className="text-xs sm:text-sm font-bold text-slate-900">
                 항목별 달성률 비교 그래프
               </span>
             </div>
@@ -540,16 +546,16 @@ export default function ScoreOverviewCard({
           </button>
 
           {isChartOpen && (
-            <div className="px-4 pb-4 pt-1 border-t border-slate-800 space-y-2.5 animate-fadeIn">
+            <div className="px-4 pb-4 pt-2 border-t border-slate-100 space-y-2.5 animate-fadeIn">
               <div className="flex justify-end">
-                <div className="inline-flex rounded-lg border border-[#475569] bg-[#0F172A] p-0.5 text-[11px]">
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px]">
                   <button
                     type="button"
                     onClick={() => setChartType('bar')}
                     className={`rounded-md px-2.5 py-1 font-bold transition ${
                       chartType === 'bar'
-                        ? 'bg-emerald-500 text-slate-950'
-                        : 'text-slate-300 hover:text-white'
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
                     막대
@@ -559,8 +565,8 @@ export default function ScoreOverviewCard({
                     onClick={() => setChartType('radar')}
                     className={`rounded-md px-2.5 py-1 font-bold transition ${
                       chartType === 'radar'
-                        ? 'bg-emerald-500 text-slate-950'
-                        : 'text-slate-300 hover:text-white'
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
                     육각
@@ -576,27 +582,27 @@ export default function ScoreOverviewCard({
                       layout="vertical"
                       margin={{ top: 4, right: 16, left: 0, bottom: 4 }}
                     >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" horizontal={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
                       <XAxis
                         type="number"
                         domain={[0, 100]}
-                        tick={{ fill: '#CBD5E1', fontSize: 11 }}
+                        tick={{ fill: '#475569', fontSize: 11 }}
                         unit="%"
                       />
                       <YAxis
                         dataKey="name"
                         type="category"
                         width={68}
-                        tick={{ fill: '#F8FAFC', fontSize: 11 }}
+                        tick={{ fill: '#0F172A', fontSize: 11, fontWeight: 600 }}
                       />
                       <Tooltip
-                        cursor={{ fill: 'rgba(148, 163, 184, 0.08)' }}
+                        cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }}
                         contentStyle={{
-                          backgroundColor: '#0F172A',
-                          borderColor: '#475569',
+                          backgroundColor: '#FFFFFF',
+                          borderColor: '#E2E8F0',
                           borderRadius: '10px',
                           fontSize: '12px',
-                          color: '#F8FAFC',
+                          color: '#0F172A',
                         }}
                         formatter={(value) => [`${value}%`, '달성률']}
                       />
@@ -604,29 +610,29 @@ export default function ScoreOverviewCard({
                     </BarChart>
                   ) : (
                     <RadarChart data={chartData} outerRadius="72%">
-                      <PolarGrid stroke="#334155" />
-                      <PolarAngleAxis dataKey="name" tick={{ fill: '#F8FAFC', fontSize: 11 }} />
+                      <PolarGrid stroke="#CBD5E1" />
+                      <PolarAngleAxis dataKey="name" tick={{ fill: '#0F172A', fontSize: 11 }} />
                       <PolarRadiusAxis
                         angle={30}
                         domain={[0, 100]}
-                        tick={{ fill: '#94A3B8', fontSize: 10 }}
+                        tick={{ fill: '#64748B', fontSize: 10 }}
                       />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: '#0F172A',
-                          borderColor: '#475569',
+                          backgroundColor: '#FFFFFF',
+                          borderColor: '#E2E8F0',
                           borderRadius: '10px',
                           fontSize: '12px',
-                          color: '#F8FAFC',
+                          color: '#0F172A',
                         }}
                         formatter={(value) => [`${value}%`, '달성률']}
                       />
                       <Radar
                         name="달성률"
                         dataKey="달성률"
-                        stroke="#10B981"
+                        stroke="#059669"
                         fill="#10B981"
-                        fillOpacity={0.35}
+                        fillOpacity={0.3}
                       />
                     </RadarChart>
                   )}
