@@ -7,13 +7,14 @@ import {
   CalendarCheck,
   Check,
   Compass,
-  Copy,
   FileSpreadsheet,
+  Loader2,
   NotebookPen,
   Printer,
   Star,
   Trash2,
 } from 'lucide-react';
+import { generateRegionReportPdfFile } from '@/lib/pdfReportGenerator';
 import { getScoreGradeInfo } from '@/lib/scoring';
 import { DailySnapshot, RegionAnalysisResult } from '@/types/analysis';
 
@@ -47,7 +48,8 @@ export default function MyManagementTab({
 }: MyManagementTabProps) {
   const [memos, setMemos] = useState<Record<string, string>>({});
   const [openMemoRegion, setOpenMemoRegion] = useState<string | null>(null);
-  const [copiedSummary, setCopiedSummary] = useState(false);
+  const [sharingRegion, setSharingRegion] = useState<string | null>(null);
+  const [shareToast, setShareToast] = useState<string | null>(null);
   const [snapshotSavedMsg, setSnapshotSavedMsg] = useState(false);
 
   // localStorage에서 현장 메모 복원
@@ -92,30 +94,57 @@ export default function MyManagementTab({
 
   const isCurrentPinned = pinnedRegions.includes(currentData.region);
 
-  // 관심 지역 요약 카톡/텍스트 복사
-  const handleCopySummary = async () => {
-    const lines = pinnedRegions.map((region, idx) => {
-      const cached = region === currentData.region ? currentData : analysisCacheMap[region];
-      const scoreText = cached
-        ? `${cached.scores.totalScore}점(${getScoreGradeInfo(cached.scores.totalScore).grade})`
-        : '미조회';
-      const f5 = cached?.forecast5Y ? ` · 5년뒤 ${cached.forecast5Y.targetScore}점` : '';
-      const f10 = cached?.forecast10Y ? ` · 10년뒤 ${cached.forecast10Y.targetScore}점` : '';
-      const memo = memos[region]?.trim() ? ` / 메모: ${memos[region].trim()}` : '';
-      return `${idx + 1}. ${region} : ${scoreText}${f5}${f10}${memo}`;
-    });
+  // 관심 지역 전체 분석 보고서 PDF 생성 후 카카오톡(공유 시트 또는 PDF 저장) 공유
+  const handleSharePdfToKakao = async (
+    region: string,
+    cached: RegionAnalysisResult | undefined,
+    memoText: string
+  ) => {
+    if (!cached) {
+      setShareToast('먼저 [분석 보기]를 눌러 상세 점수를 불러온 뒤 공유해 주세요.');
+      setTimeout(() => setShareToast(null), 3500);
+      return;
+    }
 
-    const text =
-      pinnedRegions.length > 0
-        ? `[랜드 인사이트] 내 관심 지역 요약 (${pinnedRegions.length}곳)\n${lines.join('\n')}`
-        : `[랜드 인사이트] ${currentData.region} 현재 점수 ${currentData.scores.totalScore}점`;
-
+    setSharingRegion(region);
+    setShareToast(null);
     try {
-      await navigator.clipboard.writeText(text);
-      setCopiedSummary(true);
-      setTimeout(() => setCopiedSummary(false), 2500);
-    } catch {
-      // 클립보드 권한 제한 시 무시
+      const pdfFile = await generateRegionReportPdfFile(cached, memoText);
+
+      // 모바일 등에서 OS 공유 시트(카카오톡 파일 첨부)를 직접 호출
+      if (
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [pdfFile] })
+      ) {
+        await navigator.share({
+          files: [pdfFile],
+          title: `[랜드 인사이트] ${region} 분석 보고서`,
+          text: `${region} 종합 ${cached.scores.totalScore}점(${cached.scores.grade}) 상세 분석 보고서 PDF입니다.`,
+        });
+        setShareToast(`${region} PDF 보고서 공유를 완료했습니다.`);
+      } else {
+        // PC 웹 등 파일 공유 미지원 환경에서는 PDF 파일 즉시 다운로드 후 카톡 첨부 안내
+        const url = URL.createObjectURL(pdfFile);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = pdfFile.name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        setShareToast(
+          `${pdfFile.name} 파일이 저장되었습니다. 카카오톡 대화방에 PDF 파일을 첨부해 친구에게 공유하세요.`
+        );
+      }
+    } catch (err) {
+      if ((err as { name?: string })?.name !== 'AbortError') {
+        setShareToast('PDF 보고서 생성 중 오류가 발생했습니다. 다시 시도해 주세요.');
+      }
+    } finally {
+      setSharingRegion(null);
+      setTimeout(() => setShareToast(null), 4500);
     }
   };
 
@@ -280,25 +309,53 @@ export default function MyManagementTab({
                       </div>
                     </div>
 
-                    {/* 바로가기 & 삭제 버튼 */}
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => onSelectRegion(region)}
-                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1.5 text-xs font-extrabold text-white shadow-sm transition active:scale-95"
-                      >
-                        <span>분석 보기</span>
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </button>
+                    {/* 바로가기 · 삭제 & 카카오톡 PDF 공유 버튼 */}
+                    <div className="flex flex-col items-end gap-1.5 shrink-0">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onSelectRegion(region)}
+                          className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1.5 text-xs font-extrabold text-white shadow-sm transition active:scale-95"
+                        >
+                          <span>분석 보기</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onTogglePin(region)}
+                          aria-label={`${region} 관심 목록에서 삭제`}
+                          title="관심 목록에서 삭제"
+                          className="rounded-xl border border-slate-200 bg-slate-50 p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
 
                       <button
                         type="button"
-                        onClick={() => onTogglePin(region)}
-                        aria-label={`${region} 관심 목록에서 삭제`}
-                        title="관심 목록에서 삭제"
-                        className="rounded-xl border border-slate-200 bg-slate-50 p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition"
+                        disabled={sharingRegion === region}
+                        onClick={() => handleSharePdfToKakao(region, cached, memoVal)}
+                        title="전체 분석 보고서 PDF를 카카오톡으로 공유"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FEE500] hover:bg-[#F6DC00] px-2.5 py-1.5 text-[11px] font-extrabold text-[#191919] shadow-sm transition active:scale-95 disabled:opacity-60"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        {sharingRegion === region ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <span>PDF 생성 중...</span>
+                          </>
+                        ) : (
+                          <>
+                            <svg
+                              viewBox="0 0 24 24"
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5 fill-[#191919] shrink-0"
+                            >
+                              <path d="M12 3C6.48 3 2 6.48 2 10.76c0 2.75 1.83 5.17 4.59 6.53l-.96 3.55c-.08.3.26.54.52.37l4.23-2.8c.53.07 1.07.11 1.62.11 5.52 0 10-3.48 10-7.76C22 6.48 17.52 3 12 3z" />
+                            </svg>
+                            <span>카톡 공유 (PDF)</span>
+                          </>
+                        )}
                       </button>
                     </div>
                   </div>
@@ -330,13 +387,18 @@ export default function MyManagementTab({
             })}
           </div>
         )}
+        {shareToast && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-900 shadow-sm">
+            {shareToast}
+          </div>
+        )}
       </div>
 
       {/* 3. 실무 관리 도구 모음 */}
       <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_6px_24px_rgba(15,23,42,0.06)] space-y-2.5">
         <h3 className="text-xs font-bold text-slate-700">실무 관리 도구</h3>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <button
             type="button"
             onClick={handleRecordSnapshot}
@@ -370,23 +432,6 @@ export default function MyManagementTab({
           >
             <Printer className="h-4 w-4 text-sky-600 shrink-0" />
             <span>A4 보고서 인쇄 · PDF 저장</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopySummary}
-            className="min-h-[44px] flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-left text-xs font-bold text-slate-800 hover:border-violet-300 hover:bg-violet-50/60 transition"
-          >
-            <span className="flex items-center gap-2">
-              <Copy className="h-4 w-4 text-violet-600 shrink-0" />
-              <span>관심 지역 요약 카톡/텍스트 복사</span>
-            </span>
-            {copiedSummary && (
-              <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-emerald-600">
-                <Check className="h-3.5 w-3.5" />
-                복사됨
-              </span>
-            )}
           </button>
         </div>
       </div>
