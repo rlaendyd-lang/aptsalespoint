@@ -860,8 +860,8 @@ export default function DetailTabs({ data }: DetailTabsProps) {
           </AccordionCard>
 
           <AccordionCard
-            title="핵심 기회 요인 vs 리스크 요인"
-            badge={`기회 ${data.tab3Strategy.opportunities.length} · 리스크 ${data.tab3Strategy.risks.length}`}
+            title="핵심 호재 vs 주의할 점"
+            badge={`호재 ${data.tab3Strategy.opportunities.length} · 주의 ${data.tab3Strategy.risks.length}`}
             badgeTone="slate"
             icon={<ShieldAlert className="h-4 w-4 text-rose-600 shrink-0" />}
           >
@@ -869,7 +869,7 @@ export default function DetailTabs({ data }: DetailTabsProps) {
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2">
                 <div className="flex items-center gap-1.5 text-emerald-700">
                   <CheckCircle2 className="h-4 w-4" />
-                  <h4 className="text-xs font-bold">기회 요인</h4>
+                  <h4 className="text-xs font-bold">호재 요인</h4>
                 </div>
                 <ul className="space-y-1.5 text-xs text-slate-700 leading-relaxed">
                   {data.tab3Strategy.opportunities.map((op, idx) => (
@@ -884,7 +884,7 @@ export default function DetailTabs({ data }: DetailTabsProps) {
               <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3 space-y-2">
                 <div className="flex items-center gap-1.5 text-rose-700">
                   <AlertTriangle className="h-4 w-4" />
-                  <h4 className="text-xs font-bold">리스크 요인</h4>
+                  <h4 className="text-xs font-bold">주의할 점</h4>
                 </div>
                 <ul className="space-y-1.5 text-xs text-slate-700 leading-relaxed">
                   {data.tab3Strategy.risks.map((rk, idx) => (

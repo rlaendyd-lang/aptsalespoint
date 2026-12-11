@@ -58,7 +58,7 @@ export default function PrintableSummarySheet({
           <div className="text-base font-extrabold">{data.scores.policyDev.score}점</div>
         </div>
         <div className="border border-slate-300 rounded p-2">
-          <div className="text-[10px] text-slate-500">심리·모멘텀(20)</div>
+          <div className="text-[10px] text-slate-500">시장 분위기·거래량(20)</div>
           <div className="text-base font-extrabold">{data.scores.sentimentMomentum.score}점</div>
         </div>
       </div>

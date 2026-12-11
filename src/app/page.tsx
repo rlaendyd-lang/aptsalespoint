@@ -903,7 +903,7 @@ export default function HomePage() {
         )}
       </div>
 
-      {/* 1,200건 백테스팅 신뢰도 검증 & 점수 산정 기준 모달 */}
+      {/* 실거래·청약 검증 모델 & 점수 기준 모달 */}
       <ReliabilityModal
         isOpen={isReliabilityOpen}
         onClose={() => setIsReliabilityOpen(false)}

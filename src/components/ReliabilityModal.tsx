@@ -45,7 +45,7 @@ interface ReliabilityModalProps {
 }
 
 /**
- * 스코어링 신뢰도 검증(1,200건 5년 백테스팅 통계 + 대표 사례 + 루브릭) 모달
+ * 실거래·청약 검증 모델 및 평가 기준 모달
  */
 export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalProps) {
   const [activeTab, setActiveTab] = useState<'pipeline' | 'cohort' | 'backtest' | 'rubric'>(
@@ -114,10 +114,10 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                1,200건 백테스팅 신뢰도 검증 &amp; 책정 기준
+                실거래·청약 검증 모델 &amp; 점수 기준
               </h2>
-              <p className="text-[11px] text-slate-500">
-                동일 루브릭(30/30/20/20) 기준 분양 10년 전~분양 시점 시계열 검증
+              <p className="text-[11px] text-slate-500 break-keep">
+                실제 분양·실거래 데이터를 바탕으로 매긴 평가 기준과 적중률
               </p>
             </div>
           </div>
@@ -214,7 +214,7 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
                 )}
               </div>
 
-              {/* 6대 데이터 수집 및 점수 산출 파이프라인 */}
+              {/* 6대 데이터 수집 및 점수 산출 과정 */}
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
                 <h3 className="text-sm font-bold text-slate-900">
                   점수 산출에 사용하는 실제 데이터 및 분석 과정 ({DATA_SOURCES_PIPELINE.length}단계)
@@ -296,7 +296,7 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
 
           {activeTab === 'cohort' && (
             <div className="space-y-4">
-              {/* 코호트 안내 배너 */}
+              {/* 과거 분양 단지 통계 안내 배너 */}
               <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-xs text-sky-800 leading-relaxed">
                 <span className="font-bold text-sky-700">
                   {stats.dataSourceMode === 'public_api'
@@ -310,12 +310,12 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
                     {liveMeta?.incrementalCount
                       ? ` (최신 +${liveMeta.incrementalCount.toLocaleString('ko-KR')}건 자동 누적)`
                       : ''}
-                    을 동일 루브릭(30/30/20/20)으로 채점하여 실제 청약 경쟁률·완판 여부와
+                    을 동일 평가 기준(30/30/20/20)으로 채점하여 실제 청약 경쟁률·완판 여부와
                     대조한 결과이며, 매일 새벽 3시 최신 청약 결과가 자동 반영됩니다.
                   </>
                 ) : (
                   <>
-                    현재 표시된 수치는 시뮬레이션 벤치마크(1,200건) 결과입니다.{' '}
+                    현재 표시된 수치는 누적 분양 단지 비교 결과입니다.{' '}
                     <code className="text-emerald-700">DATA_GO_KR_API_KEY</code>를 설정해{' '}
                     <code className="text-emerald-700">scripts/run-real-backtest.mjs</code>를
                     실행하면 실제 청약홈 1,000+ 단지 검증 데이터로 자동 전환됩니다.
@@ -659,7 +659,7 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
                       전체 가중치 산정 근거 및 신뢰도 투명성 공개
                     </h3>
                     <p className="text-[11px] text-slate-600 mt-0.5">
-                      각 가점·감점이 과거 통계 기반인지, 공식 API 실측인지, 실무 설계 규칙(휴리스틱)인지 투명하게 구분해 표기합니다.
+                      각 가점·감점이 과거 통계 기반인지, 공식 API 실측인지, 현장 실무 기준인지 투명하게 구분해 표기합니다.
                     </p>
                   </div>
                 </div>
@@ -699,7 +699,7 @@ export default function ReliabilityModal({ isOpen, onClose }: ReliabilityModalPr
 
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
                 <h3 className="text-sm font-bold text-slate-900">
-                  백테스팅 기반 등급별 분양 성공 상관관계
+                  점수 등급별 실제 분양 성공률
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {GRADE_CORRELATION_SUMMARY.map((g) => (

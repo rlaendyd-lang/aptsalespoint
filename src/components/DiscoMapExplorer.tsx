@@ -443,7 +443,7 @@ export default function DiscoMapExplorer({
                 )}
               </div>
               <p className="text-[11px] text-slate-500 mt-1">
-                PNU: {selectedParcel.pnu || '-'} · 지번: {selectedParcel.jibun || '-'}
+                필지 고유번호: {selectedParcel.pnu || '-'} · 지번: {selectedParcel.jibun || '-'}
               </p>
             </div>
 

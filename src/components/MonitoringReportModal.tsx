@@ -396,7 +396,7 @@ export default function MonitoringReportModal({
                   </div>
                 )}
 
-                {/* 기회 요인 & 리스크 요인 */}
+                {/* 호재 & 주의할 점 */}
                 {(report.opportunities.length > 0 || report.risks.length > 0) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {report.opportunities.length > 0 && (
@@ -416,7 +416,7 @@ export default function MonitoringReportModal({
                       <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5 space-y-1.5">
                         <span className="flex items-center gap-1.5 text-sm font-extrabold text-rose-700">
                           <AlertTriangle className="h-4 w-4" />
-                          리스크 요인
+                          주의할 점
                         </span>
                         <ul className="space-y-1 text-sm text-slate-800">
                           {report.risks.map((r, i) => (

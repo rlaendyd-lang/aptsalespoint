@@ -1,5 +1,5 @@
 /**
- * 신뢰도·데이터 출처·점수 산출 파이프라인 중앙 레지스트리
+ * 신뢰도·데이터 출처·점수 산출 과정 중앙 레지스트리
  * ---------------------------------------------------------------------------
  * [자동 반영 규칙]
  * 앞으로 데이터 연동이나 점수 산출 알고리즘(신뢰도 보강)이 업데이트될 때마다
@@ -29,7 +29,7 @@ export interface WeightRationaleItem {
   id: string;
   factorName: string;
   weightRange: string;
-  basisType: '과거 통계 기반' | '공식 API 실측 + 실무 규칙' | '실무 설계 규칙(휴리스틱)';
+  basisType: '과거 통계 기반' | '공식 API 실측 + 실무 규칙' | '현장 실무 기준';
   appliedScope: string;
   rationale: string;
 }
@@ -42,7 +42,7 @@ export const WEIGHT_RATIONALES: WeightRationaleItem[] = [
     basisType: '과거 통계 기반',
     appliedScope: '현재 점수 · 5/10년 예측 · 추천 후보지',
     rationale:
-      '2020~2026년 청약홈 1,200여 개 단지 분양 성적 분석에서 입지·가격 경쟁력이 초기 완판율과 가장 높은 상관관계를 보여 각 30%(합 60%)를 배정하고, 개발호재·정책(20%)과 시장심리(20%)로 균형을 맞춘 기준입니다.',
+      '2020~2026년 청약홈 누적 분양 단지 성적 분석에서 입지·가격 경쟁력이 초기 완판율과 가장 높은 상관관계를 보여 각 30%(합 60%)를 배정하고, 개발호재·정책(20%)과 시장 분위기·거래량(20%)으로 균형을 맞춘 기준입니다.',
   },
   {
     id: 'applyhome-backtest-cohort',
@@ -51,7 +51,7 @@ export const WEIGHT_RATIONALES: WeightRationaleItem[] = [
     basisType: '과거 통계 기반',
     appliedScope: '아파트 일반 검색 · 추천 후보지',
     rationale:
-      '실제 시·군·구별 1순위 마감률, 평균 청약 경쟁률, 초기 완판 속도 데이터를 코호트 통계로 환산해 시장 체력이 검증된 지역은 가점, 미분양·저조 이력 지역은 감점합니다.',
+      '실제 시·군·구별 1순위 마감률, 평균 청약 경쟁률, 초기 완판 속도 데이터를 과거 단지 통계로 환산해 시장 체력이 검증된 지역은 가점, 미분양·저조 이력 지역은 감점합니다.',
   },
   {
     id: 'onbid-auction-benchmark',
@@ -75,7 +75,7 @@ export const WEIGHT_RATIONALES: WeightRationaleItem[] = [
     id: 'preferred-infra-distance',
     factorName: '5. 선호 인프라 직선거리 가점 (학교·역·IC·병원·공원·변전소)',
     weightRange: '+1 ~ +3점',
-    basisType: '실무 설계 규칙(휴리스틱)',
+    basisType: '현장 실무 기준',
     appliedScope: '현재 점수 · 5/10년 예측 · 추천 후보지',
     rationale:
       '거리는 브이월드 국가 공간좌표 직선거리 실측치이며, 도보 통학권(초교 500~800m +1), 역세권(500m +2 / 1km +1), 공세권(공원 600m +1), 의료(종합병원 2km +1), 물류IC(공장·물류 3km +2), 데이터센터 전력(변전소 2km +3)은 분양·감정평가 실무 통념을 반영한 고정 설계 가중치입니다.',
@@ -84,16 +84,16 @@ export const WEIGHT_RATIONALES: WeightRationaleItem[] = [
     id: 'nimby-infra-distance',
     factorName: '6. 기피 인프라 거리 차등 감점 (하수처리·변전소·소각·폐기·추모)',
     weightRange: '-2 ~ -4점',
-    basisType: '실무 설계 규칙(휴리스틱)',
+    basisType: '현장 실무 기준',
     appliedScope: '현재 점수 · 5/10년 예측 · 추천 후보지',
     rationale:
-      '시설 위치·거리는 브이월드 실측치이며, 악취·전자파·민원 영향 반경에 따라 300m 초근접 -4점, 500m 근접 -3점, 1km 영향권 -2점으로 차등 설계한 보수 리스크 규칙입니다. (데이터센터는 변전소 제외, 초교 350m 이내 -3점 적용)',
+      '시설 위치·거리는 브이월드 실측치이며, 악취·전자파·민원 영향 반경에 따라 300m 초근접 -4점, 500m 근접 -3점, 1km 영향권 -2점으로 차등 설계한 보수 안전 기준입니다. (데이터센터는 변전소 제외, 초교 350m 이내 -3점 적용)',
   },
   {
     id: 'simulator-price-elasticity',
     factorName: '7. 시뮬레이터 목표 분양가 탄력성 & 규모·브랜드 보정',
     weightRange: '분양가 괴리율 연동',
-    basisType: '실무 설계 규칙(휴리스틱)',
+    basisType: '현장 실무 기준',
     appliedScope: '사용자 시뮬레이터(4장)',
     rationale:
       '주변 최근 실거래가·인근 경쟁단지 대비 목표 분양가 상승/하락 비율에 따라 가격·수급(30점) 및 심리(20점) 점수가 연동 변동하도록 설계한 민감도 모델입니다.',
@@ -101,7 +101,7 @@ export const WEIGHT_RATIONALES: WeightRationaleItem[] = [
 ];
 
 export const CURRENT_RELIABILITY_OVERVIEW = {
-  headline: '공공 실거래가 API + 청약홈 13,728건 이력 + 실시간 정책·고시 검색 결합 모델',
+  headline: '국토부 실거래 · 청약홈 이력 · 정책 공고 통합 분석 모델',
   accuracySummary:
     '단순 AI 감이 아니라 국토부 실거래가 API 확정 수치, 청약홈 과거 분양·완판 이력, 현행 대출·부동산 정책, 반경 2km 기피/가점 인프라, 타 시·군 경쟁 단지 가격을 교차 검증해 100점 만점 점수를 산출합니다.',
   transparentNote:
@@ -186,7 +186,7 @@ export const DATA_SOURCES_PIPELINE: DataSourcePipelineItem[] = [
     syncCycle: '지도 필지 터치 및 지역 분석 시 실시간 조회',
     weightRole: '필지별 건물 스펙 검증 + 선호·기피 11종 거리 차등 채점',
     description:
-      'PNU 기반 건축물대장 표제부(주용도·연면적·사용승인일)와 학교·역·IC·병원·공원·하수·변전소·소각장·폐기물·추모공원 직선거리(m)를 실측합니다.',
+      '필지 고유번호 기반 건축물대장 표제부(주용도·연면적·사용승인일)와 학교·역·IC·병원·공원·하수·변전소·소각장·폐기물·추모공원 직선거리(m)를 실측합니다.',
     reliabilityLevel: '공식 확정치',
   },
 ];
@@ -288,17 +288,17 @@ export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
     impactBadge: '20년 장기 체계',
     items: [
       '국토부 실거래가 API 조회 범위를 5년에서 과거 10년(2016~2026년 전체 사이클)으로 확대',
-      '시계열 타임머신 및 백테스팅 궤적을 -10년 ~ 현재 ~ +10년(총 20년 궤적)으로 개편',
+      '시계열 타임머신 및 과거 사례 검증 궤적을 -10년 ~ 현재 ~ +10년(총 20년 궤적)으로 개편',
       '정밀 분석 및 유망 후보지 추천에 5년 뒤(2031년) + 10년 뒤(2036년) 장기 예측 점수 동시 산출',
     ],
   },
   {
     date: '2026-12-09',
     version: 'v2.9',
-    title: '거래량 모멘텀·노후 갈아타기 수요·공시지가·무순위 필터링 추가',
+    title: '거래량 흐름·노후 갈아타기 수요·공시지가·무순위 필터링 추가',
     impactBadge: '프로 리서치급 완성',
     items: [
-      '국토부 실거래 전년 동월 대비 거래량 증감률(%) 선행 모멘텀 가감점 적용',
+      '국토부 실거래 전년 동월 대비 거래량 증감률(%) 선행 지표 가감점 적용',
       '준공 20년 이상 노후 아파트 거래 비율(%) 기반 지역 내 갈아타기 교체 수요 채점',
       '브이월드 개별공시지가(평당·㎡당) 직접 조회 및 표시',
       '청약홈 무순위(줍줍) 잔여세대 공고 빈도 집계로 허수 청약 필터링 보정',
@@ -312,7 +312,7 @@ export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
     impactBadge: '점수 일관성 극대화',
     items: [
       '국토부 아파트 전월세 실거래가 API 연동으로 실제 전세가율(%) 산출 및 하방 지지력 채점',
-      '브이월드 2D데이터로 개발제한구역·상수원·군사보호구역 인허가 규제 리스크 자동 검출',
+      '브이월드 2D데이터로 개발제한구역·상수원·군사보호구역 인허가 규제 요인 자동 검출',
       '공식 API 확정 수치(전세가율·실측거리·규제·인구 순이동)는 AI가 아닌 고정 수학 공식으로 직접 채점',
       '시·군·구별 3040 인구 순이동(유입/정체/유출) 반영 및 Supabase 누적 사후 추적 카운트 연동',
     ],
@@ -352,7 +352,7 @@ export const RELIABILITY_UPDATE_LOG: ReliabilityUpdateEntry[] = [
   {
     date: '2026-12-09',
     version: 'v2.4',
-    title: '국토부 실거래가 API 직접 연동 & 5대 실전 리스크 보강',
+    title: '국토부 실거래가 API 직접 연동 & 5대 실전 주의 요인 보강',
     impactBadge: '정확도 대폭 향상',
     items: [
       '국토교통부 아파트 매매 실거래가 Open API 직접 연결로 84㎡ 환산 확정 시세 반영',

@@ -1,7 +1,7 @@
 import { BacktestCase, ScoringRubricItem } from '@/types/analysis';
 
 /**
- * 과거 분양 사례 시계열 백테스팅 데이터 (분양 3년 전 ~ 최종 분양 시점)
+ * 과거 분양 사례 시계열 검증 데이터 (분양 3년 전 ~ 최종 분양 시점)
  * - 입지 우수 흥행형 / 입지 열위→정책·인프라 반전형 / 고분양가·공급과잉 미분양형 / 조건부 선별 소진형
  */
 export const BACKTEST_CASES: BacktestCase[] = [
@@ -284,7 +284,7 @@ export const BACKTEST_CASES: BacktestCase[] = [
 ];
 
 /**
- * 백테스팅 검증을 통해 도출된 분양 점수 책정 방법론 및 엄격 루브릭
+ * 과거 사례 검증을 통해 도출된 분양 점수 평가 기준
  */
 export const SCORING_METHODOLOGY: ScoringRubricItem[] = [
   {
@@ -331,7 +331,7 @@ export const SCORING_METHODOLOGY: ScoringRubricItem[] = [
     ],
   },
   {
-    category: '4. 시장 심리·모멘텀',
+    category: '4. 시장 분위기·거래량',
     maxScore: 20,
     weightPercent: 20,
     coreQuestion: '최근 3개월 언론 보도와 실제 청약 대기 수요자의 커뮤니티 여론이 우호적인가?',
