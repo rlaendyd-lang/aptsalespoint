@@ -356,3 +356,181 @@ export function estimateLoanRate(
     breakdownNote,
   };
 }
+
+export interface PublicFundLink {
+  id: string;
+  agency: string;
+  name: string;
+  benefit: string;
+  targetNote: string;
+  url: string;
+  phone?: string;
+}
+
+/**
+ * 선택한 부동산 유형에 맞춰 실제 신청·공고 조회가 가능한 공적자금·정책금융 기관 링크를 반환합니다.
+ */
+export function getPublicFundsForPropertyType(
+  propertyType: PropertyType
+): PublicFundLink[] {
+  switch (propertyType) {
+    case 'factory_warehouse':
+      return [
+        {
+          id: 'kosmes_fund',
+          agency: '중진공',
+          name: '신성장기반·시설 정책자금',
+          benefit: '시중 금리 대비 저리 장기(최대 10~15년)',
+          targetNote: '공장·물류·제조 중소기업 부지 매입 및 시설 건축',
+          url: 'https://www.kosmes.or.kr',
+          phone: '1357',
+        },
+        {
+          id: 'bizinfo_local',
+          agency: '기업마당',
+          name: '지자체 중소기업 육성자금',
+          benefit: '지자체 이차보전(이자 1.5~3.0% 지원)',
+          targetNote: '전국 시·도·시군구 산업단지 및 개별입지 기업',
+          url: 'https://www.bizinfo.go.kr',
+        },
+        {
+          id: 'kodit_guarantee',
+          agency: '신용보증기금',
+          name: '시설자금·녹색성장 보증',
+          benefit: '담보 한도 보강 + 우대금리 연계',
+          targetNote: '시중은행(기은·산은 등) 시설자금 대출 보증서 발급',
+          url: 'https://www.kodit.co.kr',
+          phone: '1588-6565',
+        },
+      ];
+
+    case 'apt_large':
+    case 'apt_small':
+      return [
+        {
+          id: 'hug_pf',
+          agency: 'HUG',
+          name: '주택도시보증공사 PF·분양보증',
+          benefit: '신용 보강으로 PF 조달 금리 절감',
+          targetNote: '공동주택 사업계획승인 단지 본 PF 및 분양보증',
+          url: 'https://www.khug.or.kr',
+          phone: '1566-9009',
+        },
+        {
+          id: 'nhuf_rental',
+          agency: '주택도시기금',
+          name: '공공지원 민간임대·기금 출자',
+          benefit: '저리 기금 융자 및 HUG 보증 연계',
+          targetNote: '임대 연계·민간분양 전환 사업자',
+          url: 'https://nhuf.molit.go.kr',
+          phone: '1566-9009',
+        },
+      ];
+
+    case 'data_center':
+      return [
+        {
+          id: 'kdb_infra',
+          agency: 'KDB산업은행',
+          name: '첨단전략산업·인프라 금융',
+          benefit: '대규모 장기 PF·시설자금 지원',
+          targetNote: '데이터센터·전력수전·AI 인프라 구축 사업',
+          url: 'https://www.kdb.co.kr',
+          phone: '1588-1500',
+        },
+        {
+          id: 'moef_fund',
+          agency: '기재부·산은',
+          name: '지역활성화 투자펀드',
+          benefit: '비수도권·산단 인프라 정책 출자·융자',
+          targetNote: '지자체 연계 대규모 데이터센터·물류·복합 개발',
+          url: 'https://www.moef.go.kr',
+        },
+      ];
+
+    case 'commercial':
+    case 'officetel':
+      return [
+        {
+          id: 'semas_fund',
+          agency: '소진공',
+          name: '소상공인 정책자금 (시설·임차)',
+          benefit: '고정·저리 정책자금 지원',
+          targetNote: '상가 실입주 사업자·소상공인 시설 투자',
+          url: 'https://www.semas.or.kr',
+          phone: '1533-0100',
+        },
+        {
+          id: 'hug_officetel',
+          agency: 'HUG',
+          name: '오피스텔·준주택 PF/모기지 보증',
+          benefit: '신축 자금 조달 보증 및 금리 절감',
+          targetNote: '주거용 오피스텔·도시형생활주택 개발 사업자',
+          url: 'https://www.khug.or.kr',
+          phone: '1566-9009',
+        },
+        {
+          id: 'koreg_guarantee',
+          agency: '지역신보',
+          name: '신용보증재단 사업자 보증',
+          benefit: '시·도별 소상공인 저리 특례보증',
+          targetNote: '상가·근린생활시설 매입 및 운영 자금',
+          url: 'https://www.koreg.or.kr',
+        },
+      ];
+
+    case 'villa':
+    case 'house':
+      return [
+        {
+          id: 'nhuf_small_build',
+          agency: '주택도시기금',
+          name: '소규모주택정비·자율주택 사업비 융자',
+          benefit: '총 사업비의 50~70% 저리 융자(연 2%대)',
+          targetNote: '다세대·다가구·소규모 정비 신축 건축주',
+          url: 'https://nhuf.molit.go.kr',
+          phone: '1566-9009',
+        },
+        {
+          id: 'hf_mortgage',
+          agency: 'HF주택금융공사',
+          name: '보금자리론 · 주택보증 안내',
+          benefit: '장기 고정금리(10~30년) 모기지',
+          targetNote: '준공 후 주택 취득·장기 보유 실수요자',
+          url: 'https://www.hf.go.kr',
+          phone: '1688-8114',
+        },
+      ];
+
+    case 'land':
+    default:
+      return [
+        {
+          id: 'bizinfo_land',
+          agency: '기업마당',
+          name: '지자체 창업·입지·시설 보조금 조회',
+          benefit: '지역별 토지·사업장 투자 지원 공고',
+          targetNote: '개발·창업 부지 매입 및 인허가 추진 사업자',
+          url: 'https://www.bizinfo.go.kr',
+        },
+        {
+          id: 'ekr_land',
+          agency: '농어촌공사',
+          name: '농지·귀농·농촌개발 자금 안내',
+          benefit: '농지 매입·개발 관련 정책자금',
+          targetNote: '농림·계획관리지역 토지 실수요자',
+          url: 'https://www.ekr.or.kr',
+          phone: '1577-7770',
+        },
+        {
+          id: 'kodit_land',
+          agency: '신용보증기금',
+          name: '사업용 부지 시설자금 보증',
+          benefit: '사업장 신축 목적 토지 매입 보증 연계',
+          targetNote: '법인·개인사업자 실사업장 부지 확보',
+          url: 'https://www.kodit.co.kr',
+          phone: '1588-6565',
+        },
+      ];
+  }
+}

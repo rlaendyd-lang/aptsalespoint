@@ -5,6 +5,8 @@ import {
   Building2,
   Calculator,
   Compass,
+  ExternalLink,
+  Landmark,
   Layers,
   MousePointerClick,
   RotateCcw,
@@ -28,6 +30,7 @@ import {
 import {
   estimateLoanRate,
   getLoanProgramsForPropertyType,
+  getPublicFundsForPropertyType,
 } from '@/lib/loanPrograms';
 import { RegionAnalysisResult } from '@/types/analysis';
 
@@ -1416,6 +1419,52 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                   <strong>+{stressExtraInterestEok.toLocaleString('ko-KR')}억 원</strong> 추가 부담됩니다.
                 </p>
               )}
+
+              {/* 유형 맞춤 공적자금 · 정책금융 바로 연결 */}
+              <div className="pt-2.5 border-t border-slate-200 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+                    <Landmark className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <span>유형 맞춤 공적자금 · 정책금융 바로 연결</span>
+                  </span>
+                  <span className="text-[10px] font-semibold text-slate-500">
+                    공식 신청·자격 조회 사이트 이동
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {getPublicFundsForPropertyType(propertyType).map((fund) => (
+                    <a
+                      key={fund.id}
+                      href={fund.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group flex flex-col justify-between gap-1.5 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-2.5 hover:border-emerald-400 hover:bg-emerald-50 transition"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="rounded-md border border-emerald-200 bg-white px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-700">
+                            {fund.agency}
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 group-hover:underline">
+                            <span>공식 신청·조회</span>
+                            <ExternalLink className="h-3 w-3 shrink-0" />
+                          </span>
+                        </div>
+                        <p className="text-xs font-extrabold text-slate-900 leading-snug">
+                          {fund.name}
+                        </p>
+                        <p className="text-[11px] font-bold text-emerald-700">
+                          {fund.benefit}
+                        </p>
+                      </div>
+                      <p className="text-[10px] text-slate-500 leading-snug">
+                        {fund.targetNote}
+                        {fund.phone ? ` · 상담 ${fund.phone}` : ''}
+                      </p>
+                    </a>
+                  ))}
+                </div>
+              </div>
             </div>
           );
         })()}
