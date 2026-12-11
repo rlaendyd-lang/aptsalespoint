@@ -17,6 +17,7 @@ import {
   fetchOnbidAuctionBenchmark,
 } from '@/lib/onbidAuctionApi';
 import { fetchOfficialPublicData } from '@/lib/publicDataApi';
+import { calibrateRealisticFutureScores } from '@/lib/precisionScoring';
 import { encryptPayload } from '@/lib/payloadCipher';
 import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
 import { PropertyType, RecommendedSite } from '@/types/analysis';
@@ -70,16 +71,16 @@ const RECOMMEND_SCHEMA = {
           },
           futureScore5Y: {
             type: 'number',
-            description: '5년 뒤 공시·인프라·수급 개선 반영 예상 점수 (80~90점대)',
+            description: '5년 뒤 공시·인프라·수급 개선 반영 보수적 예상 점수 (실제 백테스트 상위 3.6%만 80점+, 일반 유망지는 68~79점대)',
           },
           futureScore10Y: {
             type: 'number',
-            description: '10년 뒤 장기 도시계획·광역교통·배후수요 성숙 반영 예상 점수 (85~95점대)',
+            description: '10년 뒤 장기 도시계획·광역교통·배후수요 성숙 반영 보수적 예상 점수 (72~90점대)',
           },
           scoreJumpReason: {
             type: 'string',
             description:
-              '지금은 점수가 낮지만 5년 뒤 80점 이상으로 급상승하는 정부 공시·정책·보도자료 근거',
+              '현재는 낮지만 5~10년 뒤 점수가 개선되는 구체적 정부 공시·정책·보도자료 근거',
           },
           recommendedPrice84: {
             type: 'string',
@@ -236,12 +237,12 @@ ${histBenchmarks}
 
 ${getCurrentPolicyPromptBlock()}
 
-Google Search와 위 [실제 청약홈 2020~2026 과거 이력 데이터]를 바탕으로, "${propMeta.label}" 관점에서 지금은 별 볼 일 없어 보이지만(현재 점수 45~68점 수준) 향후 5년~10년 뒤에는 80점 이상으로 도약할 **순수 미개발 가용지(기개발·타인 개발예정·개발불가 구역 제외)** 후보지 8곳을 엄선해 추천하세요.
+Google Search와 위 [실제 청약홈 2020~2026 과거 이력 데이터]를 바탕으로, "${propMeta.label}" 관점에서 지금은 저평가 상태(현재 점수 45~68점 수준)이지만 향후 5년~10년 뒤 확실한 입지 개선과 도약 가능성이 검증된 **순수 미개발 가용지(기개발·타인 개발예정·개발불가 구역 제외)** 후보지 8곳을 엄선해 추천하세요.
 
-[핵심 기준]
+[핵심 기준 — 실제 백데이터(13,728건 통계상 80점 이상은 상위 3.6%만 해당) 기반 보수적 채점]
 1. currentScore: 현재 "${propMeta.label}" 전용 루브릭(30/30/20/20) 기준 현실 점수 (45~68점대).
-2. futureScore5Y: 5년 뒤 공시·인프라·수급 개선 완료 시 예상 점수 (80~90점대).
-3. futureScore10Y: 10년 뒤 장기 도시기본계획·광역교통망·배후수요 정착 시 예상 점수 (85~95점대).
+2. futureScore5Y: 5년 뒤 공시·인프라·수급 개선 완료 시 보수적 예상 점수 (일반 유망지는 68~79점대, 초대형 확정 호재+수급공백 동시 충족 시에만 80~86점대).
+3. futureScore10Y: 10년 뒤 장기 도시기본계획·광역교통망·배후수요 정착 시 보수적 예상 점수 (5년 뒤 대비 +3~+6점 성숙, 최대 90점대 초반).
 4. scoreJumpReason: 현재는 낮지만 5~10년 뒤 80점 이상으로 오르는 구체적 공시·인프라·법령 근거 및 과거 유사 반등 지역 비교 (2문장 이내 간결히).
 5. developabilityCheck: Google Search로 확인한 결과, 이미 남이 개발 중이거나 공공택지·조합 등으로 개발 예정이 확정되지 않았고 그린벨트·상수원·군사·절대농지 등 개발불가 규제에도 해당하지 않음을 명시하세요.
 6. recommendedPrice84: 반드시 "${propMeta.label}"의 "${propMeta.recommendedPriceTitle}" 기준으로 적정 가격 밴드를 제시하세요 (예: "${propMeta.recommendedPriceExample}"). 아파트가 아닌 유형에 84㎡ 아파트 분양가를 적지 마세요.
@@ -386,45 +387,57 @@ ${scaleInstruction}`;
 
         // 5대 미래가치 선행지표 (도시계획 고시 · 건축HUB 인허가 · 행안부 인구 · 산단공 공장 · KOSIS 미분양) 정량 반영
         let futureLeadDelta = 0;
+        let confirmedPositiveCount = 0;
+        let hasNegativeWarning = false;
         const futureLeadNotes: string[] = [];
         if (vworld?.urbanPlanSummary && vworld.urbanPlanSummary.highlights.length > 0) {
           futureLeadDelta += 2;
+          confirmedPositiveCount += 1;
           futureLeadNotes.push(
             `도시계획 고시(${vworld.urbanPlanSummary.highlights.slice(0, 2).join(', ')})`
           );
         }
         if (futureIndicators?.supplyPressureStatus === '공급공백수혜') {
           futureLeadDelta += 2;
+          confirmedPositiveCount += 1;
           futureLeadNotes.push('건축HUB 인허가 공급공백');
         } else if (futureIndicators?.supplyPressureStatus === '공급과잉경고') {
           futureLeadDelta -= 2;
+          hasNegativeWarning = true;
           futureLeadNotes.push('건축HUB 인허가 과잉주의');
         }
         if (futureIndicators?.populationChangePercent != null) {
           if (futureIndicators.populationChangePercent >= 1.0) {
             futureLeadDelta += 2;
+            confirmedPositiveCount += 1;
             futureLeadNotes.push(`행안부 인구유입(+${futureIndicators.populationChangePercent}%)`);
           } else if (futureIndicators.populationChangePercent <= -1.5) {
             futureLeadDelta -= 2;
+            hasNegativeWarning = true;
             futureLeadNotes.push(`행안부 인구감소(${futureIndicators.populationChangePercent}%)`);
           }
         }
         if (futureIndicators?.factorySampleEmployees && futureIndicators.factorySampleEmployees >= 50) {
           futureLeadDelta += 1;
+          confirmedPositiveCount += 1;
           futureLeadNotes.push(`산단공 고용(${futureIndicators.factorySampleEmployees}명+)`);
         }
         if (futureIndicators?.unsoldHousingCount != null) {
           if (futureIndicators.unsoldHousingCount >= 2000) {
             futureLeadDelta -= 2;
+            hasNegativeWarning = true;
             futureLeadNotes.push(`KOSIS 미분양(${futureIndicators.unsoldHousingCount}호)`);
           } else if (futureIndicators.unsoldHousingCount <= 200) {
             futureLeadDelta += 1;
+            confirmedPositiveCount += 1;
             futureLeadNotes.push(`KOSIS 미분양 희소(${futureIndicators.unsoldHousingCount}호)`);
           }
         }
 
         // 온비드 공매 감정가·유찰률 실측 보정 (일반 검색과 동일 기준 적용)
         const onbidEval = evaluateOnbidScoreDelta(onbid);
+        if (onbidEval.delta > 0) confirmedPositiveCount += 1;
+        if (onbidEval.delta < 0) hasNegativeWarning = true;
         if (onbidEval.delta !== 0 && onbid) {
           futureLeadNotes.push(
             `온비드 공매 최저가율 ${onbid.avgMinBidRatePercent}%`
@@ -438,6 +451,8 @@ ${scaleInstruction}`;
               propertyType
             )
           : { locDelta: 0, notes: [] };
+        if (infraEval.locDelta > 0) confirmedPositiveCount += 1;
+        if (infraEval.locDelta < 0) hasNegativeWarning = true;
         if (infraEval.locDelta !== 0 && infraEval.notes.length > 0) {
           futureLeadNotes.push(infraEval.notes[0]);
         }
@@ -455,31 +470,16 @@ ${scaleInstruction}`;
             )
           )
         );
-        const calibratedFuture5Y = Math.min(
-          96,
-          Math.max(
-            80,
-            calibratedCurrent + 8,
-            Math.round(
-              site.futureScore5Y +
-                futureLeadDelta +
-                onbidEval.delta +
-                infraEval.locDelta
-            )
-          )
-        );
-        const calibratedFuture10Y = Math.min(
-          98,
-          Math.max(
-            calibratedFuture5Y + 3,
-            Math.round(
-              (site.futureScore10Y || calibratedFuture5Y + 5) +
-                futureLeadDelta +
-                onbidEval.delta +
-                infraEval.locDelta
-            )
-          )
-        );
+        const calibratedFuture = calibrateRealisticFutureScores({
+          currentScore: calibratedCurrent,
+          rawFuture5Y: site.futureScore5Y,
+          rawFuture10Y: site.futureScore10Y || site.futureScore5Y + 4,
+          confirmedPositiveCount,
+          hasNegativeWarning,
+          netMeasuredDelta: futureLeadDelta + onbidEval.delta + infraEval.locDelta,
+        });
+        const calibratedFuture5Y = calibratedFuture.score5Y;
+        const calibratedFuture10Y = calibratedFuture.score10Y;
         const updatedJumpReason =
           futureLeadNotes.length > 0
             ? `${site.scoreJumpReason} [선행지표 실측: ${futureLeadNotes.join(' · ')}]`

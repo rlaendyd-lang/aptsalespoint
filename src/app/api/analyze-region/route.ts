@@ -29,6 +29,7 @@ import {
   fetchOnbidAuctionBenchmark,
 } from '@/lib/onbidAuctionApi';
 import { fetchOfficialPublicData } from '@/lib/publicDataApi';
+import { calibrateRealisticFutureScores } from '@/lib/precisionScoring';
 import { getScoreGradeInfo } from '@/lib/scoring';
 import { getRegionCacheFromDb, upsertRegionCacheToDb } from '@/lib/supabaseStore';
 import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
@@ -566,42 +567,52 @@ ${histPromptBlock}
 
     // 4) 브이월드 도시계획 고시 + 건축HUB 공급 + 행안부 인구 순유입 기반 5년·10년 미래가치 정량 보정
     let futureDelta = 0;
+    let confirmedPositiveCount = 0;
+    let hasNegativeWarning = false;
     const futureNotes: string[] = [];
     if (vworldLandInfo?.urbanPlanSummary && vworldLandInfo.urbanPlanSummary.highlights.length > 0) {
       futureDelta += 2;
+      confirmedPositiveCount += 1;
       futureNotes.push(
         `도시계획 공식고시(${vworldLandInfo.urbanPlanSummary.highlights.slice(0, 2).join(', ')})`
       );
     }
     if (futureIndicators?.supplyPressureStatus === '공급공백수혜') {
       futureDelta += 2;
+      confirmedPositiveCount += 1;
       futureNotes.push('건축HUB 인허가 공급공백 수혜');
     } else if (futureIndicators?.supplyPressureStatus === '공급과잉경고') {
       futureDelta -= 2;
+      hasNegativeWarning = true;
       futureNotes.push('건축HUB 인허가 공급과잉 주의');
     }
     if (futureIndicators?.populationChangePercent != null) {
       if (futureIndicators.populationChangePercent >= 1.0) {
         futureDelta += 2;
+        confirmedPositiveCount += 1;
         futureNotes.push(`행안부 인구순유입(+${futureIndicators.populationChangePercent}%)`);
       } else if (futureIndicators.populationChangePercent <= -1.5) {
         futureDelta -= 2;
+        hasNegativeWarning = true;
         futureNotes.push(`행안부 인구감소(${futureIndicators.populationChangePercent}%)`);
       }
     }
     if (futureIndicators?.unsoldHousingCount != null) {
       if (futureIndicators.unsoldHousingCount >= 2000) {
         futureDelta -= 2;
+        hasNegativeWarning = true;
         futureNotes.push(
           `KOSIS 미분양 누적(${futureIndicators.unsoldHousingCount.toLocaleString('ko-KR')}호)`
         );
       } else if (futureIndicators.unsoldHousingCount <= 200) {
         futureDelta += 1;
+        confirmedPositiveCount += 1;
         futureNotes.push('KOSIS 미분양 희소');
       }
     }
     if (futureIndicators?.factorySampleEmployees && futureIndicators.factorySampleEmployees >= 50) {
       futureDelta += 1;
+      confirmedPositiveCount += 1;
       futureNotes.push(`산단공 고용(${futureIndicators.factorySampleEmployees}명+)`);
     }
     if (futureIndicators?.populationStatNote) {
@@ -617,55 +628,35 @@ ${histPromptBlock}
         note: futureIndicators.populationStatNote,
       };
     }
-    if (futureDelta !== 0 && sanitized.forecast5Y) {
-      sanitized.forecast5Y.targetScore = Math.min(
-        96,
-        Math.max(25, sanitized.forecast5Y.targetScore + futureDelta)
-      );
-      if (futureNotes.length > 0) {
-        sanitized.forecast5Y.catalyst = `${sanitized.forecast5Y.catalyst} [${futureNotes.join(' · ')}]`;
-      }
+    if (futureNotes.length > 0 && sanitized.forecast5Y) {
+      sanitized.forecast5Y.catalyst = `${sanitized.forecast5Y.catalyst} [${futureNotes.join(' · ')}]`;
     }
-    if (futureDelta !== 0 && sanitized.forecast10Y) {
-      sanitized.forecast10Y.targetScore = Math.min(
-        98,
-        Math.max(25, sanitized.forecast10Y.targetScore + futureDelta)
-      );
-      if (futureNotes.length > 0) {
-        sanitized.forecast10Y.catalyst = `${sanitized.forecast10Y.catalyst} [${futureNotes.join(' · ')}]`;
-      }
+    if (futureNotes.length > 0 && sanitized.forecast10Y) {
+      sanitized.forecast10Y.catalyst = `${sanitized.forecast10Y.catalyst} [${futureNotes.join(' · ')}]`;
     }
 
-    // 브이월드 실측 선호·기피 인프라 입지 가감점을 5년·10년 미래 예측에도 일관되게 반영
+    // 브이월드 실측 선호·기피 인프라 입지 가감점 집계
+    let measuredInfraDelta = 0;
     if (vworldLandInfo?.nearbyMeasuredFacilities?.length) {
       const infraEval = evaluateNearbyInfrastructureDelta(
         vworldLandInfo.nearbyMeasuredFacilities,
         propertyType
       );
-      if (infraEval.locDelta !== 0) {
-        if (sanitized.forecast5Y) {
-          sanitized.forecast5Y.targetScore = Math.min(
-            96,
-            Math.max(25, sanitized.forecast5Y.targetScore + infraEval.locDelta)
-          );
-        }
-        if (sanitized.forecast10Y) {
-          sanitized.forecast10Y.targetScore = Math.min(
-            98,
-            Math.max(25, sanitized.forecast10Y.targetScore + infraEval.locDelta)
-          );
-        }
-      }
+      measuredInfraDelta = infraEval.locDelta;
+      if (infraEval.locDelta > 0) confirmedPositiveCount += 1;
+      if (infraEval.locDelta < 0) hasNegativeWarning = true;
     }
 
     // 캠코 온비드 공매 감정평가·유찰률 실측 보정 (현재 점수 + 5·10년 미래 예측 동시 반영)
     const onbidEval = evaluateOnbidScoreDelta(onbidAuction);
     if (onbidEval.delta < 0) {
+      hasNegativeWarning = true;
       sanitized.scores.sentimentMomentum.score = Math.max(
         0,
         sanitized.scores.sentimentMomentum.score + onbidEval.delta
       );
     } else if (onbidEval.delta > 0) {
+      confirmedPositiveCount += 1;
       sanitized.scores.priceSupply.score = Math.min(
         30,
         sanitized.scores.priceSupply.score + onbidEval.delta
@@ -676,17 +667,9 @@ ${histPromptBlock}
     }
     if (onbidEval.delta !== 0 && onbidAuction) {
       if (sanitized.forecast5Y) {
-        sanitized.forecast5Y.targetScore = Math.min(
-          96,
-          Math.max(25, sanitized.forecast5Y.targetScore + onbidEval.delta)
-        );
         sanitized.forecast5Y.catalyst = `${sanitized.forecast5Y.catalyst} [공매 최저가율 ${onbidAuction.avgMinBidRatePercent}% 반영]`;
       }
       if (sanitized.forecast10Y) {
-        sanitized.forecast10Y.targetScore = Math.min(
-          98,
-          Math.max(25, sanitized.forecast10Y.targetScore + onbidEval.delta)
-        );
         sanitized.forecast10Y.catalyst = `${sanitized.forecast10Y.catalyst} [공매 최저가율 ${onbidAuction.avgMinBidRatePercent}% 반영]`;
       }
     }
@@ -699,6 +682,30 @@ ${histPromptBlock}
     const finalGradeInfo = getScoreGradeInfo(sanitized.scores.totalScore);
     sanitized.scores.grade = finalGradeInfo.grade;
     sanitized.scores.gradeDescription = finalGradeInfo.description;
+
+    // 과거 10년 실데이터 백테스트 통계 기반 초정밀 보수적 5년·10년 미래 점수 교정
+    if (sanitized.forecast5Y || sanitized.forecast10Y) {
+      const calibratedFuture = calibrateRealisticFutureScores({
+        currentScore: sanitized.scores.totalScore,
+        rawFuture5Y: sanitized.forecast5Y?.targetScore ?? sanitized.scores.totalScore + 4,
+        rawFuture10Y: sanitized.forecast10Y?.targetScore ?? (sanitized.forecast5Y?.targetScore ?? sanitized.scores.totalScore + 4) + 3,
+        confirmedPositiveCount,
+        hasNegativeWarning,
+        netMeasuredDelta: futureDelta + measuredInfraDelta + onbidEval.delta,
+      });
+      if (sanitized.forecast5Y) {
+        sanitized.forecast5Y = {
+          targetScore: calibratedFuture.score5Y,
+          catalyst: sanitized.forecast5Y.catalyst,
+        };
+      }
+      if (sanitized.forecast10Y) {
+        sanitized.forecast10Y = {
+          targetScore: calibratedFuture.score10Y,
+          catalyst: sanitized.forecast10Y.catalyst,
+        };
+      }
+    }
 
     sanitized.lotAddress = lotAddress || undefined;
     sanitized.precisionLevel = lotAddress ? 'lot' : 'dong';
