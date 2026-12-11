@@ -57,7 +57,7 @@ export default function RegionSearchBar({
   apiKeyAlertCount = 0,
   showAdminTools = false,
 }: RegionSearchBarProps) {
-  const [query, setQuery] = useState(currentRegion);
+  const [query, setQuery] = useState(isSampleData ? '' : currentRegion);
   const [lotAddress, setLotAddress] = useState(currentLotAddress);
   const [isLotOpen, setIsLotOpen] = useState(Boolean(currentLotAddress));
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -79,14 +79,14 @@ export default function RegionSearchBar({
     );
   }, [analyzedAt]);
 
-  // 외부(유망 후보지 추천 등)에서 지역이 바뀔 때 검색창·지번창 자동 동기화
+  // 외부(유망 후보지 추천 등)에서 지역이 바뀔 때 검색창·지번창 자동 동기화 (초기 샘플 상태는 빈 검색창 유지)
   useEffect(() => {
-    setQuery(currentRegion);
+    setQuery(isSampleData ? '' : currentRegion);
     setLotAddress(currentLotAddress);
     if (currentLotAddress) {
       setIsLotOpen(true);
     }
-  }, [currentRegion, currentLotAddress]);
+  }, [currentRegion, currentLotAddress, isSampleData]);
 
   const isPinned = pinnedRegions.includes(currentRegion);
 
@@ -186,17 +186,12 @@ export default function RegionSearchBar({
                 setQuery(e.target.value);
                 setIsDropdownOpen(true);
               }}
-              placeholder="읍·면·동 검색 (예: 원곡면, 탕정면)"
+              placeholder="읍·면·동 검색 예 : 서울시 강남구 삼성동"
               disabled={isLoading}
               className={`w-full h-[46px] rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 ${
-                isSampleData || isCached ? 'pr-20' : 'pr-8'
+                !isSampleData && isCached ? 'pr-20' : 'pr-8'
               } text-sm sm:text-base font-semibold text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none disabled:opacity-60`}
             />
-            {query && isSampleData && (
-              <span className="pointer-events-none absolute right-9 top-1/2 -translate-y-1/2 rounded-md border border-amber-200/80 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
-                예시
-              </span>
-            )}
             {query && !isSampleData && isCached && (
               <span className="pointer-events-none absolute right-9 top-1/2 -translate-y-1/2 rounded-md border border-sky-200/80 bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-700">
                 최근

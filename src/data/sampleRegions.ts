@@ -1,12 +1,7 @@
 import { HistoryPoint, RegionAnalysisResult } from '@/types/analysis';
 
-/** 기본 즐겨찾기(Pinned Regions) 초기 목록 */
-export const DEFAULT_PINNED_REGIONS: string[] = [
-  '경기도 안성시 원곡면',
-  '충남 아산시 탕정면',
-  '경기도 용인시 처인구 이동읍',
-  '경기도 평택시 브레인시티',
-];
+/** 기본 즐겨찾기(Pinned Regions) 초기 목록 (미리 채우지 않고 사용자가 직접 저장한 지역만 표시) */
+export const DEFAULT_PINNED_REGIONS: string[] = [];
 
 /** 초기 기본값: 경기도 안성시 원곡면 샘플 분석 데이터 */
 export const ANSEONG_WONGOK_SAMPLE: RegionAnalysisResult = {
