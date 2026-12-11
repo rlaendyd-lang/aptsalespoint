@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -53,6 +53,13 @@ export default function MonitoringReportModal({
 }: MonitoringReportModalProps) {
   const [selectedRegion, setSelectedRegion] = useState<string>(currentRegion);
   const [period, setPeriod] = useState<ReportPeriod>('monthly');
+
+  // 모달이 열릴 때 현재 조회 중인 지역으로 자동 동기화
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedRegion(currentRegion);
+    }
+  }, [isOpen, currentRegion]);
 
   const regionChoices = pinnedRegions.length > 0 ? pinnedRegions : [currentRegion];
   const activeRegion = regionChoices.includes(selectedRegion)

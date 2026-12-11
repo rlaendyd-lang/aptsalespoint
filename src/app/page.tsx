@@ -246,15 +246,21 @@ export default function HomePage() {
         targetScore10Y?: number;
       },
       overridePropertyType?: PropertyType,
-      isRecommendedAutoAssemble = false
+      isRecommendedAutoAssemble = false,
+      keepChapter = false
     ) => {
+      const activeType = overridePropertyType || propertyType;
       const applyRecommendationOverride = (
         base: RegionAnalysisResult,
         isCachedFlag?: boolean
       ): RegionAnalysisResult => {
+        const baseWithType: RegionAnalysisResult = {
+          ...base,
+          propertyType: base.propertyType || activeType,
+        };
         if (!futureOverride) {
           return {
-            ...base,
+            ...baseWithType,
             isRecommendedAutoAssemble,
             ...(isCachedFlag !== undefined ? { isCached: isCachedFlag } : {}),
           };
@@ -293,7 +299,7 @@ export default function HomePage() {
         }
 
         return {
-          ...base,
+          ...baseWithType,
           scores: syncedScores,
           forecast5Y: {
             targetScore: futureOverride.targetScore,
@@ -304,7 +310,7 @@ export default function HomePage() {
                 targetScore: futureOverride.targetScore10Y,
                 catalyst: futureOverride.catalyst,
               }
-            : base.forecast10Y,
+            : baseWithType.forecast10Y,
           isRecommendedAutoAssemble,
           ...(isCachedFlag !== undefined ? { isCached: isCachedFlag } : {}),
         };
@@ -312,7 +318,6 @@ export default function HomePage() {
       const cleanRegion = region.trim();
       if (!cleanRegion) return;
 
-      const activeType = overridePropertyType || propertyType;
       const baseKey = lotAddress.trim()
         ? `${cleanRegion}__${lotAddress.trim()}`
         : cleanRegion;
@@ -337,6 +342,10 @@ export default function HomePage() {
               }));
               setTargetPrice84(mergedCached.priceBenchmark.defaultTargetPrice84);
               setWeights(DEFAULT_WEIGHTS);
+              setProjectOptions(DEFAULT_PROJECT_OPTIONS);
+              setQuickLotInput(lotAddress.trim());
+              if (!keepChapter) setActiveChapter(1);
+              upsertDailySnapshot(mergedCached);
               setErrorMessage(null);
               return;
             }
@@ -380,7 +389,9 @@ export default function HomePage() {
         setAnalysisCacheMap((prev) => ({ ...prev, [result.region]: result }));
         setTargetPrice84(result.priceBenchmark.defaultTargetPrice84);
         setWeights(DEFAULT_WEIGHTS);
-        setActiveChapter(1);
+        setProjectOptions(DEFAULT_PROJECT_OPTIONS);
+        setQuickLotInput(lotAddress.trim());
+        if (!keepChapter) setActiveChapter(1);
 
         // 클라이언트 캐시 저장
         try {
@@ -484,6 +495,25 @@ export default function HomePage() {
     weights.sentimentMomentum !== DEFAULT_WEIGHTS.sentimentMomentum;
 
   const currentHistory = historyMap[currentData.region] || [];
+
+  // 시뮬레이터(목표가·가중치·옵션) 조정 시 관심지역·보고서 등 모든 뷰가 동일한 점수를 보도록 동기화
+  const syncedCurrentData = useMemo<RegionAnalysisResult>(() => {
+    if (!isSimulated) return currentData;
+    const g = getScoreGradeInfo(simulation.totalScore);
+    return {
+      ...currentData,
+      scores: {
+        ...currentData.scores,
+        priceSupply: {
+          ...currentData.scores.priceSupply,
+          score: simulation.adjustedPriceSupplyScore,
+        },
+        totalScore: simulation.totalScore,
+        grade: g.grade,
+        gradeDescription: g.description,
+      },
+    };
+  }, [currentData, isSimulated, simulation.totalScore, simulation.adjustedPriceSupplyScore]);
 
   const handleSelectChapter = useCallback((chapter: 1 | 2 | 3 | 4 | 5) => {
     setActiveChapter(chapter);
@@ -791,7 +821,7 @@ export default function HomePage() {
                 <DiscoMapExplorer
                   data={currentData}
                   onSelectLotForAnalysis={(lotAddr) => {
-                    handleSearch(currentData.region, false, lotAddr, undefined, propertyType);
+                    handleSearch(currentData.region, false, lotAddr, undefined, propertyType, false, true);
                   }}
                 />
                 {currentData.lotAddress && currentData.lotAddress.trim() ? (
@@ -822,7 +852,9 @@ export default function HomePage() {
                             false,
                             quickLotInput.trim(),
                             undefined,
-                            propertyType
+                            propertyType,
+                            false,
+                            true
                           );
                         }}
                         className="h-[44px] shrink-0 rounded-xl bg-emerald-600 px-4 text-sm font-extrabold text-white hover:bg-emerald-500 disabled:opacity-40"
@@ -851,7 +883,7 @@ export default function HomePage() {
             {/* 5장: 내 관심 지역 관리 · 현장 메모 · 실무 관리 도구 */}
             {activeChapter === 5 && (
               <MyManagementTab
-                currentData={currentData}
+                currentData={syncedCurrentData}
                 pinnedRegions={pinnedRegions}
                 analysisCacheMap={analysisCacheMap}
                 dailySnapshotsMap={dailySnapshotsMap}
@@ -972,8 +1004,8 @@ export default function HomePage() {
         isOpen={isReportOpen}
         onClose={() => setIsReportOpen(false)}
         pinnedRegions={pinnedRegions}
-        currentRegion={currentData.region}
-        currentAnalysis={currentData}
+        currentRegion={syncedCurrentData.region}
+        currentAnalysis={syncedCurrentData}
         analysisCacheMap={analysisCacheMap}
         dailySnapshotsMap={dailySnapshotsMap}
         onRecordTodaySnapshot={handleRecordTodaySnapshot}
