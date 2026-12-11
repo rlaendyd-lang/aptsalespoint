@@ -411,6 +411,68 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                 </div>
               )}
 
+              {data.officialData.onbidAuction && (
+                <div className="rounded-xl bg-[#0F172A]/80 border border-amber-500/35 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-amber-300">
+                      캠코 온비드 공매 감정평가 · 최저입찰가 기준 (거품 제거 지표)
+                    </span>
+                    {data.officialData.onbidAuction.sourceStatus === 'not_subscribed' && (
+                      <a
+                        href="https://www.data.go.kr/data/15000845/openapi.do"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] font-semibold text-sky-300 underline hover:text-sky-200"
+                      >
+                        공공데이터포털 온비드 API 활용신청 →
+                      </a>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-200">
+                    {data.officialData.onbidAuction.summaryNote}
+                  </p>
+                  {data.officialData.onbidAuction.sampleCount > 0 && (
+                    <>
+                      <div className="flex flex-wrap gap-2 text-[11px]">
+                        <span className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-amber-200 font-semibold tabular-nums">
+                          감정가 대비 최저가율 {data.officialData.onbidAuction.avgMinBidRatePercent}%
+                        </span>
+                        <span className="rounded-md border border-slate-600 bg-slate-800/80 px-2 py-0.5 text-slate-200 font-semibold tabular-nums">
+                          평균 유찰 {data.officialData.onbidAuction.avgFailedCount}회
+                        </span>
+                        {data.officialData.onbidAuction.appraisalPricePerPyeong != null && (
+                          <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-emerald-200 font-semibold tabular-nums">
+                            공매 감정가 평당 {data.officialData.onbidAuction.appraisalPricePerPyeong.toLocaleString('ko-KR')}만 원
+                            {data.officialData.onbidAuction.minBidPricePerPyeong != null
+                              ? ` (최저가 평당 ${data.officialData.onbidAuction.minBidPricePerPyeong.toLocaleString('ko-KR')}만 원)`
+                              : ''}
+                          </span>
+                        )}
+                      </div>
+                      {data.officialData.onbidAuction.sampleItems.length > 0 && (
+                        <div className="space-y-1 pt-1">
+                          {data.officialData.onbidAuction.sampleItems.map((item, idx) => (
+                            <div
+                              key={`${item.name}-${idx}`}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-[11px]"
+                            >
+                              <span className="font-medium text-slate-200 truncate max-w-[240px]">
+                                {item.name} {item.address ? `(${item.address})` : ''}
+                              </span>
+                              <span className="text-amber-200 font-semibold tabular-nums">
+                                감정 {item.appraisalManwon.toLocaleString('ko-KR')}만 · 최저{' '}
+                                {item.minBidManwon.toLocaleString('ko-KR')}만 ({item.minBidRatePercent}%, 유찰{' '}
+                                {item.failedCount}회)
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+
               {data.officialData.deterministicNotes &&
                 data.officialData.deterministicNotes.length > 0 && (
                   <div className="rounded-xl bg-[#0F172A]/70 border border-emerald-500/20 p-2.5 space-y-1">

@@ -5,6 +5,8 @@
 export type ScoreGrade = '최우수' | '양호' | '조건부' | '고위험';
 
 /** 분석 대상 부동산 유형 (7종) */
+import type { OnbidAuctionBenchmark } from '@/lib/onbidAuctionApi';
+
 export type PropertyType =
   | 'apt_large'
   | 'apt_small'
@@ -320,6 +322,8 @@ export interface RegionAnalysisResult {
       unsoldHousingNote?: string | null;
       activeSources: string[];
     };
+    /** 캠코 온비드 공매 감정평가·최저입찰가 실측 벤치마크 */
+    onbidAuction?: OnbidAuctionBenchmark;
   };
   /** 서버 캐시 응답 여부 */
   isCached?: boolean;
