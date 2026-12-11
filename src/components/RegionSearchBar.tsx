@@ -132,19 +132,11 @@ export default function RegionSearchBar({
             <h1 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
               랜드 인사이트
             </h1>
-            {isSampleData ? (
-              <span className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                예시
-              </span>
-            ) : isCached ? (
-              <span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">
-                캐시 {formattedTime}
-              </span>
-            ) : formattedTime ? (
-              <span className="hidden sm:inline text-[11px] text-slate-500 tabular-nums">
+            {formattedTime && (
+              <span className="hidden sm:inline text-[11px] text-slate-400 tabular-nums">
                 {formattedTime}
               </span>
-            ) : null}
+            )}
           </div>
         </div>
 
@@ -196,8 +188,20 @@ export default function RegionSearchBar({
               }}
               placeholder="읍·면·동 검색 (예: 원곡면, 탕정면)"
               disabled={isLoading}
-              className="w-full h-[46px] rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-sm sm:text-base font-semibold text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none disabled:opacity-60"
+              className={`w-full h-[46px] rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 ${
+                isSampleData || isCached ? 'pr-20' : 'pr-8'
+              } text-sm sm:text-base font-semibold text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none disabled:opacity-60`}
             />
+            {query && isSampleData && (
+              <span className="pointer-events-none absolute right-9 top-1/2 -translate-y-1/2 rounded-md border border-amber-200/80 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
+                예시
+              </span>
+            )}
+            {query && !isSampleData && isCached && (
+              <span className="pointer-events-none absolute right-9 top-1/2 -translate-y-1/2 rounded-md border border-sky-200/80 bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-700">
+                최근
+              </span>
+            )}
             {query && (
               <button
                 type="button"
