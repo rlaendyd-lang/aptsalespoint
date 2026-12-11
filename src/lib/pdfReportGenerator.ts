@@ -2,6 +2,11 @@
 
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
+import {
+  estimateLoanRate,
+  getLoanProgramsForPropertyType,
+  getPublicFundsForPropertyType,
+} from '@/lib/loanPrograms';
 import { getPropertyTypeMeta } from '@/lib/propertyTypes';
 import { formatKoreanPrice } from '@/lib/scoring';
 import { RegionAnalysisResult } from '@/types/analysis';
@@ -66,7 +71,19 @@ export async function generateRegionReportPdfFile(
   const competitorList = (data.crossBorderCompetitors || [])
     .map(
       (c) =>
-        `<li style="margin-bottom:4px;"><b>${escapeHtml(c.complexName)}</b> (${escapeHtml(c.regionName)} · ${escapeHtml(c.distanceNote)}) — 84㎡ ${escapeHtml(formatKoreanPrice(c.price84))}: ${escapeHtml(c.competitiveness)}</li>`
+        `<li style="margin-bottom:4px;"><b>${escapeHtml(c.complexName)}</b> (${escapeHtml(c.regionName)} · ${escapeHtml(c.distanceNote)}) — ${escapeHtml(propMeta.priceUnitLabel)} ${escapeHtml(formatKoreanPrice(c.price84))}: ${escapeHtml(c.competitiveness)}</li>`
+    )
+    .join('');
+
+  const loanPrograms = getLoanProgramsForPropertyType(data.propertyType || 'apt_large');
+  const repLoan = loanPrograms[0];
+  const repRate = repLoan
+    ? estimateLoanRate(repLoan, 'fixed', data.scores.totalScore)
+    : null;
+  const publicFundsList = getPublicFundsForPropertyType(data.propertyType || 'apt_large')
+    .map(
+      (f) =>
+        `<li style="margin-bottom:3px;"><b>[${escapeHtml(f.agency)}] ${escapeHtml(f.name)}</b> — ${escapeHtml(f.benefit)} (${escapeHtml(f.url)}${f.phone ? ` · 상담 ${escapeHtml(f.phone)}` : ''})</li>`
     )
     .join('');
 
@@ -204,7 +221,7 @@ export async function generateRegionReportPdfFile(
         : ''
     }
 
-    <div style="border:1px solid #cbd5e1;border-radius:10px;padding:12px 14px;background:#f8fafc;">
+    <div style="border:1px solid #cbd5e1;border-radius:10px;padding:12px 14px;background:#f8fafc;margin-bottom:14px;">
       <div style="font-size:13px;font-weight:900;color:#0f172a;margin-bottom:8px;">5. 실전 분양·개발 전략</div>
       <div style="font-size:11.5px;color:#334155;">
         <div>• <b>권장 분양가대:</b> ${escapeHtml(data.tab3Strategy.strategy.recommendedPriceBand)}</div>
@@ -213,6 +230,19 @@ export async function generateRegionReportPdfFile(
         ${opportunitiesList || risksList ? `<ul style="margin:6px 0 0 16px;padding:0;">${opportunitiesList}${risksList}</ul>` : ''}
       </div>
     </div>
+
+    ${
+      repLoan && repRate
+        ? `
+    <div style="border:1px solid #a7f3d0;border-radius:10px;padding:12px 14px;background:#ecfdf5;">
+      <div style="font-size:13px;font-weight:900;color:#065f46;margin-bottom:8px;">6. 유형 맞춤 대출 프로그램 · 공적자금 안내</div>
+      <div style="font-size:11.5px;color:#064e3b;">
+        <div style="margin-bottom:6px;">• <b>추천 금융 상품:</b> ${escapeHtml(repLoan.label)} (기본 LTV ${repLoan.defaultLtvPercent}% · 예상 고정금리 연 ${repRate.estimatedRatePercent}% · ${escapeHtml(repRate.breakdownNote)})</div>
+        ${publicFundsList ? `<div style="font-weight:800;margin-bottom:3px;">[연계 가능한 공적자금 · 정책금융]</div><ul style="margin:0 0 0 16px;padding:0;">${publicFundsList}</ul>` : ''}
+      </div>
+    </div>`
+        : ''
+    }
   `;
 
   document.body.appendChild(container);

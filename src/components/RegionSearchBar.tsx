@@ -7,7 +7,6 @@ import {
   Compass,
   FileSpreadsheet,
   KeyRound,
-  MapPin,
   PlayCircle,
   RefreshCw,
   Search,

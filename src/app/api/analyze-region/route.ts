@@ -327,6 +327,10 @@ export async function POST(request: NextRequest) {
         2400,
         null
       );
+      if (publicSnapshotCache.size >= 50) {
+        const oldestKey = publicSnapshotCache.keys().next().value;
+        if (oldestKey) publicSnapshotCache.delete(oldestKey);
+      }
       publicSnapshotCache.set(snapshotKey, {
         expiresAt: nowMs + PUBLIC_CACHE_TTL_MS,
         officialData,
@@ -342,6 +346,10 @@ export async function POST(request: NextRequest) {
         ? Promise.resolve(cachedOnbid.data)
         : withTimeout(fetchOnbidAuctionBenchmark(region), 3500, undefined).then((res) => {
             if (res) {
+              if (onbidSnapshotCache.size >= 50) {
+                const oldestKey = onbidSnapshotCache.keys().next().value;
+                if (oldestKey) onbidSnapshotCache.delete(oldestKey);
+              }
               onbidSnapshotCache.set(region, {
                 expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS,
                 data: res,
