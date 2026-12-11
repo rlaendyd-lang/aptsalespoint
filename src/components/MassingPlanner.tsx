@@ -25,6 +25,10 @@ import {
   getDefaultParkingParamByType,
   UnitMixPreset,
 } from '@/lib/massingEngine';
+import {
+  estimateLoanRate,
+  getLoanProgramsForPropertyType,
+} from '@/lib/loanPrograms';
 import { RegionAnalysisResult } from '@/types/analysis';
 
 interface MassingPlannerProps {
@@ -263,12 +267,64 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     getDefaultBuildCostPerPyeong(propertyType)
   );
 
+  // 부동산 유형별 실전 대출 프로그램(브릿지론·본 PF·정책자금·장기 담보대출) 연동 상태
+  const loanPrograms = useMemo(
+    () => getLoanProgramsForPropertyType(propertyType),
+    [propertyType]
+  );
+  const [selectedProgramId, setSelectedProgramId] = useState<string>(
+    () => getLoanProgramsForPropertyType(propertyType)[0]?.id ?? 'bridge_plus_pf'
+  );
+  const activeProgram = useMemo(
+    () => loanPrograms.find((p) => p.id === selectedProgramId) ?? loanPrograms[0],
+    [loanPrograms, selectedProgramId]
+  );
+
   // 내 예산 · 예상 대출 · 고정/변동 금리 시뮬레이터 상태
   const [myBudgetEok, setMyBudgetEok] = useState<number>(15);
-  const [ltvPercent, setLtvPercent] = useState<number>(70);
+  const [ltvPercent, setLtvPercent] = useState<number>(
+    () => getLoanProgramsForPropertyType(propertyType)[0]?.defaultLtvPercent ?? 70
+  );
   const [rateType, setRateType] = useState<'fixed' | 'variable'>('fixed');
-  const [annualRatePercent, setAnnualRatePercent] = useState<number>(4.8);
-  const [loanMonths, setLoanMonths] = useState<number>(24);
+  const rateEstimate = useMemo(
+    () => estimateLoanRate(activeProgram, rateType, data.scores.totalScore),
+    [activeProgram, rateType, data.scores.totalScore]
+  );
+  const [annualRatePercent, setAnnualRatePercent] = useState<number>(
+    () =>
+      estimateLoanRate(
+        getLoanProgramsForPropertyType(propertyType)[0],
+        'fixed',
+        data.scores.totalScore
+      ).estimatedRatePercent
+  );
+  const [loanMonths, setLoanMonths] = useState<number>(
+    () => getLoanProgramsForPropertyType(propertyType)[0]?.defaultMonths ?? 36
+  );
+
+  // 부동산 유형이 바뀌면 해당 유형의 대표 대출 상품·기간·금리로 자동 전환
+  useEffect(() => {
+    const firstProgram = loanPrograms[0];
+    if (!firstProgram) return;
+    setSelectedProgramId(firstProgram.id);
+    setLtvPercent(firstProgram.defaultLtvPercent);
+    setLoanMonths(firstProgram.defaultMonths);
+    setAnnualRatePercent(
+      estimateLoanRate(firstProgram, rateType, data.scores.totalScore).estimatedRatePercent
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [propertyType, data.scores.totalScore]);
+
+  const handleSelectLoanProgram = (programId: string) => {
+    const nextProgram = loanPrograms.find((p) => p.id === programId);
+    if (!nextProgram) return;
+    setSelectedProgramId(nextProgram.id);
+    setLtvPercent(nextProgram.defaultLtvPercent);
+    setLoanMonths(nextProgram.defaultMonths);
+    setAnnualRatePercent(
+      estimateLoanRate(nextProgram, rateType, data.scores.totalScore).estimatedRatePercent
+    );
+  };
 
   // 지역 또는 부동산 유형이 바뀔 때 입력값 리셋
   useEffect(() => {
@@ -1063,7 +1119,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           </div>
         </div>
 
-        {/* 내 예산 · 예상 대출 · 고정/변동 금리 및 이자 계산 */}
+        {/* 내 예산 · 예상 대출 · 유형별 실전 대출 프로그램 & 금리 이자 계산 */}
         {(() => {
           const totalDirectCostEok = Number(
             (feasibility.landCostEok + feasibility.constructionCostEok).toFixed(1)
@@ -1073,35 +1129,46 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           );
           const totalAvailableEok = Number((myBudgetEok + expectedLoanEok).toFixed(1));
           const fundingGapEok = Number((totalAvailableEok - totalDirectCostEok).toFixed(1));
+          // PF/기성고 인출 상품은 평균 잔액 비율(avgUtilizationRatio)을 반영해 실제 이자를 현실화
+          const effectiveLoanEok = expectedLoanEok * activeProgram.avgUtilizationRatio;
           const totalInterestEok = Number(
-            (expectedLoanEok * (annualRatePercent / 100) * (loanMonths / 12)).toFixed(1)
+            (effectiveLoanEok * (annualRatePercent / 100) * (loanMonths / 12)).toFixed(1)
+          );
+          const originationFeeEok = Number(
+            (expectedLoanEok * (activeProgram.originationFeePercent / 100)).toFixed(1)
           );
           const monthlyInterestManwon = Math.round(
-            (expectedLoanEok * 10000 * (annualRatePercent / 100)) / 12
+            (effectiveLoanEok * 10000 * (annualRatePercent / 100)) / 12
           );
           const stressExtraInterestEok = Number(
-            (expectedLoanEok * 0.01 * (loanMonths / 12)).toFixed(1)
+            (effectiveLoanEok * 0.01 * (loanMonths / 12)).toFixed(1)
           );
-          // 간접비(10%) + 실제 대출 이자를 반영한 실질 순이익 & 내 예산 대비 수익률(ROE)
+          // 간접비(10%) + 실제 대출 이자 + 취급수수료를 반영한 실질 순이익 & 내 예산 대비 수익률
           const indirectOnlyEok = Number((totalDirectCostEok * 0.1).toFixed(1));
           const financeAdjustedProfitEok = Number(
             (
               feasibility.totalRevenueEok -
               totalDirectCostEok -
               indirectOnlyEok -
-              totalInterestEok
+              totalInterestEok -
+              originationFeeEok
             ).toFixed(1)
           );
           const roePercent =
             myBudgetEok > 0
               ? Math.round((financeAdjustedProfitEok / myBudgetEok) * 100)
               : 0;
+          const activeDurationLabel =
+            activeProgram.durationOptionsMonths.find((d) => d.months === loanMonths)?.label ??
+            (loanMonths >= 12 && loanMonths % 12 === 0
+              ? `${loanMonths / 12}년`
+              : `${loanMonths}개월`);
 
           return (
             <div className="mt-2 rounded-xl border border-slate-200 bg-white p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-extrabold text-slate-900">
-                  내 예산 · 예상 대출 · 금리 이자 계산
+                  내 예산 · 유형별 대출 프로그램 · 예상 금리 계산
                 </span>
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
@@ -1114,6 +1181,41 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                     ? `자금 여유 +${fundingGapEok.toLocaleString('ko-KR')}억`
                     : `자금 부족 ${Math.abs(fundingGapEok).toLocaleString('ko-KR')}억`}
                 </span>
+              </div>
+
+              {/* 부동산 유형별 실전 대출 프로그램 선택 */}
+              <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-[11px] font-bold text-slate-700">
+                    유형 맞춤 대출 프로그램 선택
+                  </span>
+                  <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">
+                    {activeProgram.badge}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {loanPrograms.map((prog) => (
+                    <button
+                      key={prog.id}
+                      type="button"
+                      onClick={() => handleSelectLoanProgram(prog.id)}
+                      className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition ${
+                        activeProgram.id === prog.id
+                          ? 'border-emerald-500 bg-emerald-600 text-white shadow-sm'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
+                      }`}
+                    >
+                      {prog.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  {activeProgram.description}
+                  {activeProgram.avgUtilizationRatio < 1 &&
+                    ` · 평균 인출률 ${Math.round(activeProgram.avgUtilizationRatio * 100)}% 반영`}
+                  {activeProgram.originationFeePercent > 0 &&
+                    ` · 취급수수료 약 ${activeProgram.originationFeePercent}% (${originationFeeEok.toLocaleString('ko-KR')}억)`}
+                </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
@@ -1158,7 +1260,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
 
                 <div className="space-y-1">
                   <label className="block font-bold text-slate-600">
-                    금리 방식 &amp; 연 이자율 (%)
+                    금리 방식 &amp; 예상 연 이자율 (%)
                   </label>
                   <div className="flex items-center gap-1.5">
                     <div className="grid grid-cols-2 gap-1 shrink-0">
@@ -1166,7 +1268,10 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                         type="button"
                         onClick={() => {
                           setRateType('fixed');
-                          if (annualRatePercent < 4.5) setAnnualRatePercent(4.8);
+                          setAnnualRatePercent(
+                            estimateLoanRate(activeProgram, 'fixed', data.scores.totalScore)
+                              .estimatedRatePercent
+                          );
                         }}
                         className={`min-h-[38px] rounded-xl border px-2 text-[11px] font-bold ${
                           rateType === 'fixed'
@@ -1180,7 +1285,10 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                         type="button"
                         onClick={() => {
                           setRateType('variable');
-                          if (annualRatePercent > 4.6) setAnnualRatePercent(4.4);
+                          setAnnualRatePercent(
+                            estimateLoanRate(activeProgram, 'variable', data.scores.totalScore)
+                              .estimatedRatePercent
+                          );
                         }}
                         className={`min-h-[38px] rounded-xl border px-2 text-[11px] font-bold ${
                           rateType === 'variable'
@@ -1208,20 +1316,21 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                <span className="text-slate-600 font-semibold">대출 이용 기간:</span>
-                <div className="flex items-center gap-1.5">
-                  {[12, 24, 36].map((m) => (
+                <span className="text-slate-500">{rateEstimate.breakdownNote}</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-slate-600 font-semibold">대출 기간:</span>
+                  {activeProgram.durationOptionsMonths.map((opt) => (
                     <button
-                      key={m}
+                      key={opt.months}
                       type="button"
-                      onClick={() => setLoanMonths(m)}
+                      onClick={() => setLoanMonths(opt.months)}
                       className={`rounded-lg border px-2.5 py-1 font-bold ${
-                        loanMonths === m
+                        loanMonths === opt.months
                           ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
                           : 'border-slate-200 bg-slate-50 text-slate-600'
                       }`}
                     >
-                      {m}개월
+                      {opt.label}
                     </button>
                   ))}
                 </div>
@@ -1239,17 +1348,17 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                 </div>
                 <div>
                   <span className="block text-[10px] text-slate-500">
-                    예상 총 이자 ({loanMonths}개월)
+                    예상 총 이자 ({activeDurationLabel})
                   </span>
                   <span className="font-extrabold text-amber-600">
                     {totalInterestEok.toLocaleString('ko-KR')}억 원
                   </span>
                   <span className="block text-[10px] text-slate-400">
-                    월 약 {monthlyInterestManwon.toLocaleString('ko-KR')}만 원
+                    월 평균 약 {monthlyInterestManwon.toLocaleString('ko-KR')}만 원
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[10px] text-slate-500">이자 반영 실질 순이익</span>
+                  <span className="block text-[10px] text-slate-500">금융비용 반영 순이익</span>
                   <span
                     className={`font-black ${
                       financeAdjustedProfitEok >= 0 ? 'text-emerald-600' : 'text-rose-600'
@@ -1269,7 +1378,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
 
               {rateType === 'variable' && (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-800">
-                  변동금리 주의: 금리가 <strong>+1.0%p</strong> 오르면 {loanMonths}개월 총 이자가{' '}
+                  변동금리 주의: 금리가 <strong>+1.0%p</strong> 오르면 {activeDurationLabel} 총 이자가{' '}
                   <strong>+{stressExtraInterestEok.toLocaleString('ko-KR')}억 원</strong> 추가 부담됩니다.
                 </p>
               )}
