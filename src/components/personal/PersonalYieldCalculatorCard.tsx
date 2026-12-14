@@ -244,6 +244,103 @@ export default function PersonalYieldCalculatorCard({
     );
   }
 
+  // 상가 임차·장사하기(임대인 아닌 세입자) 전용 계산기
+  if (assetType === 'commercial' && transactionType === 'rent') {
+    const convertedDeposit = deposit + monthlyRent * 100; // 환산보증금 = 보증금 + (월세 × 100)
+    const isSeoul = /서울/.test(data.region);
+    const limitManwon = isSeoul ? 90000 : /경기|인천|부산/.test(data.region) ? 69000 : 54000;
+    const isProtected = convertedDeposit <= limitManwon;
+    const estBreakEvenSales = Math.round(monthlyRent * 7.5); // 통상 임대료 비중 13% 역산 손익분기 매출
+
+    return (
+      <section className="rounded-3xl border border-sky-200/80 bg-white p-4 sm:p-6 shadow-[0_6px_24px_rgba(2,132,199,0.06)] space-y-4">
+        <div className="flex items-center gap-2">
+          <Calculator className="h-5 w-5 text-sky-600" />
+          <div>
+            <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+              상가 가게 얻기 · 월세 부담 & 상가법 보호 계산기
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              보증금과 월세를 넣으면 상가임대차보호법(10년 갱신권) 대상 여부와 필요 매출을 바로 계산합니다
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+          <div className="space-y-1">
+            <div className="flex justify-between text-xs font-bold text-slate-700">
+              <span>가게 보증금</span>
+              <span className="text-sky-700 font-extrabold tabular-nums">{formatMoney(deposit)}원</span>
+            </div>
+            <input
+              type="range"
+              min={500}
+              max={30000}
+              step={500}
+              value={deposit}
+              onChange={(e) => setDeposit(Number(e.target.value))}
+              className="w-full range-sky"
+            />
+          </div>
+          <div className="space-y-1">
+            <div className="flex justify-between text-xs font-bold text-slate-700">
+              <span>월세 (관리비 별도)</span>
+              <span className="text-sky-700 font-extrabold tabular-nums">
+                월 {monthlyRent.toLocaleString('ko-KR')}만
+              </span>
+            </div>
+            <input
+              type="range"
+              min={50}
+              max={800}
+              step={10}
+              value={monthlyRent}
+              onChange={(e) => setMonthlyRent(Number(e.target.value))}
+              className="w-full range-sky"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="rounded-2xl border border-sky-100 bg-sky-50/60 p-3">
+            <span className="block text-[10px] font-bold text-slate-500">환산보증금 (보증금+월세×100)</span>
+            <span className="text-base font-black text-sky-700 tabular-nums">
+              {formatMoney(convertedDeposit)}원
+            </span>
+          </div>
+          <div className="rounded-2xl border border-sky-100 bg-sky-50/60 p-3">
+            <span className="block text-[10px] font-bold text-slate-500">상가임대차법 보호</span>
+            <span className={`text-base font-black ${isProtected ? 'text-sky-700' : 'text-amber-700'}`}>
+              {isProtected ? '환산보증금 이내 (보호)' : '초과 (특약 확인 필수)'}
+            </span>
+          </div>
+          <div className="rounded-2xl border border-sky-100 bg-sky-50/60 p-3">
+            <span className="block text-[10px] font-bold text-slate-500">권장 최소 월 매출</span>
+            <span className="text-base font-black text-slate-900 tabular-nums">
+              월 {formatMoney(estBreakEvenSales)}원+
+            </span>
+          </div>
+        </div>
+
+        <div
+          className={`rounded-2xl border p-3.5 space-y-1 ${
+            isProtected ? 'border-sky-200 bg-sky-50 text-sky-900' : 'border-amber-200 bg-amber-50 text-amber-900'
+          }`}
+        >
+          <p className="text-xs sm:text-sm font-extrabold flex items-center gap-1.5">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            {isProtected
+              ? `환산보증금이 지역 기준(${formatMoney(limitManwon)}원) 이내라 법적 보호(임대료 5% 상한 등)를 받기 유리합니다`
+              : `환산보증금이 지역 기준(${formatMoney(limitManwon)}원)을 넘어 월세 인상 상한 제한이 적용되지 않을 수 있습니다`}
+          </p>
+          <p className="text-xs opacity-90">
+            월세({monthlyRent}만 원)가 매출의 약 13%를 넘지 않으려면 최소 월 {formatMoney(estBreakEvenSales)}원 이상 매출이 나오는 자리인지 꼭 확인하세요.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="rounded-3xl border border-sky-200/80 bg-white p-4 sm:p-6 shadow-[0_6px_24px_rgba(2,132,199,0.06)] space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -359,10 +456,10 @@ export default function PersonalYieldCalculatorCard({
           </span>
         </div>
         <div className="rounded-2xl border border-sky-100 bg-sky-50/60 p-3">
-          <span className="block text-[10px] font-bold text-slate-500">이자 차감 순수익률</span>
+          <span className="block text-[10px] font-bold text-slate-500">내 현금(대출 제외) 연 수익률</span>
           <span
             className={`text-base font-black tabular-nums ${
-              yieldCalc.netYield >= 4.5 ? 'text-emerald-700' : 'text-amber-700'
+              yieldCalc.netYield >= 4.5 ? 'text-sky-700' : 'text-amber-700'
             }`}
           >
             연 {yieldCalc.netYield}%
@@ -398,7 +495,9 @@ export default function PersonalYieldCalculatorCard({
         <p className="text-xs opacity-90">
           예상 대출 {formatMoney(yieldCalc.loanAmount)}원(월 이자 {yieldCalc.monthlyInterest}만 원) ·
           공실 3개월 버팀 비용 약 {yieldCalc.vacancy3MonthCost.toLocaleString('ko-KR')}만 원
-          {assetType === 'commercial' ? ` · 임대업 이자상환비율(RTI) ${yieldCalc.rtiRatio}배` : ''}
+          {assetType === 'commercial'
+            ? ` · 은행 대출 심사(RTI) ${yieldCalc.rtiRatio}배 (${yieldCalc.rtiRatio >= 1.5 ? '1.5배↑ 양호' : '1.5배 미만 주의'})`
+            : ''}
         </p>
       </div>
 

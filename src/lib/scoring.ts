@@ -21,7 +21,10 @@ export const DEFAULT_PROJECT_OPTIONS: ProjectOptionConfig = {
 };
 
 /** 점수(0~100)에 따른 등급 및 설명 반환 */
-export function getScoreGradeInfo(totalScore: number): {
+export function getScoreGradeInfo(
+  totalScore: number,
+  userMode: 'personal' | 'pro' = 'pro'
+): {
   grade: ScoreGrade;
   description: string;
   colorClass: string;
@@ -29,20 +32,21 @@ export function getScoreGradeInfo(totalScore: number): {
   borderClass: string;
   hexColor: string;
 } {
+  const isPersonal = userMode === 'personal';
   if (totalScore >= 80) {
     return {
       grade: '최우수',
-      description: '흥행 유력 시장',
-      colorClass: 'text-emerald-700',
-      bgClass: 'bg-emerald-50',
-      borderClass: 'border-emerald-200',
-      hexColor: '#10B981',
+      description: isPersonal ? '살기 좋고 가치 탄탄' : '흥행 유력 시장',
+      colorClass: isPersonal ? 'text-sky-700' : 'text-emerald-700',
+      bgClass: isPersonal ? 'bg-sky-50' : 'bg-emerald-50',
+      borderClass: isPersonal ? 'border-sky-200' : 'border-emerald-200',
+      hexColor: isPersonal ? '#0284C7' : '#10B981',
     };
   }
   if (totalScore >= 65) {
     return {
       grade: '양호',
-      description: '선별적 청약 흥행',
+      description: isPersonal ? '안정적 · 살펴볼 만함' : '선별적 청약 흥행',
       colorClass: 'text-sky-700',
       bgClass: 'bg-sky-50',
       borderClass: 'border-sky-200',
@@ -52,7 +56,7 @@ export function getScoreGradeInfo(totalScore: number): {
   if (totalScore >= 50) {
     return {
       grade: '조건부',
-      description: '가격 민감형 시장',
+      description: isPersonal ? '조건 꼼꼼히 비교 필요' : '가격 민감형 시장',
       colorClass: 'text-amber-700',
       bgClass: 'bg-amber-50',
       borderClass: 'border-amber-200',
@@ -61,7 +65,7 @@ export function getScoreGradeInfo(totalScore: number): {
   }
   return {
     grade: '고위험',
-    description: '공급 과잉/미분양 경계',
+    description: isPersonal ? '가격·공급 주의 필요' : '공급 과잉/미분양 경계',
     colorClass: 'text-rose-700',
     bgClass: 'bg-rose-50',
     borderClass: 'border-rose-200',

@@ -688,6 +688,7 @@ export default function HomePage() {
                 transactionType={transactionType}
                 annualIncomeManwon={annualIncomeManwon}
                 cashManwon={cashManwon}
+                compactWhenAnalyzed={Boolean(currentData)}
                 onSelectRegion={(region, recAsset, recTx) => {
                   const nextAsset = recAsset || assetType;
                   if (recAsset) {
@@ -1527,25 +1528,16 @@ export default function HomePage() {
                     />
                   </>
                 ) : (
-                  <>
-                    <PersonalDealChecklistCard
-                      data={currentData}
-                      assetType={assetType}
-                      transactionType={transactionType}
-                      onSelectQuickRegion={(region) => {
-                        const mapped = getPersonalAssetMeta(assetType).mappedPropertyType;
-                        setPropertyType(mapped);
-                        handleSearch(region, false, '', undefined, mapped);
-                      }}
-                    />
-                    {currentData && (
-                      <PersonalAssetScorecard
-                        data={currentData}
-                        assetType={assetType}
-                        transactionType={transactionType}
-                      />
-                    )}
-                  </>
+                  <PersonalDealChecklistCard
+                    data={currentData}
+                    assetType={assetType}
+                    transactionType={transactionType}
+                    onSelectQuickRegion={(region) => {
+                      const mapped = getPersonalAssetMeta(assetType).mappedPropertyType;
+                      setPropertyType(mapped);
+                      handleSearch(region, false, '', undefined, mapped);
+                    }}
+                  />
                 )}
               </div>
             )}

@@ -54,6 +54,7 @@ interface PersonalAiSearchBarProps {
   transactionType: TransactionType;
   annualIncomeManwon: number;
   cashManwon: number;
+  compactWhenAnalyzed?: boolean;
   onSelectRegion: (
     region: string,
     recommendedAsset?: PersonalAssetType,
@@ -79,6 +80,7 @@ export default function PersonalAiSearchBar({
   transactionType,
   annualIncomeManwon,
   cashManwon,
+  compactWhenAnalyzed = false,
   onSelectRegion,
 }: PersonalAiSearchBarProps) {
   const [query, setQuery] = useState('');
@@ -89,6 +91,11 @@ export default function PersonalAiSearchBar({
   const [history, setHistory] = useState<PersonalAiSearchHistoryItem[]>([]);
   const [result, setResult] = useState<PersonalAiSearchResponse | null>(null);
   const [isExpanded, setIsExpanded] = useState(true);
+  const [isBarOpen, setIsBarOpen] = useState(true);
+
+  useEffect(() => {
+    setIsBarOpen(!compactWhenAnalyzed);
+  }, [compactWhenAnalyzed]);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const latestTranscriptRef = useRef('');
@@ -230,6 +237,35 @@ export default function PersonalAiSearchBar({
     setVoiceError(null);
     setQuery('');
   };
+
+  if (!isBarOpen) {
+    return (
+      <div className="flex items-center justify-between gap-2 rounded-2xl border border-sky-200/90 bg-gradient-to-r from-sky-50 to-white px-3.5 py-2 shadow-sm">
+        <button
+          type="button"
+          onClick={() => setIsBarOpen(true)}
+          className="flex flex-1 items-center gap-2 text-left text-xs font-extrabold text-sky-800 hover:text-sky-600 transition"
+        >
+          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-sky-600 text-white">
+            <Sparkles className="h-3.5 w-3.5" />
+          </span>
+          <span>
+            AI 맞춤 검색 열기{' '}
+            <span className="font-semibold text-slate-500">
+              · 말하거나 적어서 다른 동네·조건 더 찾기
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsBarOpen(true)}
+          className="shrink-0 rounded-full border border-sky-200 bg-white px-2.5 py-1 text-[11px] font-bold text-sky-700 hover:bg-sky-50"
+        >
+          열기
+        </button>
+      </div>
+    );
+  }
 
   return (
     <section

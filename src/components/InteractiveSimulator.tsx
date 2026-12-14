@@ -188,12 +188,12 @@ function getSimulatorTypeProfile(propertyType: PropertyType = 'apt_large'): Simu
           policyDev: '상업용도·주차',
           sentimentMomentum: '배후입주·상권활성',
         },
-        optionTitle: '상가 상권 · 배후세대 · 접면 조건 (임대 흥행 보정)',
-        opt1Label: '배후 항아리상권',
+        optionTitle: '상가 입지 · 배후 수요 · 큰길가 가시성',
+        opt1Label: '고정 동네 수요 상권',
         opt1Choices: ['일반 배후', '3,000세대+ 배후 (+4점)'],
-        opt2Label: '도로 접면·가시성',
-        opt2Choices: ['이면도로 (-4)', '중로 접면', '대로변 코너 (+4)'],
-        opt3Label: '앵커·업종 확장성',
+        opt2Label: '큰길가 코너·눈에 띄는 자리',
+        opt2Choices: ['골목 이면 (-4)', '중로 접면', '대로변 코너 (+4)'],
+        opt3Label: '병원·프랜차이즈 입점 유리',
         opt3Choices: ['일반 근생', '메디컬·프랜차이즈 (+3)'],
       };
     case 'apt_small':
@@ -214,7 +214,7 @@ function getSimulatorTypeProfile(propertyType: PropertyType = 'apt_large'): Simu
         },
         optionTitle: '사업 방식 · 세대수 · 브랜드 조건 (청약 흥행 보정)',
         opt1Label: '분양가 상한제',
-        opt1Choices: ['일반 민간', '분상제 (+4점)'],
+        opt1Choices: ['일반 민간', '분양가 상한제 (+4점)'],
         opt2Label: '예상 세대수',
         opt2Choices: ['500미만 (-4)', '500~999', '1,000+ (+4)'],
         opt3Label: '시공사 브랜드',
@@ -315,7 +315,7 @@ export default function InteractiveSimulator({
 
   const isPriceCheaper = priceGapPercent <= 0;
   const liveScore = simulatedTotal ?? data.scores.totalScore;
-  const liveGrade = getScoreGradeInfo(liveScore);
+  const liveGrade = getScoreGradeInfo(liveScore, userMode);
 
   const weightItems: Array<{
     key: keyof WeightConfig;

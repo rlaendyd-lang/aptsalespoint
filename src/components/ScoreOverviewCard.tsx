@@ -69,7 +69,7 @@ export default function ScoreOverviewCard({
     );
   };
 
-  const gradeInfo = getScoreGradeInfo(simulatedTotal);
+  const gradeInfo = getScoreGradeInfo(simulatedTotal, userMode);
   const scoreConfidence = evaluateScoreConfidence(data);
 
   const radius = 68;
@@ -262,7 +262,7 @@ export default function ScoreOverviewCard({
                     : 'border-rose-200 bg-rose-50 text-rose-700'
                 }`}
               >
-                {scoreConfidence.label}
+                {userMode === 'personal' ? '공적 데이터 반영' : scoreConfidence.label}
               </span>
             </div>
 

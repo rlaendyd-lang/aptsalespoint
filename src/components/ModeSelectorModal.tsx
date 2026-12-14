@@ -73,7 +73,7 @@ export default function ModeSelectorModal({
             </div>
 
             <p className="text-[11px] font-semibold text-slate-500">
-              호가 매물 X · 국토부 실거래·학군·안전·공매/경매 검증
+              내 집 마련 · 학군 · 전세안전 · 상가/토지 검증
             </p>
 
             <div className="pt-0.5 flex items-center justify-between text-xs font-extrabold text-sky-700">

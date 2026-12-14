@@ -289,11 +289,11 @@ export default function PersonalSubscriptionCard({
                 onChange={(e) => updateField('savingsTotalManwon', Number(e.target.value))}
                 className="w-full rounded-xl border border-indigo-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
               >
-                <option value={300}>300만 원 이하</option>
-                <option value={600}>600만 원 이상</option>
-                <option value={1000}>1,000만 원 이상</option>
-                <option value={1200}>1,200만 원 이상 (수도권 공공)</option>
-                <option value={1500}>1,500만 원 이상</option>
+                <option value={300}>300만 원 이하 (초기 납입)</option>
+                <option value={600}>600만 원 이상 (예: 월 10만×5년)</option>
+                <option value={1000}>1,000만 원 이상 (예: 월 10만×8년)</option>
+                <option value={1200}>1,200만 원 이상 (예: 월 10만×10년 · 수도권)</option>
+                <option value={1500}>1,500만 원 이상 (예: 월 25만×5년)</option>
                 <option value={1800}>1,800만 원 이상 (서울·핵심지)</option>
                 <option value={2400}>2,400만 원 이상 (최상위권)</option>
               </select>

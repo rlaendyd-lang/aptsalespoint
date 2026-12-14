@@ -317,10 +317,10 @@ export default function PersonalWizardHero({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
                 <Wallet className="h-4 w-4 text-sky-600" />
-                내 예상 예산 (연봉 + 보유 현금)
+                내 예상 예산 (연봉+현금 · 일반 주담대 기준)
               </span>
               <span className="rounded-full bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-xs font-black text-sky-700 tabular-nums">
-                가용 자금 약 {formatMoney(estimatedBudget)}원
+                일반 약 {formatMoney(estimatedBudget)}원 (특례 시 최대 +{formatMoney(Math.round(annualIncomeManwon * 2.4))}원)
               </span>
             </div>
 
@@ -383,7 +383,7 @@ export default function PersonalWizardHero({
                 {assetType === 'apt' && transactionType === 'presale' ? (
                   <>
                     <Award className="h-4 w-4 text-sky-600" />
-                    <span>내 청약·특공(다자녀) & 줍줍 찾기</span>
+                    <span>내 청약·특공(다자녀) & 무순위(줍줍) 찾기</span>
                   </>
                 ) : (
                   <>
