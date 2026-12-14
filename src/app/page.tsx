@@ -744,7 +744,7 @@ export default function HomePage() {
             {userMode === 'personal' ? (
               (Boolean(currentData) || activeChapter !== 1) && (
               <div className="rounded-2xl border border-sky-200/80 bg-white px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_4px_16px_rgba(2,132,199,0.06)] space-y-2">
-                {/* 1행: 거래 방식 (분양·청약 / 매매·매입 / 전월세) */}
+                {/* 1행: 거래 방식 (분양·청약 / 매매·매입 / 전월세) + 즉시 실행/상태 안내 */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="inline-flex rounded-xl bg-slate-100 p-0.5 gap-0.5">
                     {TRANSACTION_TYPES.map((tx) => {
@@ -774,9 +774,21 @@ export default function HomePage() {
                       );
                     })}
                   </div>
-                  <span className="hidden sm:inline text-[11px] font-semibold text-sky-700 truncate">
-                    {getPersonalAssetMeta(assetType).subtitle}
-                  </span>
+
+                  {currentData ? (
+                    <span className="text-[11px] font-bold text-sky-700">
+                      ✓ 누르면 <strong className="text-sky-900">{currentData.region}</strong> 즉시 자동 재분석
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsRecommendOpen(true)}
+                      className="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200 px-2.5 py-1 text-[11px] font-extrabold text-sky-700 hover:bg-sky-100 transition"
+                    >
+                      <Compass className="h-3 w-3" />
+                      이 조건 맞춤 추천받기 →
+                    </button>
+                  )}
                 </div>
 
                 {/* 2행: 6대 부동산 유형 (아파트 / 오피스텔 / 빌라 / 상가 / 단독 / 토지) */}
