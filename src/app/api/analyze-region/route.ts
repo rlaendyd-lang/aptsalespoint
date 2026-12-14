@@ -533,8 +533,10 @@ ${histPromptBlock}
 
     const sanitized = sanitizeAnalysisResult(parsedResult, region);
 
-    // 1) 과거 2020~2026 시군구 실제 청약홈 이력 점수 합산
-    if (histAdj) {
+    const isAptType = propertyType === 'apt_large' || propertyType === 'apt_small';
+
+    // 1) 과거 2020~2026 시군구 실제 청약홈 이력 점수 합산 (아파트 유형에만 적용)
+    if (isAptType && histAdj) {
       const nextPrice = Math.min(
         30,
         Math.max(0, sanitized.scores.priceSupply.score + histAdj.priceSupplyDelta)
@@ -551,8 +553,8 @@ ${histPromptBlock}
       ];
     }
 
-    // 2) 매일 새벽 갱신되는 권역별 청약홈 실데이터 동적 보정치 반영 (-2 ~ +2점)
-    if (regionalPulse && regionalPulse.scoreAdjustment !== 0) {
+    // 2) 매일 새벽 갱신되는 권역별 청약홈 실데이터 동적 보정치 반영 (-2 ~ +2점, 아파트 유형에만 적용)
+    if (isAptType && regionalPulse && regionalPulse.scoreAdjustment !== 0) {
       const adj = regionalPulse.scoreAdjustment;
       const adjustedSent = Math.min(20, Math.max(0, sanitized.scores.sentimentMomentum.score + adj));
       const actualDelta = adjustedSent - sanitized.scores.sentimentMomentum.score;

@@ -170,7 +170,10 @@ async function fetchFactoryRegistrySample(
   encodedKey: string,
   regionKeyword: string
 ): Promise<{ count: number; totalEmployees: number } | null> {
-  const cleanKw = regionKeyword.replace(/특별시|광역시|특별자치시|특별자치도|도|시|군|구/g, '').trim();
+  // 시군구 끝 행정구역 접미사만 제거하여 '구리시'→'구리', '대구'→'대구' 등 지명 중간 글자 훼손 방지
+  const cleanKw = regionKeyword
+    .replace(/(특별시|광역시|특별자치시|특별자치도|도|시|군|구)$/, '')
+    .trim();
   if (!cleanKw || cleanKw.length < 2) return null;
   try {
     const url = `https://apis.data.go.kr/B550624/fctryRegistInfo/getFctryPrdctnService_v2?serviceKey=${encodedKey}&pageNo=1&numOfRows=20&cmpnyNm=${encodeURIComponent(

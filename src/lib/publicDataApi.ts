@@ -316,6 +316,14 @@ async function fetchSingleMonthTradeAvg(
     const trades = extractXmlItems(xmlText, propertyType);
     if (trades.length === 0) return null;
 
+    // 1페이지 절단으로 인한 거래량 왜곡 방지를 위해 XML totalCount를 우선 사용
+    const totalCountMatch = /<totalCount>(\d+)<\/totalCount>/i.exec(xmlText);
+    const parsedTotalCount = totalCountMatch ? Number(totalCountMatch[1]) : 0;
+    const totalCount =
+      Number.isFinite(parsedTotalCount) && parsedTotalCount >= trades.length
+        ? parsedTotalCount
+        : trades.length;
+
     if (
       propertyType === 'land' ||
       propertyType === 'factory_warehouse' ||
@@ -325,7 +333,7 @@ async function fetchSingleMonthTradeAvg(
       const landStats = computeFilteredLandStats(trades, propertyType, targetEmd);
       return {
         avg84: landStats.avgPerPyeong * 30, // 30평 기준 환산값으로 시계열 변동률 비교용
-        count: trades.length,
+        count: totalCount,
         aging20PlusRatioPercent: null,
         landPerPyeong: landStats.avgPerPyeong,
         landRawPerPyeong: landStats.rawAvgPerPyeong,
@@ -350,7 +358,7 @@ async function fetchSingleMonthTradeAvg(
           )
         : null;
 
-    return { avg84, count: trades.length, aging20PlusRatioPercent, landPerPyeong: null };
+    return { avg84, count: totalCount, aging20PlusRatioPercent, landPerPyeong: null };
   } catch {
     return null;
   }
@@ -500,7 +508,7 @@ export async function fetchOfficialPublicData(
           ym,
           propertyType,
           targetEmd,
-          idx === 0 ? 120 : 60
+          idx <= 1 ? 120 : 60
         );
         return stat
           ? {

@@ -395,15 +395,14 @@ export function applyDeterministicCalibration(
     }
   }
 
-  // 7. 청약홈 무순위(줍줍) 잔여세대 출회 빈도 필터링 (아파트 유형만)
+  // 7. 청약홈 무순위(줍줍) 잔여세대 출회 빈도 참고 기록 (scoreAdjustment에서 이미 -1점 반영되므로 중복 감점 방지)
   if (
     (propertyType === 'apt_large' || propertyType === 'apt_small') &&
     regionalPulse?.remndrCount != null &&
     regionalPulse.remndrCount >= 5
   ) {
-    sentDelta -= 1;
     notes.push(
-      `${regionalPulse.sido} 최근 무순위(줍줍) 공고 ${regionalPulse.remndrCount}건 (허수 청약 경계 -1점)`
+      `${regionalPulse.sido} 최근 무순위(줍줍) 공고 ${regionalPulse.remndrCount}건 (허수 청약 경계 반영)`
     );
   }
 
