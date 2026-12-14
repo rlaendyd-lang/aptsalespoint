@@ -109,3 +109,9 @@ input[type='range']::-moz-range-thumb {
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
   cursor: pointer;
 }
+input[type='range'].range-sky::-webkit-slider-thumb {
+  background: #0284c7;
+}
+input[type='range'].range-sky::-moz-range-thumb {
+  background: #0284c7;
+}

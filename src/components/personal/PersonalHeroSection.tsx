@@ -139,7 +139,7 @@ export default function PersonalHeroSection({
               step={500}
               value={annualIncomeManwon}
               onChange={(e) => onChangeIncome(Number(e.target.value))}
-              className="w-full accent-sky-600"
+              className="w-full range-sky"
             />
           </div>
 
@@ -157,7 +157,7 @@ export default function PersonalHeroSection({
               step={1000}
               value={cashManwon}
               onChange={(e) => onChangeCash(Number(e.target.value))}
-              className="w-full accent-sky-600"
+              className="w-full range-sky"
             />
           </div>
         </div>

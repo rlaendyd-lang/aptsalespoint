@@ -136,7 +136,7 @@ export default function RegionSearchBar({
               src="/assets/brand-logo.jpg"
               alt="랜드 인사이트 로고"
               className={`h-full w-full object-cover scale-[1.08] transition ${
-                isPersonal ? 'hue-rotate-[52deg] saturate-[1.35] brightness-[1.04]' : ''
+                isPersonal ? 'hue-rotate-[68deg] saturate-[1.35] brightness-[1.02]' : ''
               }`}
             />
           </div>
