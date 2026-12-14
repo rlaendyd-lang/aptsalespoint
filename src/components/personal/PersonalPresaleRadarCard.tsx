@@ -70,7 +70,8 @@ export default function PersonalPresaleRadarCard({
     [annualIncomeManwon, cashManwon]
   );
 
-  const handleFetchPresales = async (forceRefresh = false) => {
+  const handleFetchPresales = async (forceRefresh = false, overrideScope?: string) => {
+    const targetScope = overrideScope ?? areaScope;
     setIsLoading(true);
     setErrorMsg(null);
     try {
@@ -78,7 +79,7 @@ export default function PersonalPresaleRadarCard({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          areaScope,
+          areaScope: targetScope,
           regionHint: currentRegion || '',
           generalScore: subEval.generalScore,
           multiChildScore: subEval.multiChildScore,
@@ -139,8 +140,12 @@ export default function PersonalPresaleRadarCard({
             <button
               key={sc}
               type="button"
-              onClick={() => setAreaScope(sc)}
-              className={`rounded-xl px-2.5 py-1.5 text-xs font-bold transition ${
+              disabled={isLoading}
+              onClick={() => {
+                setAreaScope(sc);
+                void handleFetchPresales(false, sc);
+              }}
+              className={`rounded-xl px-2.5 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
                 areaScope === sc
                   ? 'border-2 border-sky-600 bg-white text-sky-700 shadow-sm'
                   : 'border border-slate-200 bg-white text-slate-700 hover:border-sky-300'

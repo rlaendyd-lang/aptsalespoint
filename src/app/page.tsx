@@ -834,11 +834,27 @@ export default function HomePage() {
               )
             ) : (
             <div className="rounded-2xl border border-slate-200/80 bg-white px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)] space-y-1.5">
-              <div className="hidden sm:flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-slate-500 shrink-0">유형</span>
-                <span className="text-[11px] font-semibold truncate text-emerald-700">
-                  {getPropertyTypeMeta(propertyType).description}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="hidden sm:flex items-center gap-2 min-w-0">
+                  <span className="text-[11px] font-bold text-slate-500 shrink-0">유형</span>
+                  <span className="text-[11px] font-semibold truncate text-emerald-700">
+                    {getPropertyTypeMeta(propertyType).description}
+                  </span>
+                </div>
+                {currentData ? (
+                  <span className="text-[11px] font-bold text-emerald-700">
+                    ✓ 누르면 <strong className="text-emerald-950">{currentData.region}</strong> 즉시 자동 재분석
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsRecommendOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-700 hover:bg-emerald-100 transition"
+                  >
+                    <Compass className="h-3 w-3" />
+                    이 유형 유망 후보지 추천 →
+                  </button>
+                )}
               </div>
               <div className="relative">
                 <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pr-6">

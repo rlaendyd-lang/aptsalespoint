@@ -164,6 +164,7 @@ export default function PersonalWizardHero({
 }: PersonalWizardHeroProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [step2ChoiceIdx, setStep2ChoiceIdx] = useState<number>(0);
+  const [inlineRegion, setInlineRegion] = useState('');
 
   const assetMeta = getPersonalAssetMeta(assetType);
   const step2Options = getStep2Options(assetType);
@@ -373,11 +374,11 @@ export default function PersonalWizardHero({
               <span>내 예산에 맞는 {assetMeta.label} 지역 TOP 5 추천받기</span>
             </button>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="space-y-2">
               <button
                 type="button"
                 onClick={onOpenSpecialTab}
-                className="min-h-[46px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-sky-200 bg-white px-4 py-2.5 text-xs sm:text-sm font-extrabold text-sky-800 hover:bg-sky-50 transition"
+                className="w-full min-h-[46px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-sky-200 bg-white px-4 py-2.5 text-xs sm:text-sm font-extrabold text-sky-800 hover:bg-sky-50 transition"
               >
                 {assetType === 'apt' && transactionType === 'presale' ? (
                   <>
@@ -392,14 +393,32 @@ export default function PersonalWizardHero({
                 )}
               </button>
 
-              <button
-                type="button"
-                onClick={onFocusSearchBar}
-                className="min-h-[46px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-700 hover:border-sky-300 hover:text-sky-700 transition"
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (inlineRegion.trim()) {
+                    onQuickSearch(inlineRegion.trim());
+                  } else {
+                    onFocusSearchBar();
+                  }
+                }}
+                className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 pl-3 focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-100 transition"
               >
-                <Search className="h-4 w-4 text-slate-500" />
-                <span>원하는 동네 직접 검색하기</span>
-              </button>
+                <Search className="h-4 w-4 text-slate-400 shrink-0" />
+                <input
+                  type="text"
+                  value={inlineRegion}
+                  onChange={(e) => setInlineRegion(e.target.value)}
+                  placeholder={`직접 동네 입력 (예: 개포동) → ${assetMeta.label} 바로 검증`}
+                  className="w-full bg-transparent text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="shrink-0 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-sky-700 transition"
+                >
+                  바로 검증
+                </button>
+              </form>
             </div>
           </div>
 
