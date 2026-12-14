@@ -36,6 +36,7 @@ interface RegionSearchBarProps {
   apiKeyAlertCount?: number;
   showAdminTools?: boolean;
   userMode?: UserMode;
+  personalAssetLabel?: string;
   onOpenModeSelector?: () => void;
 }
 
@@ -60,6 +61,7 @@ export default function RegionSearchBar({
   apiKeyAlertCount = 0,
   showAdminTools = false,
   userMode = 'pro',
+  personalAssetLabel = '🏢 아파트',
   onOpenModeSelector,
 }: RegionSearchBarProps) {
   const isPersonal = userMode === 'personal';
@@ -240,7 +242,7 @@ export default function RegionSearchBar({
               }}
               placeholder={
                 isPersonal
-                  ? '동네 입력 (예: 개포동) → 시세·전세안전·대출·학군·미래점수 분석'
+                  ? `[${personalAssetLabel} 기준] 동네 입력 → 시세·안전·점수 분석`
                   : '지역 또는 주소를 입력하세요'
               }
               disabled={isLoading}

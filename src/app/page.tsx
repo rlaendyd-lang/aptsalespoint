@@ -676,6 +676,7 @@ export default function HomePage() {
               apiKeyAlertCount={apiKeySummary?.alertCount || 0}
               showAdminTools={isAdminMode}
               userMode={userMode}
+              personalAssetLabel={`${getPersonalAssetMeta(assetType).emoji} ${getPersonalAssetMeta(assetType).label}`}
               onOpenModeSelector={() => setIsModeSelectorOpen(true)}
             />
 
