@@ -33,6 +33,25 @@ const PROMO_VIDEOS = [
 ] as const;
 
 const PROMO_ROTATION_KEY = 'land_insight_promo_idx';
+const PROMO_HIDE_TODAY_KEY = 'land_insight_promo_hide_date';
+
+/** 오늘 날짜 문자열(YYYY-MM-DD) 반환 (한국 표준시 기준) */
+function getTodayDateKey(): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  } catch {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+}
 
 /**
  * 사용키 인증 후 메인 화면 진입 시 1~5번 광고 영상을 매번 로테이션으로 1편씩 재생하는 팝업입니다.
@@ -46,8 +65,17 @@ export default function PromoSplashModal() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
 
-  // 앱(메인 화면) 최초 마운트 시 다음 로테이션 영상 번호를 결정하고 팝업 표시
+  // 앱(메인 화면) 최초 마운트 시 '오늘 하루 보지 않기' 여부 확인 후 로테이션 영상 번호 결정 및 팝업 표시
   useEffect(() => {
+    try {
+      const hiddenDate = localStorage.getItem(PROMO_HIDE_TODAY_KEY);
+      if (hiddenDate === getTodayDateKey()) {
+        return;
+      }
+    } catch {
+      // 스토리지 접근 불가 환경에서는 기본 표시
+    }
+
     let nextIdx = 0;
     try {
       const saved = localStorage.getItem(PROMO_ROTATION_KEY);
@@ -142,6 +170,15 @@ export default function PromoSplashModal() {
       videoRef.current.pause();
     }
     setIsOpen(false);
+  };
+
+  const handleHideToday = () => {
+    try {
+      localStorage.setItem(PROMO_HIDE_TODAY_KEY, getTodayDateKey());
+    } catch {
+      // 무시
+    }
+    handleClose();
   };
 
   // 영상 종료 2.2초 전부터 선명한 공식 로고 엔드카드 오버레이를 페이드인
@@ -287,14 +324,23 @@ export default function PromoSplashModal() {
           )}
         </div>
 
-        {/* 하단 큰 닫기 버튼 (시니어 친화) */}
-        <button
-          type="button"
-          onClick={handleClose}
-          className="mt-3 w-full min-h-[44px] rounded-xl bg-white text-slate-900 text-sm font-extrabold hover:bg-slate-100 active:scale-[0.99] transition"
-        >
-          닫고 바로 시작하기
-        </button>
+        {/* 하단 닫기 · 오늘 하루 보지 않기 버튼 */}
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={handleHideToday}
+            className="w-full min-h-[44px] rounded-xl border border-white/25 bg-slate-900/80 text-slate-200 text-xs sm:text-sm font-bold hover:bg-slate-800 active:scale-[0.99] transition"
+          >
+            오늘은 더 이상 보지 않기
+          </button>
+          <button
+            type="button"
+            onClick={handleClose}
+            className="w-full min-h-[44px] rounded-xl bg-white text-slate-900 text-xs sm:text-sm font-extrabold hover:bg-slate-100 active:scale-[0.99] transition"
+          >
+            닫고 바로 시작하기
+          </button>
+        </div>
       </div>
     </div>
   );
