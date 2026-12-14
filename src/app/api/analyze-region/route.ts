@@ -692,33 +692,7 @@ ${histPromptBlock}
     sanitized.scores.grade = finalGradeInfo.grade;
     sanitized.scores.gradeDescription = finalGradeInfo.description;
 
-    // 과거 10년 실데이터 백테스트 통계 기반 초정밀 보수적 5년·10년 미래 점수 교정
-    if (sanitized.forecast5Y || sanitized.forecast10Y) {
-      const calibratedFuture = calibrateRealisticFutureScores({
-        currentScore: sanitized.scores.totalScore,
-        rawFuture5Y: sanitized.forecast5Y?.targetScore ?? sanitized.scores.totalScore,
-        rawFuture10Y:
-          sanitized.forecast10Y?.targetScore ??
-          (sanitized.forecast5Y?.targetScore ?? sanitized.scores.totalScore),
-        confirmedPositiveCount,
-        hasNegativeWarning,
-        netMeasuredDelta: futureDelta + measuredInfraDelta + onbidEval.delta,
-      });
-      if (sanitized.forecast5Y) {
-        sanitized.forecast5Y = {
-          targetScore: calibratedFuture.score5Y,
-          catalyst: sanitized.forecast5Y.catalyst,
-        };
-      }
-      if (sanitized.forecast10Y) {
-        sanitized.forecast10Y = {
-          targetScore: calibratedFuture.score10Y,
-          catalyst: sanitized.forecast10Y.catalyst,
-        };
-      }
-    }
-
-    // AI 웹 검색 기반 법원 경매 동향 및 주요 사건 정제
+    // AI 웹 검색 기반 법원 경매 동향 및 주요 사건 정제 (미래 점수 보정 이전에 실행해 경고 반영)
     const rawCourt = (parsedResult as unknown as {
       courtAuction?: {
         avgWinningRatePercent?: number | null;
@@ -790,6 +764,32 @@ ${histPromptBlock}
       }
     }
 
+    // 과거 10년 실데이터 백테스트 통계 기반 초정밀 보수적 5년·10년 미래 점수 교정
+    if (sanitized.forecast5Y || sanitized.forecast10Y) {
+      const calibratedFuture = calibrateRealisticFutureScores({
+        currentScore: sanitized.scores.totalScore,
+        rawFuture5Y: sanitized.forecast5Y?.targetScore ?? sanitized.scores.totalScore,
+        rawFuture10Y:
+          sanitized.forecast10Y?.targetScore ??
+          (sanitized.forecast5Y?.targetScore ?? sanitized.scores.totalScore),
+        confirmedPositiveCount,
+        hasNegativeWarning,
+        netMeasuredDelta: futureDelta + measuredInfraDelta + onbidEval.delta,
+      });
+      if (sanitized.forecast5Y) {
+        sanitized.forecast5Y = {
+          targetScore: calibratedFuture.score5Y,
+          catalyst: sanitized.forecast5Y.catalyst,
+        };
+      }
+      if (sanitized.forecast10Y) {
+        sanitized.forecast10Y = {
+          targetScore: calibratedFuture.score10Y,
+          catalyst: sanitized.forecast10Y.catalyst,
+        };
+      }
+    }
+
     sanitized.lotAddress = lotAddress || undefined;
     sanitized.precisionLevel = lotAddress ? 'lot' : 'dong';
     sanitized.scoringVersion = SCORING_MODEL_VERSION;
@@ -816,13 +816,13 @@ ${histPromptBlock}
     };
     if (sanitized.forecast5Y) {
       sanitized.forecast5Y = {
-        targetScore: Math.min(96, Math.max(20, Math.round(sanitized.forecast5Y.targetScore))),
+        targetScore: Math.min(89, Math.max(25, Math.round(sanitized.forecast5Y.targetScore))),
         catalyst: sanitized.forecast5Y.catalyst,
       };
     }
     if (sanitized.forecast10Y) {
       sanitized.forecast10Y = {
-        targetScore: Math.min(98, Math.max(20, Math.round(sanitized.forecast10Y.targetScore))),
+        targetScore: Math.min(92, Math.max(25, Math.round(sanitized.forecast10Y.targetScore))),
         catalyst: sanitized.forecast10Y.catalyst,
       };
     }

@@ -472,26 +472,18 @@ export function buildFiveYearTimelineAndForecast(
         [loc, price, policy, sent] = nextVals;
         total = loc + price + policy + sent;
       } else {
-        const infraBoost =
-          avgInfraProgress < 85
-            ? Math.min(5, Math.round(stepsForward * 0.45))
-            : Math.min(2, Math.round(stepsForward * 0.2));
+        // forecast5Y가 없는 경우에도 임의 상승 없이 수급 개선/부담만 보수적으로 반영
         const supplyShift = supplyImproving
-          ? Math.min(5, Math.round(stepsForward * 0.45))
-          : -Math.min(3, Math.round(stepsForward * 0.25));
-        const policyShift =
-          stepsForward <= 6
-            ? Math.min(3, Math.round(stepsForward * 0.4))
-            : Math.max(1, 3 - Math.round((stepsForward - 6) * 0.3));
-        const sentShift = supplyImproving
-          ? Math.min(3, Math.round(stepsForward * 0.3))
-          : Math.round(stepsForward * 0.1);
+          ? Math.min(2, Math.round(stepsForward * 0.15))
+          : unsoldDecreasing
+          ? 0
+          : -Math.min(2, Math.round(stepsForward * 0.18));
 
-        loc = Math.min(30, Math.max(5, curLoc + infraBoost));
+        loc = curLoc;
         price = Math.min(30, Math.max(5, curPrice + supplyShift));
-        policy = Math.min(20, Math.max(4, curPolicy + policyShift));
-        sent = Math.min(20, Math.max(4, curSent + sentShift));
-        total = Math.min(100, Math.max(20, loc + price + policy + sent));
+        policy = curPolicy;
+        sent = curSent;
+        total = Math.min(92, Math.max(25, loc + price + policy + sent));
       }
 
       points.push({
