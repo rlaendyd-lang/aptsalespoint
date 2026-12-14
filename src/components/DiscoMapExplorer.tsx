@@ -103,11 +103,10 @@ export default function DiscoMapExplorer({
         if (!cfg) {
           const res = await fetch('/api/nearby-parcels');
           if (res.ok) {
-            const rawJson = await res.json();
             const parsed = await parseEncryptedResponse<{
               fallbackKey?: string;
               vworldDomain?: string;
-            }>(rawJson);
+            }>(res);
             if (parsed.fallbackKey) {
               cfg = {
                 key: parsed.fallbackKey,
