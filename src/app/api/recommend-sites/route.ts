@@ -484,7 +484,7 @@ ${scaleInstruction}`;
         const calibratedCurrent = Math.min(
           78,
           Math.max(
-            38,
+            0,
             Math.round(
               site.currentScore +
                 histDelta +

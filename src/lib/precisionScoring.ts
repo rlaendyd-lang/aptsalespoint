@@ -34,7 +34,7 @@ export interface FutureCalibrationResult {
 export function calibrateRealisticFutureScores(
   input: FutureCalibrationInput
 ): FutureCalibrationResult {
-  const cur = Math.min(92, Math.max(25, Math.round(input.currentScore)));
+  const cur = Math.min(92, Math.max(0, Math.round(input.currentScore)));
 
   // 실측 선행지표 뒷받침 정도에 따른 5년 최대 상승폭 상한
   let maxAllowed5YJump = 10; // 실측 근거가 부족할 때는 보수적으로 최대 +10점 제한
@@ -51,7 +51,7 @@ export function calibrateRealisticFutureScores(
   // AI 추정치 + 실측 순가감점 반영 후, 현재 점수 대비 현실적 상한 클램핑 (하한 강제 상승 없음)
   const rawWithMeasured5Y = Math.round(input.rawFuture5Y + input.netMeasuredDelta);
   const capped5Y = Math.min(cur + maxAllowed5YJump, rawWithMeasured5Y);
-  const score5Y = Math.min(89, Math.max(25, capped5Y));
+  const score5Y = Math.min(89, Math.max(0, capped5Y));
 
   // 10년 뒤 점수는 5년 뒤 대비 추가 성숙 상한(+5 ~ +7점) 내에서 실측·근거 기반으로만 보수적 산출 (강제 상승 없음)
   const rawWithMeasured10Y = Math.round(
@@ -60,13 +60,80 @@ export function calibrateRealisticFutureScores(
   const max10YJumpFrom5Y = input.confirmedPositiveCount >= 2 ? 7 : 5;
   const score10Y = Math.min(
     92,
-    Math.max(25, Math.min(score5Y + max10YJumpFrom5Y, rawWithMeasured10Y))
+    Math.max(0, Math.min(score5Y + max10YJumpFrom5Y, rawWithMeasured10Y))
   );
 
   return {
     score5Y,
     score10Y,
     maxAllowed5YJump,
+  };
+}
+
+export interface ScoreConfidenceResult {
+  /** 실측 데이터 반영 개수 (0~5종) */
+  measuredCount: number;
+  /** 점수 신뢰도 (%) */
+  confidencePercent: number;
+  /** 신뢰도 등급 */
+  tier: 'high' | 'medium' | 'conservative';
+  /** 실측 데이터 부족 시 보수적 감점 (0, -3, -6) */
+  conservativePenalty: number;
+  /** 사용자 표시용 요약 라벨 */
+  label: string;
+}
+
+/**
+ * 개인용/기업용/추천 등 전 영역에서 동일하게 적용되는 실측 기반 점수 신뢰도 평가기.
+ * 국토부 실거래·브이월드 용도/인프라·청약/선행지표·공매/경매·학군 실측 데이터 충실도를 검증합니다.
+ */
+export function evaluateScoreConfidence(data: RegionAnalysisResult): ScoreConfidenceResult {
+  const off = data.officialData;
+  const hasRealTrade =
+    (off?.aptTradeCount ?? 0) > 0 || (off?.landAvgPerPyeongManwon ?? 0) > 0;
+  const hasVworld =
+    (off?.vworldLandInfo?.landUseZones?.length ?? 0) > 0 ||
+    (off?.vworldLandInfo?.nearbyMeasuredFacilities?.length ?? 0) > 0;
+  const hasFutureOrSub =
+    (off?.futureIndicators?.activeSources?.length ?? 0) > 0 ||
+    Boolean(off?.futureIndicators?.supplyPressureStatus);
+  const hasAuction =
+    (off?.onbidAuction?.sampleCount ?? 0) > 0 ||
+    (off?.courtAuction?.items?.length ?? 0) > 0 ||
+    typeof off?.courtAuction?.avgWinningRatePercent === 'number';
+  const hasSchool =
+    Boolean(data.schoolCapacity) &&
+    (typeof data.schoolCapacity?.academyAccessScore === 'number' ||
+      Boolean(data.schoolCapacity?.note));
+
+  const checks = [hasRealTrade, hasVworld, hasFutureOrSub, hasAuction, hasSchool];
+  const measuredCount = checks.filter(Boolean).length;
+  const confidencePercent = Math.min(98, Math.round(40 + measuredCount * 11.5));
+
+  if (measuredCount >= 4) {
+    return {
+      measuredCount,
+      confidencePercent,
+      tier: 'high',
+      conservativePenalty: 0,
+      label: `실측 ${measuredCount}/5종 · 신뢰도 ${confidencePercent}%`,
+    };
+  }
+  if (measuredCount >= 2) {
+    return {
+      measuredCount,
+      confidencePercent,
+      tier: 'medium',
+      conservativePenalty: measuredCount === 2 ? -3 : 0,
+      label: `실측 ${measuredCount}/5종 · 신뢰도 ${confidencePercent}%`,
+    };
+  }
+  return {
+    measuredCount,
+    confidencePercent,
+    tier: 'conservative',
+    conservativePenalty: -6,
+    label: `실측 ${measuredCount}/5종 · 보수적 감점 적용 (${confidencePercent}%)`,
   };
 }
 

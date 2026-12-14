@@ -10,6 +10,11 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
+import {
+  calibrateRealisticFutureScores,
+  evaluateScoreConfidence,
+} from '@/lib/precisionScoring';
+import { buildFiveYearTimelineAndForecast } from '@/lib/timelineForecast';
 import { RegionAnalysisResult } from '@/types/analysis';
 
 interface PersonalLifestyleCardProps {
@@ -62,7 +67,7 @@ const PRIORITY_PRESETS: Array<{
 ];
 
 function clampScore(n: number): number {
-  return Math.max(25, Math.min(98, Math.round(n)));
+  return Math.max(0, Math.min(98, Math.round(n)));
 }
 
 /**
@@ -111,15 +116,44 @@ export default function PersonalLifestyleCard({ data }: PersonalLifestyleCardPro
     if (unsoldCount >= 1500) safetyRaw -= 10;
     const assetSafetyScore = clampScore(safetyRaw);
 
+    const confidence = evaluateScoreConfidence(data);
+
     const preset =
       PRIORITY_PRESETS.find((p) => p.id === priority) ?? PRIORITY_PRESETS[0];
-    const customTotal = Math.round(
+    const rawCustomTotal = Math.round(
       academicScore * preset.weights.academic +
         artsSportsScore * preset.weights.arts +
         aiCodingScore * preset.weights.ai +
         schoolSafeScore * preset.weights.school +
         assetSafetyScore * preset.weights.safety
     );
+    // 실측 근거가 부족하면 개인 맞춤 점수에도 동일한 보수적 신뢰도 감점 적용 (하한선 없음)
+    const customTotal = clampScore(rawCustomTotal + confidence.conservativePenalty);
+
+    // 과거·현재·5년 뒤·10년 뒤 개인 생활 점수 궤적 (동일한 보수적 상한·실측 기반 적용)
+    const timeline = buildFiveYearTimelineAndForecast(data);
+    const pastPoint =
+      timeline.find((t) => t.monthOffset === -60) ??
+      timeline.find((t) => t.phase === 'past');
+    const pastBase = pastPoint ? pastPoint.totalScore : data.scores.totalScore;
+    const pastDelta = pastBase - data.scores.totalScore;
+    const customPast = clampScore(customTotal + pastDelta);
+
+    const fut5Delta = (data.forecast5Y?.targetScore ?? data.scores.totalScore) - data.scores.totalScore;
+    const fut10Delta = (data.forecast10Y?.targetScore ?? data.scores.totalScore) - data.scores.totalScore;
+    const confirmedPositiveCount = (data.tab1Infra?.infraItems || []).filter(
+      (item) =>
+        item.progressPercent >= 50 ||
+        /착공|개통|준공|완료/.test(`${item.timeline} ${item.description}`)
+    ).length;
+    const futureCalibrated = calibrateRealisticFutureScores({
+      currentScore: customTotal,
+      rawFuture5Y: customTotal + fut5Delta,
+      rawFuture10Y: customTotal + fut10Delta,
+      confirmedPositiveCount,
+      hasNegativeWarning: confidence.conservativePenalty < 0 || unsoldCount >= 1500,
+      netMeasuredDelta: 0,
+    });
 
     const majorClusters =
       sc?.majorAcademyClusters ||
@@ -145,6 +179,10 @@ export default function PersonalLifestyleCard({ data }: PersonalLifestyleCardPro
       schoolSafeScore,
       assetSafetyScore,
       customTotal,
+      customPast,
+      customFuture5Y: futureCalibrated.score5Y,
+      customFuture10Y: futureCalibrated.score10Y,
+      confidence,
       majorClusters,
       artsNote,
       eduOutlook,
@@ -195,10 +233,23 @@ export default function PersonalLifestyleCard({ data }: PersonalLifestyleCardPro
       {/* 상단 제목 + 내 맞춤 점수 */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-[10px] font-extrabold text-sky-700">
-            <Sparkles className="h-3 w-3" />
-            우리 가족 맞춤 생활·교육 점수판
-          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-[10px] font-extrabold text-sky-700">
+              <Sparkles className="h-3 w-3" />
+              우리 가족 맞춤 생활·교육 점수판
+            </span>
+            <span
+              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                metrics.confidence.tier === 'high'
+                  ? 'border-sky-200 bg-sky-50 text-sky-700'
+                  : metrics.confidence.tier === 'medium'
+                  ? 'border-amber-200 bg-amber-50 text-amber-800'
+                  : 'border-rose-200 bg-rose-50 text-rose-700'
+              }`}
+            >
+              {metrics.confidence.label}
+            </span>
+          </div>
           <h3 className="mt-1 text-sm sm:text-base font-extrabold text-slate-900">
             학원가 · 예체능 · AI 미래교육 세밀 분석
           </h3>
@@ -211,6 +262,34 @@ export default function PersonalLifestyleCard({ data }: PersonalLifestyleCardPro
           <span className="text-xl font-black text-sky-700 tabular-nums">
             {metrics.customTotal}
             <span className="text-xs font-bold text-sky-600">점 / 100</span>
+          </span>
+        </div>
+      </div>
+
+      {/* 개인 맞춤 점수 과거 · 현재 · 5년 뒤 · 10년 뒤 보수적 궤적 */}
+      <div className="grid grid-cols-4 gap-2 rounded-2xl border border-sky-100 bg-sky-50/50 p-2.5 text-center">
+        <div>
+          <span className="block text-[10px] font-bold text-slate-500">과거 기준</span>
+          <span className="text-sm font-extrabold text-slate-700 tabular-nums">
+            {metrics.customPast}점
+          </span>
+        </div>
+        <div className="border-x border-sky-200/70">
+          <span className="block text-[10px] font-bold text-sky-700">현재 맞춤</span>
+          <span className="text-sm font-black text-sky-700 tabular-nums">
+            {metrics.customTotal}점
+          </span>
+        </div>
+        <div className="border-r border-sky-200/70">
+          <span className="block text-[10px] font-bold text-slate-500">5년 뒤 예상</span>
+          <span className="text-sm font-extrabold text-indigo-700 tabular-nums">
+            {metrics.customFuture5Y}점
+          </span>
+        </div>
+        <div>
+          <span className="block text-[10px] font-bold text-slate-500">10년 뒤 예상</span>
+          <span className="text-sm font-extrabold text-blue-700 tabular-nums">
+            {metrics.customFuture10Y}점
           </span>
         </div>
       </div>

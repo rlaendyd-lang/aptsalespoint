@@ -14,6 +14,7 @@ import {
   RotateCcw,
   TrendingUp,
 } from 'lucide-react';
+import { evaluateScoreConfidence } from '@/lib/precisionScoring';
 import { getScoreGradeInfo } from '@/lib/scoring';
 import { RegionAnalysisResult } from '@/types/analysis';
 import type { UserMode } from '@/components/ModeSelectorModal';
@@ -69,6 +70,7 @@ export default function ScoreOverviewCard({
   };
 
   const gradeInfo = getScoreGradeInfo(simulatedTotal);
+  const scoreConfidence = evaluateScoreConfidence(data);
 
   const radius = 68;
   const circumference = Math.PI * radius;
@@ -249,6 +251,18 @@ export default function ScoreOverviewCard({
                 }`}
               >
                 {data.precisionLevel === 'lot' ? '지번 정밀' : '동네 평균'}
+              </span>
+              <span
+                title="국토부 실거래·브이월드·청약/선행지표·공매/경매·학군 실측 데이터 반영 비율"
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${
+                  scoreConfidence.tier === 'high'
+                    ? 'border-sky-200 bg-sky-50 text-sky-700'
+                    : scoreConfidence.tier === 'medium'
+                    ? 'border-amber-200 bg-amber-50 text-amber-800'
+                    : 'border-rose-200 bg-rose-50 text-rose-700'
+                }`}
+              >
+                {scoreConfidence.label}
               </span>
             </div>
 

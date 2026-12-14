@@ -31,9 +31,11 @@ import { getPropertyTypeMeta, PROPERTY_TYPES } from '@/lib/propertyTypes';
 import { parseEncryptedResponse } from '@/lib/payloadCipher';
 import { formatKoreanPrice, getScoreGradeInfo } from '@/lib/scoring';
 import { PropertyType, RecommendedSite } from '@/types/analysis';
+import type { UserMode } from '@/components/ModeSelectorModal';
 
 interface RecommendSitesModalProps {
   isOpen: boolean;
+  userMode?: UserMode;
   onClose: () => void;
   onSelectRegion: (
     region: string,
@@ -65,6 +67,22 @@ const STRATEGY_FOCUS = [
   '신설 철도·고속도로 IC 예정지 인접',
   '향후 3년 입주물량 부족(공급 공백) 지역',
   '데이터센터·AI시설 (법령 적합·전력 여유·비주거)',
+];
+
+const PERSONAL_STRATEGY_FOCUS = [
+  '우수 학군·예체능·AI교육 + 저평가 주거지',
+  '신설 교통망(GTX·전철) 호재 + 출퇴근 편리',
+  '향후 3년 신축 공급 부족(희소성) 지역',
+  '전세가율 안정·실거주 가성비 유망지',
+];
+
+const PERSONAL_ALLOWED_TYPES: PropertyType[] = [
+  'apt_large',
+  'apt_small',
+  'villa',
+  'house',
+  'officetel',
+  'commercial',
 ];
 
 const PUBLIC_REGISTERS = [
@@ -671,13 +689,34 @@ function SiteLandHelper({
  */
 export default function RecommendSitesModal({
   isOpen,
+  userMode = 'pro',
   onClose,
   onSelectRegion,
 }: RecommendSitesModalProps) {
+  const isPersonal = userMode === 'personal';
+  const visiblePropertyTypes = useMemo(
+    () =>
+      isPersonal
+        ? PROPERTY_TYPES.filter((pt) => PERSONAL_ALLOWED_TYPES.includes(pt.id))
+        : PROPERTY_TYPES,
+    [isPersonal]
+  );
+  const strategyList = isPersonal ? PERSONAL_STRATEGY_FOCUS : STRATEGY_FOCUS;
+
   const [selectedPropertyType, setSelectedPropertyType] =
     useState<PropertyType>('apt_large');
   const [areaScope, setAreaScope] = useState(AREA_SCOPES[1]);
   const [focus, setFocus] = useState(STRATEGY_FOCUS[0]);
+
+  useEffect(() => {
+    if (isPersonal && !PERSONAL_ALLOWED_TYPES.includes(selectedPropertyType)) {
+      setSelectedPropertyType('apt_large');
+      setSites([]);
+    }
+    if (!strategyList.includes(focus)) {
+      setFocus(strategyList[0]);
+    }
+  }, [isPersonal, selectedPropertyType, strategyList, focus]);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [sites, setSites] = useState<RecommendedSite[]>([]);
@@ -861,7 +900,7 @@ export default function RecommendSitesModal({
                 0. 어떤 부동산 유형을 찾으시나요?
               </label>
               <div className="flex flex-wrap gap-1.5">
-                {PROPERTY_TYPES.map((pt) => (
+                {visiblePropertyTypes.map((pt) => (
                   <button
                     key={pt.id}
                     type="button"
@@ -872,8 +911,10 @@ export default function RecommendSitesModal({
                     }}
                     className={`min-h-[40px] rounded-xl px-3 py-1.5 text-xs sm:text-sm transition ${
                       selectedPropertyType === pt.id
-                        ? 'border-2 border-emerald-600 bg-white text-emerald-700 font-extrabold ring-2 ring-emerald-500/15 shadow-sm'
-                        : 'border border-slate-200 bg-slate-50/80 text-slate-700 font-semibold hover:border-emerald-300 hover:text-slate-900'
+                        ? isPersonal
+                          ? 'border-2 border-sky-600 bg-white text-sky-700 font-extrabold ring-2 ring-sky-500/15 shadow-sm'
+                          : 'border-2 border-emerald-600 bg-white text-emerald-700 font-extrabold ring-2 ring-emerald-500/15 shadow-sm'
+                        : 'border border-slate-200 bg-slate-50/80 text-slate-700 font-semibold hover:border-slate-400 hover:text-slate-900'
                     }`}
                   >
                     {pt.shortLabel}
@@ -909,15 +950,17 @@ export default function RecommendSitesModal({
                 2. 어떤 조건으로 찾을까요?
               </label>
               <div className="flex flex-wrap gap-2">
-                {STRATEGY_FOCUS.map((item) => (
+                {strategyList.map((item) => (
                   <button
                     key={item}
                     type="button"
                     onClick={() => setFocus(item)}
                     className={`min-h-[44px] rounded-xl px-3.5 py-2 text-sm transition ${
                       focus === item
-                        ? 'border-2 border-emerald-600 bg-white text-emerald-700 font-extrabold ring-2 ring-emerald-500/15 shadow-sm'
-                        : 'border border-slate-200 bg-slate-50/80 text-slate-700 font-semibold hover:border-emerald-300 hover:text-slate-900'
+                        ? isPersonal
+                          ? 'border-2 border-sky-600 bg-white text-sky-700 font-extrabold ring-2 ring-sky-500/15 shadow-sm'
+                          : 'border-2 border-emerald-600 bg-white text-emerald-700 font-extrabold ring-2 ring-emerald-500/15 shadow-sm'
+                        : 'border border-slate-200 bg-slate-50/80 text-slate-700 font-semibold hover:border-slate-400 hover:text-slate-900'
                     }`}
                   >
                     {item}
@@ -1013,9 +1056,20 @@ export default function RecommendSitesModal({
                             </span>
                           )}
                         </div>
-                        <span className="text-[11px] text-slate-500">
-                          ※ 정밀 분석 시 현재 점수는 실시간 4단계 데이터로 재계산됩니다
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">
+                            {`${
+                              [
+                                /국토부 실거래/.test(site.supplyGapReason || ''),
+                                /브이월드 실조회/.test(site.developabilityCheck || ''),
+                                /선행지표 실측/.test(site.scoreJumpReason || ''),
+                              ].filter(Boolean).length
+                            }/3종 실측 검증 · 보수적 채점`}
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            정밀 분석 시 4단계 실측·과거 궤적이 함께 열립니다
+                          </span>
+                        </div>
                       </div>
                     </div>
 
@@ -1176,24 +1230,26 @@ export default function RecommendSitesModal({
                         <span>이 동네 정밀 점수 보기</span>
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedHelperIdx(isHelperOpen ? null : idx)
-                        }
-                        className={`min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-extrabold transition ${
-                          isHelperOpen
-                            ? 'border-amber-400 bg-amber-500 text-slate-950'
-                            : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-500/30'
-                        }`}
-                      >
-                        <Calculator className="h-4 w-4" />
-                        <span>
-                          {isHelperOpen
-                            ? '땅값 계산 · 매입 도우미 닫기'
-                            : '땅값 계산 · 토지 매입 도우미'}
-                        </span>
-                      </button>
+                      {!isPersonal && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedHelperIdx(isHelperOpen ? null : idx)
+                          }
+                          className={`min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-extrabold transition ${
+                            isHelperOpen
+                              ? 'border-amber-400 bg-amber-500 text-slate-950'
+                              : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-500/30'
+                          }`}
+                        >
+                          <Calculator className="h-4 w-4" />
+                          <span>
+                            {isHelperOpen
+                              ? '땅값 계산 · 매입 도우미 닫기'
+                              : '땅값 계산 · 토지 매입 도우미'}
+                          </span>
+                        </button>
+                      )}
                     </div>
 
                     {/* 공적장부 확인 */}
@@ -1223,8 +1279,8 @@ export default function RecommendSitesModal({
                       </div>
                     )}
 
-                    {/* 후보지 전용 땅값 계산기 & 매입 도우미 아코디언 */}
-                    {isHelperOpen && (
+                    {/* 후보지 전용 땅값 계산기 & 매입 도우미 아코디언 (기업·개발자 모드 전용) */}
+                    {!isPersonal && isHelperOpen && (
                       <SiteLandHelper
                         site={site}
                         propertyType={selectedPropertyType}

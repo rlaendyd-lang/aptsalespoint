@@ -1237,6 +1237,7 @@ export default function HomePage() {
       {/* 유망 개발 후보지 추천 & 토지이음 연동 모달 */}
       <RecommendSitesModal
         isOpen={isRecommendOpen}
+        userMode={userMode}
         onClose={() => setIsRecommendOpen(false)}
         onSelectRegion={(region, futureOverride, selectedType, representativeLot) => {
           if (selectedType) setPropertyType(selectedType);
