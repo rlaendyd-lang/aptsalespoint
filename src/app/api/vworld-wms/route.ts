@@ -19,6 +19,8 @@ export async function GET(request: NextRequest) {
     'lp_pa_cbnd_bubun,lp_pa_cbnd_bonbun';
   const width = searchParams.get('width') || searchParams.get('WIDTH') || '256';
   const height = searchParams.get('height') || searchParams.get('HEIGHT') || '256';
+  // 브이월드 WMS는 VERSION 1.3.0 + CRS 파라미터만 허용하므로 1.3.0으로 고정
+  const version = '1.3.0';
   const srs =
     searchParams.get('srs') ||
     searchParams.get('SRS') ||
@@ -41,10 +43,10 @@ export async function GET(request: NextRequest) {
   const params = new URLSearchParams({
     SERVICE: 'WMS',
     REQUEST: 'GetMap',
-    VERSION: '1.1.1',
+    VERSION: version,
     LAYERS: layers,
     STYLES: '',
-    SRS: srs,
+    ...(version === '1.3.0' ? { CRS: srs } : { SRS: srs }),
     BBOX: bbox,
     WIDTH: /^\d+$/.test(width) ? width : '256',
     HEIGHT: /^\d+$/.test(height) ? height : '256',

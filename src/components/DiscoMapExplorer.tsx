@@ -150,6 +150,7 @@ export default function DiscoMapExplorer({
         layers: 'lp_pa_cbnd_bubun,lp_pa_cbnd_bonbun',
         format: 'image/png',
         transparent: true,
+        version: '1.3.0',
         opacity: 0.88,
         maxZoom: 19,
         zIndex: 450,
@@ -159,6 +160,7 @@ export default function DiscoMapExplorer({
         layers: 'lt_c_uq111',
         format: 'image/png',
         transparent: true,
+        version: '1.3.0',
         opacity: 0.48,
         maxZoom: 19,
         zIndex: 400,
@@ -481,9 +483,16 @@ export default function DiscoMapExplorer({
               </button>
               <button
                 type="button"
-                onClick={() => setShowAuctionPins((v) => !v)}
+                onClick={() => {
+                  const count = data.officialData?.onbidAuction?.sampleItems?.length ?? 0;
+                  if (count === 0) {
+                    setClickHintMsg('현재 조회된 시·군·구 반경 내 진행 중인 온비드 공매 물건이 없습니다.');
+                    return;
+                  }
+                  setShowAuctionPins((v) => !v);
+                }}
                 className={`min-h-[36px] inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-bold transition ${
-                  showAuctionPins
+                  showAuctionPins && (data.officialData?.onbidAuction?.sampleItems?.length ?? 0) > 0
                     ? 'border-orange-400 bg-orange-50 text-orange-800'
                     : 'border-slate-200 bg-slate-50 text-slate-600'
                 }`}
