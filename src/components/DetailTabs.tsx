@@ -239,7 +239,7 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                 <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-900">
                   <Lock className="h-3.5 w-3.5 mt-0.5 shrink-0 text-amber-600" />
                   <span>
-                    <b>상세 주소(지번) 미입력:</b> 현재 동네 대표 좌표 기준 참고치입니다. 상단 [상세 지번 추가]에 지번을 입력해야 내 땅 기준 용도지역·공시지가·반경 실측이 정확히 열립니다.
+                    <b>상세 주소(지번)를 아직 안 넣으셨어요:</b> 지금은 동네 대표 위치 기준 참고 점수입니다. 위 [상세 지번]에 번지수를 넣으시면 내 땅 기준 규제·공시지가·주변 거리까지 정확히 계산됩니다.
                   </span>
                 </div>
               )}
@@ -264,7 +264,7 @@ export default function DetailTabs({ data }: DetailTabsProps) {
 
               {data.officialData.vworldLandInfo.officialLandPricePerPyeongManwon && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-bold text-slate-600">개별공시지가:</span>
+                  <span className="text-[11px] font-bold text-slate-600">나라에서 정한 땅값 (공시지가):</span>
                   <span className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 tabular-nums">
                     평당 약{' '}
                     {data.officialData.vworldLandInfo.officialLandPricePerPyeongManwon.toLocaleString(
@@ -717,10 +717,10 @@ export default function DetailTabs({ data }: DetailTabsProps) {
 
           {data.officialData?.courtAuction && (
             <AccordionCard
-              title="법원 경매 동향 · 주요 진행·유찰 사건"
+              title="법원 경매 현황 · 진행·가격인하(유찰) 물건"
               badge={
                 data.officialData.courtAuction.avgWinningRatePercent != null
-                  ? `낙찰가율 ${data.officialData.courtAuction.avgWinningRatePercent}%`
+                  ? `시세 대비 낙찰 ${data.officialData.courtAuction.avgWinningRatePercent}%`
                   : `${data.officialData.courtAuction.items.length}건`
               }
               badgeTone="sky"
@@ -1125,7 +1125,7 @@ export default function DetailTabs({ data }: DetailTabsProps) {
           </AccordionCard>
 
           <AccordionCard
-            title="스트레스 DSR 대출 한도 계산"
+            title="내 연봉으로 대출 얼마까지 나올까? (DSR)"
             badge="연소득·신용대출 연동"
             badgeTone="sky"
             icon={<Lightbulb className="h-4 w-4 text-sky-600 shrink-0" />}
@@ -1188,7 +1188,7 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                   </label>
                   <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 space-y-1">
                     <div className="flex items-center justify-between font-extrabold text-sky-950">
-                      <span>스트레스 DSR 40% 예상 최대 한도</span>
+                      <span>내 연봉 기준 예상 최대 대출 한도</span>
                       <span className="text-sm tabular-nums text-sky-700">
                         {Math.floor(maxLoanManwon / 10000)}억 {(maxLoanManwon % 10000).toLocaleString('ko-KR')}만 원
                       </span>

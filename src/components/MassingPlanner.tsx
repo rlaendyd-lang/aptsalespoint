@@ -653,10 +653,10 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           </div>
           <div>
             <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-              지적도 터치 합필 · AI 자동 가설계 도면
+              땅 합치기 · 건물 자동 배치도
             </h3>
             <p className="text-[11px] text-slate-500">
-              도면 위 회색 주변 필지를 터치하면 땅이 합쳐지고 세대수·순이익이 바로 바뀝니다
+              회색 옆 땅을 눌러 합쳐보세요! 건물 세대수와 예상 수익이 바로 바뀝니다
             </p>
           </div>
         </div>
@@ -669,8 +669,8 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           }`}
         >
           {sim.isRealPolygon
-            ? `실제 지적도 ${selectedParcelObjects.length > 1 ? `${selectedParcelObjects.length}필지 합필됨` : '적용됨'}`
-            : '표준 필지 모드'}
+            ? `실제 땅 ${selectedParcelObjects.length > 1 ? `${selectedParcelObjects.length}개 합쳐짐` : '1개 선택됨'}`
+            : '가상 땅 크기 모드'}
         </span>
       </div>
 
@@ -679,7 +679,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         <div className="rounded-xl border border-emerald-200 bg-slate-50 p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-extrabold text-emerald-700">
-              추천 합필 부지 1~3안 (맞닿은 연접 필지만 추천 · 누르면 지도와 수익이 바뀝니다)
+              추천 땅 묶음 1~3안 (바로 붙어있는 땅만 추천 · 누르면 바로 계산됩니다)
             </span>
             <span className="text-[11px] text-slate-500">
               목표 면적 {getAutoAssembleTargetPyeong(propertyType).toLocaleString('ko-KR')}평 기준
@@ -734,7 +734,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
       {/* 수동 터치 합필 시 떨어진(비연접) 필지가 포함된 경우 경고 */}
       {selectedParcelObjects.length > 1 && !isSelectionConnected && (
         <div className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
-          ⚠️ 선택된 필지 중 서로 떨어져 있는(비연접) 필지가 포함되어 있습니다. 실제 건축·개발은 도로·하천·타 필지로 끊기지 않고 경계가 맞닿은 연접 필지만 합필 가능합니다.
+          ⚠️ 서로 떨어져 있는 땅이 섞여 있습니다! 도로나 다른 땅을 건너뛰고는 건물을 같이 지을 수 없으니, 경계가 바로 붙어있는 땅만 선택해 주세요.
         </div>
       )}
 
@@ -747,8 +747,8 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
             {isLoadingNearby
               ? '주변 필지 불러오는 중...'
               : nearbyParcels.length > 0
-              ? `주변 ${nearbyParcels.length}필지 (붉은 점선: 도로·하천 등 개발불가 제외)`
-              : '건폐율·용적률 비례 배치'}
+              ? `주변 땅 ${nearbyParcels.length}곳 (빨간 점선: 도로·하천이라 못 짓는 땅)`
+              : '건물 크기·층수 자동 배치'}
           </span>
           <div className="flex items-center gap-2">
             <div className="inline-flex rounded-lg border border-slate-700 bg-slate-900 p-0.5">
@@ -761,7 +761,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
-                2D 평면·합필
+                2D 평면·땅 합치기
               </button>
               <button
                 type="button"
@@ -915,8 +915,8 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
               <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-300">
                 <MousePointerClick className="h-3.5 w-3.5" />
                 {data.isRecommendedAutoAssemble
-                  ? `추천 최적 합필 부지 (${selectedParcelObjects.length}필지 · ${sim.grossLandPyeong.toLocaleString('ko-KR')}평):`
-                  : `선택된 필지 (${selectedParcelObjects.length}필지 · ${sim.grossLandPyeong.toLocaleString('ko-KR')}평):`}
+                  ? `추천 땅 묶음 (${selectedParcelObjects.length}개 · 총 ${sim.grossLandPyeong.toLocaleString('ko-KR')}평):`
+                  : `내가 고른 땅 (${selectedParcelObjects.length}개 · 총 ${sim.grossLandPyeong.toLocaleString('ko-KR')}평):`}
               </span>
               <button
                 type="button"
@@ -934,7 +934,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                     : 'border-cyan-500/40 bg-cyan-950/60 text-cyan-200 hover:bg-cyan-900/80'
                 }`}
               >
-                {copiedJibun ? '✓ 복사됨! (클립보드 저장)' : '합필 지번 주소 전체 복사'}
+                {copiedJibun ? '✓ 복사됨! (클립보드 저장)' : '고른 땅 주소 한 번에 복사'}
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -958,7 +958,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:text-white"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  1필지로 초기화
+                  처음 1개 땅으로 되돌리기
                 </button>
               )}
             </div>
@@ -971,7 +971,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1.5">
           <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
             <Layers className="h-3.5 w-3.5 text-cyan-600" />
-            기부채납 비율 (도로·공원 제외)
+            나라에 내놓는 땅 비율 (도로·공원용)
           </span>
           <div className="flex gap-1">
             {[0, 10, 15, 20, 25].map((rate) => (
@@ -995,7 +995,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           <div className="flex items-center justify-between text-xs font-bold text-slate-800">
             <span className="flex items-center gap-1.5">
               <Ruler className="h-3.5 w-3.5 text-emerald-600" />
-              {sim.isRealPolygon ? '합필 총 대지면적' : '시뮬레이션 대지면적 (평)'}
+              {sim.isRealPolygon ? '합친 전체 땅 넓이' : '시뮬레이션 땅 넓이 (평)'}
             </span>
             <span className="text-emerald-700 tabular-nums">
               {sim.grossLandPyeong.toLocaleString('ko-KR')}평 ({sim.grossLandSqm.toLocaleString('ko-KR')}㎡)
@@ -1013,7 +1013,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
             />
           ) : (
             <p className="text-[11px] text-slate-500">
-              기부채납 {donationRate}% 제외 실가용 대지: {sim.usableLandPyeong.toLocaleString('ko-KR')}평
+              도로·공원 {donationRate}% 빼고 실제 건물 지을 수 있는 땅: {sim.usableLandPyeong.toLocaleString('ko-KR')}평
             </p>
           )}
         </div>
@@ -1200,7 +1200,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                 : 'bg-rose-600 text-white'
             }`}
           >
-            사업성 {feasibility.verdict} (이익률 {feasibility.profitMarginPercent}% · BEP {feasibility.bepSaleRatePercent}%)
+            사업성 {feasibility.verdict} (이익률 {feasibility.profitMarginPercent}% · 본전 분양률 {feasibility.bepSaleRatePercent}%)
           </span>
         </div>
 
@@ -1432,7 +1432,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
 
                 <div className="space-y-1">
                   <label className="block font-bold text-slate-600">
-                    예상 대출 비율 (LTV {ltvPercent}%)
+                    땅·건물값 대비 대출 비율 ({ltvPercent}%)
                   </label>
                   <div className="grid grid-cols-5 gap-1">
                     {[50, 60, 65, 70, 80].map((v) => (
@@ -1626,7 +1626,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                       <span className="inline-flex items-center gap-1.5 font-bold truncate">
                         <span className={`h-2 w-2 rounded-full shrink-0 ${dotColor}`} />
                         <span className="truncate">
-                          [PF·DSR {statusWord}] BEP 분양률 {feasibility.bepSaleRatePercent}% · DSR 심사{' '}
+                          [대출 안전성 {statusWord}] 최소 {feasibility.bepSaleRatePercent}% 팔려야 본전 · 심사금리{' '}
                           {rateEstimate.dsrScreeningRatePercent}%
                           {rateType === 'variable'
                             ? ` (+1%p 시 이자 +${stressExtraInterestEok.toLocaleString('ko-KR')}억)`
@@ -1634,7 +1634,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                         </span>
                       </span>
                       <span className="shrink-0 font-extrabold">
-                        {isStressDetailOpen ? '접기 ▴' : '민감도 ▾'}
+                        {isStressDetailOpen ? '접기 ▴' : '금리·분양가 변하면? ▾'}
                       </span>
                     </button>
                     {isStressDetailOpen && (
@@ -1656,7 +1656,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                               {sc.netProfitEok.toLocaleString('ko-KR')}억 ({sc.profitMarginPercent}%)
                             </span>
                             <span className="block text-[10px] text-slate-500">
-                              BEP 분양률 {sc.bepSaleRatePercent}%
+                              본전 분양률 {sc.bepSaleRatePercent}%
                             </span>
                           </div>
                         ))}

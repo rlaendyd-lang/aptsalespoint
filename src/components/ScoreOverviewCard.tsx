@@ -154,7 +154,7 @@ export default function ScoreOverviewCard({
     regulatoryAlerts.length > 0
       ? { tone: 'rose', text: `규제 ${regulatoryAlerts.length}건` }
       : isMetroCapital || isOvercrowdedSchool
-      ? { tone: 'amber', text: isMetroCapital ? 'DSR 3단계 상향' : '학군 협의필요' }
+      ? { tone: 'amber', text: isMetroCapital ? '대출 한도 축소' : '학군 협의필요' }
       : { tone: 'emerald', text: '규제 양호' };
 
   const nimbyRisk: { tone: 'emerald' | 'amber' | 'rose'; text: string } =
@@ -198,17 +198,17 @@ export default function ScoreOverviewCard({
           onbid &&
           (onbid.avgMinBidRatePercent < 70 || onbid.avgFailedCount >= 3)) ||
         (typeof courtRate === 'number' && courtRate > 0 && courtRate < courtWarnLimit)
-      ? { tone: 'rose', text: '유찰·저가 경고' }
+      ? { tone: 'rose', text: '경매가 하락 주의' }
       : (hasLiveOnbid && onbid && onbid.avgMinBidRatePercent < 88) ||
         (typeof courtRate === 'number' && courtRate < 85)
       ? { tone: 'amber', text: '입찰가 유의' }
       : { tone: 'emerald', text: '하방 지지' };
 
   const riskSignals = [
-    { label: '규제·DSR', ...regRisk },
+    { label: '대출·규제', ...regRisk },
     { label: '기피시설', ...nimbyRisk },
     { label: '미분양·공급', ...supplyRisk },
-    { label: '공매·유찰', ...auctionRisk },
+    { label: '경매·싼매물', ...auctionRisk },
   ] as const;
 
   const toneStyleMap = {
@@ -380,7 +380,7 @@ export default function ScoreOverviewCard({
               onClick={handleOpenTojiEum}
               className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-bold text-amber-700 transition hover:bg-amber-100"
             >
-              <span>토지이음에서 &apos;{data.lotAddress}&apos; 규제·용적률 확인</span>
+              <span>토지이음에서 &apos;{data.lotAddress}&apos; 땅 규제·층수 제한 확인</span>
               <ExternalLink className="h-3.5 w-3.5 shrink-0" />
             </button>
             {copiedMsg && (
@@ -396,7 +396,7 @@ export default function ScoreOverviewCard({
               <span>상세 주소(지번)를 입력해야 아래 기능이 열립니다</span>
             </div>
             <p className="text-[11px] text-amber-800/90 leading-relaxed">
-              • 필지별 용도지역·공시지가·토지이음 직통 확인 · 반경 2km 기피시설 정밀 거리 실측 · 3D 가설계 및 예상 순이익·PF 대출 계산
+              • 땅별 땅값·규제·토지이음 바로 확인 · 반경 2km 혐오시설 거리 실측 · 3D 건물 배치 · 예상 수익 · 대출 이자 계산
             </p>
             <p className="text-[10px] font-bold text-amber-700">
               ※ 위 검색창 [상세 지번 추가] 또는 [4장 지도·수지]에서 지번을 입력·터치해 주세요.

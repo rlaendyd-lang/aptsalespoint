@@ -25,22 +25,22 @@ const SEASON_META: Record<
   { label: string; shortLabel: string; declDeg: number; desc: string }
 > = {
   winter: {
-    label: '동지 (12/22 · 최악 일조 기준)',
-    shortLabel: '동지 (12/22)',
+    label: '겨울(동지 12/22 · 그림자 제일 긴 날)',
+    shortLabel: '겨울 (동지)',
     declDeg: -23.44,
-    desc: '연중 그림자가 가장 긴 날 · 법정 일조권 검토 기준일',
+    desc: '1년 중 해가 가장 낮고 그림자가 제일 길어서 햇빛 조건을 가장 깐깐하게 보는 날',
   },
   equinox: {
-    label: '춘·추분 (3·9월)',
-    shortLabel: '춘·추분',
+    label: '봄·가을 (3·9월 평균)',
+    shortLabel: '봄·가을',
     declDeg: 0,
-    desc: '정동에서 떠서 정서로 지는 평균 일조 기준',
+    desc: '해가 정동에서 떠서 정서로 지는 보통 계절 기준',
   },
   summer: {
-    label: '하지 (6/21 · 최단 그림자)',
-    shortLabel: '하지 (6/21)',
+    label: '여름(하지 6/21 · 햇빛 제일 좋은 날)',
+    shortLabel: '여름 (하지)',
     declDeg: 23.44,
-    desc: '태양 고도가 가장 높아 일조량이 최대인 날',
+    desc: '해가 가장 높이 떠서 그림자가 짧고 집집마다 햇빛이 가장 잘 드는 날',
   },
 };
 
@@ -824,7 +824,7 @@ export default function WebGLMassingViewer({
       <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-extrabold text-slate-900">
-            일조권 · 그림자 간섭 분석 리포트
+            햇빛 · 그림자 겹침 분석 리포트
           </span>
           <span
             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${
@@ -841,34 +841,34 @@ export default function WebGLMassingViewer({
               <ShieldAlert className="h-3.5 w-3.5" />
             )}
             {solarMetrics.status === 'good'
-              ? '일조권 양호'
+              ? '햇빛 잘 듦 (양호)'
               : solarMetrics.status === 'caution'
-              ? '일부 동간 음영 주의'
-              : '동지 일조 간섭 주의'}
+              ? '앞 건물 그림자 약간 주의'
+              : '겨울 햇빛 가림 주의'}
           </span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
           <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-2">
-            <p className="text-[10px] font-semibold text-slate-500">그림자 길이 배율</p>
+            <p className="text-[10px] font-semibold text-slate-500">그림자 길이</p>
             <p className="text-sm font-extrabold text-slate-900 tabular-nums mt-0.5">
               높이의 {currentSun.shadowRatio.toFixed(2)}배
             </p>
           </div>
           <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-2">
-            <p className="text-[10px] font-semibold text-slate-500">동간 음영 간섭률</p>
+            <p className="text-[10px] font-semibold text-slate-500">앞 건물 그림자 가림</p>
             <p className="text-sm font-extrabold text-amber-700 tabular-nums mt-0.5">
               {solarMetrics.shadedRatioPercent}%
             </p>
           </div>
           <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-2">
-            <p className="text-[10px] font-semibold text-slate-500">정북일조 필요이격</p>
+            <p className="text-[10px] font-semibold text-slate-500">북쪽 땅과 띄울 거리</p>
             <p className="text-sm font-extrabold text-sky-700 tabular-nums mt-0.5">
               {solarMetrics.northSetbackMeters}m
             </p>
           </div>
           <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-2">
-            <p className="text-[10px] font-semibold text-slate-500">추정 연속일조(9~15시)</p>
+            <p className="text-[10px] font-semibold text-slate-500">낮(9~15시) 햇빛 시간</p>
             <p className="text-sm font-extrabold text-emerald-700 tabular-nums mt-0.5">
               약 {solarMetrics.daylightHoursEstimate}시간
             </p>
@@ -876,8 +876,8 @@ export default function WebGLMassingViewer({
         </div>
 
         <p className="text-[11px] text-slate-500 leading-relaxed">
-          · 최고 높이 약 {solarMetrics.maxHeightMeters}m 기준 정북방향 대지경계선 이격거리 최소{' '}
-          <strong className="text-slate-700">{solarMetrics.northSetbackMeters}m</strong> 필요 (건축법 시행령 제86조) · {SEASON_META[season].desc}
+          · 건물 최고 높이 약 {solarMetrics.maxHeightMeters}m 기준으로 북쪽 이웃집 햇빛을 가리지 않으려면 땅 경계에서 최소{' '}
+          <strong className="text-slate-700">{solarMetrics.northSetbackMeters}m</strong> 띄워 지어야 합니다 · {SEASON_META[season].desc}
         </p>
       </div>
     </div>
