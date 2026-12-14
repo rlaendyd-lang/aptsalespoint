@@ -140,15 +140,26 @@ export default function RegionSearchBar({
               }`}
             />
           </div>
-          <div className="flex items-center gap-2 min-w-0">
-            <h1 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
-              랜드 인사이트
-            </h1>
-            {formattedTime && (
-              <span className="hidden sm:inline text-[11px] text-slate-400 tabular-nums">
-                {formattedTime}
-              </span>
-            )}
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
+                랜드 인사이트
+              </h1>
+              {formattedTime && (
+                <span className="hidden sm:inline text-[11px] text-slate-400 tabular-nums">
+                  {formattedTime}
+                </span>
+              )}
+            </div>
+            <p
+              className={`text-[10px] sm:text-[11px] font-bold truncate ${
+                isPersonal ? 'text-sky-700' : 'text-emerald-700'
+              }`}
+            >
+              {isPersonal
+                ? '집값 · 전세안전 · 학군 · 대출 · 미래가치 AI 진단'
+                : '부동산 개발 · 입지 · 분양성 · 사업수지 AI'}
+            </p>
           </div>
         </div>
 
@@ -229,7 +240,7 @@ export default function RegionSearchBar({
               }}
               placeholder={
                 isPersonal
-                  ? '동네 이름, 지하철역, 아파트 단지 검색'
+                  ? '동네 입력 (예: 개포동) → 시세·전세안전·대출·학군·미래점수 분석'
                   : '지역 또는 주소를 입력하세요'
               }
               disabled={isLoading}
