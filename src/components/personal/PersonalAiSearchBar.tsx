@@ -233,7 +233,7 @@ export default function PersonalAiSearchBar({
 
   return (
     <section
-      aria-label="AI 말로·글로 맞춤 동네 검색"
+      aria-label="AI 맞춤 검색"
       className="rounded-3xl border border-sky-200/90 bg-gradient-to-br from-sky-50/85 via-white to-blue-50/70 p-4 sm:p-5 shadow-[0_6px_22px_rgba(14,165,233,0.08)] space-y-3"
     >
       {/* 헤더 + 대화 초기화 */}
@@ -244,7 +244,7 @@ export default function PersonalAiSearchBar({
           </span>
           <div>
             <h2 className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
-              AI에게 말하거나 적어서 동네 찾기
+              AI 맞춤 검색
             </h2>
             <p className="text-[11px] sm:text-xs text-slate-600">
               가족 수·예산·역세권·초중고 도보권 등 원하는 조건을 편하게 말씀하시면 딱 맞는 동네를 찾아드려요.
