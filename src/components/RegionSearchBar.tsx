@@ -221,7 +221,11 @@ export default function RegionSearchBar({
                   setIsDropdownOpen(false);
                 }
               }}
-              placeholder="지역 또는 주소를 입력하세요"
+              placeholder={
+                isPersonal
+                  ? '동네 이름, 지하철역, 아파트 단지 검색'
+                  : '지역 또는 주소를 입력하세요'
+              }
               disabled={isLoading}
               className={`w-full h-[46px] rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 ${
                 query ? (!isSampleData && isCached ? 'pr-20' : 'pr-8') : 'pr-3'
@@ -295,7 +299,7 @@ export default function RegionSearchBar({
           </button>
         </div>
 
-        {isLotOpen && (
+        {!isPersonal && isLotOpen && (
           <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 animate-fadeIn">
             <input
               type="text"
@@ -322,30 +326,36 @@ export default function RegionSearchBar({
       {/* 빠른 액션 + 지번 토글 통합 컴팩트 바 (모바일에서도 모든 버튼이 잘리지 않도록 wrap 허용) */}
       <div className="relative">
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          <button
-            type="button"
-            onClick={() => setIsLotOpen((prev) => !prev)}
-            className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition active:scale-95 ${
-              lotAddress || isLotOpen
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {isLotOpen ? (
-              <ChevronUp className="h-3 w-3 text-emerald-600" />
-            ) : (
-              <ChevronDown className="h-3 w-3 text-slate-400" />
-            )}
-            <span>{lotAddress ? `지번: ${lotAddress}` : '상세 지번'}</span>
-          </button>
+          {!isPersonal && (
+            <button
+              type="button"
+              onClick={() => setIsLotOpen((prev) => !prev)}
+              className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition active:scale-95 ${
+                lotAddress || isLotOpen
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              {isLotOpen ? (
+                <ChevronUp className="h-3 w-3 text-emerald-600" />
+              ) : (
+                <ChevronDown className="h-3 w-3 text-slate-400" />
+              )}
+              <span>{lotAddress ? `지번: ${lotAddress}` : '상세 지번'}</span>
+            </button>
+          )}
 
           <button
             type="button"
             onClick={onOpenRecommend}
-            className="shrink-0 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 whitespace-nowrap transition active:scale-95 hover:bg-emerald-100"
+            className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap transition active:scale-95 ${
+              isPersonal
+                ? 'border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+            }`}
           >
-            <Compass className="h-3 w-3 text-emerald-600" />
-            <span>유망 후보지</span>
+            <Compass className={`h-3 w-3 ${isPersonal ? 'text-sky-600' : 'text-emerald-600'}`} />
+            <span>{isPersonal ? '맞춤 동네 추천' : '유망 후보지'}</span>
           </button>
 
           {currentRegion && (
@@ -360,7 +370,15 @@ export default function RegionSearchBar({
                 }`}
               >
                 <Star className={`h-3 w-3 ${isPinned ? 'fill-amber-400 text-amber-500' : 'text-slate-400'}`} />
-                <span>{isPinned ? '저장됨' : '관심 저장'}</span>
+                <span>
+                  {isPersonal
+                    ? isPinned
+                      ? '찜함'
+                      : '찜하기'
+                    : isPinned
+                    ? '저장됨'
+                    : '관심 저장'}
+                </span>
               </button>
 
               <button
@@ -369,7 +387,11 @@ export default function RegionSearchBar({
                 disabled={isLoading}
                 className="shrink-0 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 whitespace-nowrap transition active:scale-95 hover:bg-slate-100 disabled:opacity-50"
               >
-                <RefreshCw className={`h-3 w-3 text-emerald-600 ${isLoading ? 'animate-spin' : ''}`} />
+                <RefreshCw
+                  className={`h-3 w-3 ${isPersonal ? 'text-sky-600' : 'text-emerald-600'} ${
+                    isLoading ? 'animate-spin' : ''
+                  }`}
+                />
                 <span>새로 분석</span>
               </button>
             </>
@@ -390,7 +412,9 @@ export default function RegionSearchBar({
       {pinnedRegions.length > 0 && (
         <div className="hidden sm:block relative pt-2 border-t border-slate-100">
           <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pr-6">
-            <span className="shrink-0 text-[11px] font-bold text-slate-400 mr-0.5">관심</span>
+            <span className="shrink-0 text-[11px] font-bold text-slate-400 mr-0.5">
+              {isPersonal ? '찜한 동네' : '관심'}
+            </span>
             {pinnedRegions.map((region) => {
               const active = region === currentRegion;
               return (
@@ -401,7 +425,9 @@ export default function RegionSearchBar({
                   disabled={isLoading}
                   className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap transition ${
                     active
-                      ? 'bg-emerald-600 text-white font-extrabold shadow-sm'
+                      ? isPersonal
+                        ? 'bg-sky-600 text-white font-extrabold shadow-sm'
+                        : 'bg-emerald-600 text-white font-extrabold shadow-sm'
                       : 'border border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
                   }`}
                 >

@@ -21,9 +21,11 @@ import type { ParcelAtPointResult } from '@/app/api/parcel-at-point/route';
 import { parseEncryptedResponse } from '@/lib/payloadCipher';
 import { fetchParcelAtPointJsonp, geocodeVWorldJsonp } from '@/lib/vworldClientJsonp';
 import type { RegionAnalysisResult } from '@/types/analysis';
+import type { UserMode } from '@/components/ModeSelectorModal';
 
 interface DiscoMapExplorerProps {
   data: RegionAnalysisResult;
+  userMode?: UserMode;
   onSelectLotForAnalysis?: (lotAddress: string) => void;
 }
 
@@ -45,8 +47,10 @@ function metersToLatLngRing(
 
 export default function DiscoMapExplorer({
   data,
+  userMode = 'pro',
   onSelectLotForAnalysis,
 }: DiscoMapExplorerProps) {
+  const isPersonal = userMode === 'personal';
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<LType.Map | null>(null);
   const leafletRef = useRef<typeof LType | null>(null);
@@ -574,10 +578,14 @@ export default function DiscoMapExplorer({
           />
           <div>
             <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
-              실시간 위성·지적도 필지 탐색기
+              {isPersonal
+                ? '생활권 · 통학 · 전세위험 위성지도'
+                : '실시간 위성·지적도 필지 탐색기'}
             </h2>
             <p className="text-[11px] text-slate-500">
-              {data.lotAddress
+              {isPersonal
+                ? '도보 반경(300m/500m/1km)으로 학교·교통·기피시설과 경매 주의 구간을 확인하세요.'
+                : data.lotAddress
                 ? `'${data.lotAddress}' 기준 표시 중 · 다른 필지를 터치하면 즉시 재조회됩니다.`
                 : '상세 지번 미입력 상태 · 지번을 입력하거나 지도에서 필지를 터치해야 필지 분석·가설계가 열립니다.'}
             </p>
@@ -591,7 +599,9 @@ export default function DiscoMapExplorer({
             onClick={() => setMapMode('satellite')}
             className={`min-h-[38px] inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
               mapMode === 'satellite'
-                ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
+                ? isPersonal
+                  ? 'border-sky-600 bg-sky-600 text-white shadow-sm'
+                  : 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
                 : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
             }`}
           >
@@ -603,25 +613,29 @@ export default function DiscoMapExplorer({
             onClick={() => setMapMode('base')}
             className={`min-h-[38px] inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
               mapMode === 'base'
-                ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
+                ? isPersonal
+                  ? 'border-sky-600 bg-sky-600 text-white shadow-sm'
+                  : 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
                 : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
             }`}
           >
             <MapIcon className="h-3.5 w-3.5" />
             일반지도
           </button>
-          <button
-            type="button"
-            onClick={() => setShowCadastral((v) => !v)}
-            className={`min-h-[38px] inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
-              showCadastral
-                ? 'border-amber-300 bg-amber-50 text-amber-800'
-                : 'border-slate-200 bg-slate-50 text-slate-600'
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            지적선
-          </button>
+          {!isPersonal && (
+            <button
+              type="button"
+              onClick={() => setShowCadastral((v) => !v)}
+              className={`min-h-[38px] inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                showCadastral
+                  ? 'border-amber-300 bg-amber-50 text-amber-800'
+                  : 'border-slate-200 bg-slate-50 text-slate-600'
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              지적선
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setIsLayerDrawerOpen((v) => !v)}

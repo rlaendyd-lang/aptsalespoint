@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Bot,
   GraduationCap,
@@ -19,6 +19,7 @@ import { RegionAnalysisResult } from '@/types/analysis';
 
 interface PersonalLifestyleCardProps {
   data: RegionAnalysisResult;
+  initialPriority?: PersonalPriority;
 }
 
 type PersonalPriority =
@@ -73,8 +74,15 @@ function clampScore(n: number): number {
 /**
  * 일반 개인용 모드 전용: 입시/예체능/AI코딩 학원가 세밀 점수 + 전세안전 + 교육·AI 미래 전망 카드
  */
-export default function PersonalLifestyleCard({ data }: PersonalLifestyleCardProps) {
-  const [priority, setPriority] = useState<PersonalPriority>('balanced');
+export default function PersonalLifestyleCard({
+  data,
+  initialPriority = 'balanced',
+}: PersonalLifestyleCardProps) {
+  const [priority, setPriority] = useState<PersonalPriority>(initialPriority);
+
+  useEffect(() => {
+    setPriority(initialPriority);
+  }, [initialPriority]);
 
   const metrics = useMemo(() => {
     const sc = data.schoolCapacity;

@@ -143,3 +143,99 @@ export const PROPERTY_TYPES: PropertyTypeMeta[] = [
 export function getPropertyTypeMeta(type?: PropertyType): PropertyTypeMeta {
   return PROPERTY_TYPES.find((p) => p.id === type) || PROPERTY_TYPES[0];
 }
+
+export type PersonalLifestyleId =
+  | 'first_home'
+  | 'newlywed'
+  | 'school'
+  | 'commute_rent'
+  | 'upgrade'
+  | 'retirement';
+
+export interface PersonalLifestyleMeta {
+  id: PersonalLifestyleId;
+  emoji: string;
+  label: string;
+  shortLabel: string;
+  subtitle: string;
+  mappedPropertyType: PropertyType;
+  /** PersonalLifestyleCard 우선순위 프리셋 연동 */
+  priorityKey: 'balanced' | 'arts_elem' | 'academic' | 'safety' | 'ai_future';
+  /** 기본 대출/보증 관점 */
+  loanHint: string;
+}
+
+/**
+ * 일반 개인(실거주·내집마련·전월세) 전용 6대 라이프스타일 유형
+ * - 시행사/개발자 분류(대단지/500세대 미만/토지)를 소비자 상황 중심으로 재편하고 백엔드 PropertyType과 1:1 매핑합니다.
+ */
+export const PERSONAL_LIFESTYLES: PersonalLifestyleMeta[] = [
+  {
+    id: 'first_home',
+    emoji: '🏠',
+    label: '생애최초 내집마련',
+    shortLabel: '생애최초 내집',
+    subtitle: '가성비·특례대출 한도·출퇴근 기본기',
+    mappedPropertyType: 'apt_small',
+    priorityKey: 'safety',
+    loanHint: '디딤돌·보금자리론(LTV 최대 80%)',
+  },
+  {
+    id: 'newlywed',
+    emoji: '👶',
+    label: '신혼·영유아 육아',
+    shortLabel: '신혼·육아',
+    subtitle: '어린이집·초품아·공원·신생아 특례',
+    mappedPropertyType: 'apt_large',
+    priorityKey: 'arts_elem',
+    loanHint: '신생아 특례대출(저금리)',
+  },
+  {
+    id: 'school',
+    emoji: '🎒',
+    label: '초중고 학군·입시',
+    shortLabel: '학군·입시',
+    subtitle: '초품아·학원가(입시/예체능/AI)·가격 방어',
+    mappedPropertyType: 'apt_large',
+    priorityKey: 'academic',
+    loanHint: '장기 고정·주기형 주담대',
+  },
+  {
+    id: 'commute_rent',
+    emoji: '💼',
+    label: '1~2인 직주근접·전월세',
+    shortLabel: '직주근접·전월세',
+    subtitle: '역세권·도보 생활권·깡통전세 안전 진단',
+    mappedPropertyType: 'officetel',
+    priorityKey: 'safety',
+    loanHint: '버팀목 전세자금대출·HUG 보증',
+  },
+  {
+    id: 'upgrade',
+    emoji: '📈',
+    label: '갈아타기·자산방어',
+    shortLabel: '갈아타기·방어',
+    subtitle: '5~10년 미래가치·환금성·공급 압박 체크',
+    mappedPropertyType: 'apt_large',
+    priorityKey: 'ai_future',
+    loanHint: '기존 주택 처분 조건부 주담대',
+  },
+  {
+    id: 'retirement',
+    emoji: '🌿',
+    label: '노후·은퇴·세컨드홈',
+    shortLabel: '은퇴·여유',
+    subtitle: '대형병원·공원·조용한 주거·층간소음 없음',
+    mappedPropertyType: 'house',
+    priorityKey: 'balanced',
+    loanHint: '보수적 담보대출(LTV 50~60%)',
+  },
+];
+
+export function getPersonalLifestyleMeta(
+  id?: PersonalLifestyleId
+): PersonalLifestyleMeta {
+  return (
+    PERSONAL_LIFESTYLES.find((p) => p.id === id) || PERSONAL_LIFESTYLES[0]
+  );
+}
