@@ -105,7 +105,6 @@ export default function HomePage() {
   const [apiKeySummary, setApiKeySummary] = useState<ApiKeyMonitorSummary | null>(null);
   const [activeChapter, setActiveChapter] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [chapter4Tab, setChapter4Tab] = useState<'map' | 'massing' | 'sim'>('map');
-  const [isTopSearchExpanded, setIsTopSearchExpanded] = useState<boolean>(false);
   const [isSourcesOpen, setIsSourcesOpen] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [navNotice, setNavNotice] = useState<string | null>(null);
@@ -563,7 +562,6 @@ export default function HomePage() {
         return;
       }
       setActiveChapter(chapter);
-      setIsTopSearchExpanded(false);
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
@@ -574,43 +572,7 @@ export default function HomePage() {
   return (
     <main className="min-h-screen bg-[#F4F6FA] text-slate-900 overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[calc(5.2rem+env(safe-area-inset-bottom))] sm:pb-10">
       <div className="mx-auto max-w-3xl px-3 py-3 sm:p-4 space-y-3 sm:space-y-4">
-        {/* 2~4장에서는 상단 검색·유형 영역 1줄 컴팩트 바로 접기 (클릭 시 펼침) */}
-        {currentData && activeChapter !== 1 && !isTopSearchExpanded ? (
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-[0_4px_16px_rgba(15,23,42,0.05)]">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
-                {currentData.region}
-                {currentData.lotAddress ? ` ${currentData.lotAddress}` : ''}
-              </span>
-              <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
-                {getPropertyTypeMeta(propertyType).shortLabel}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsTopSearchExpanded(true)}
-              className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50"
-            >
-              <span>검색/유형 열기</span>
-              <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
-            </button>
-          </div>
-        ) : (
-          <>
-            {activeChapter !== 1 && (
-              <div className="flex justify-end -mb-1">
-                <button
-                  type="button"
-                  onClick={() => setIsTopSearchExpanded(false)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:text-slate-900 shadow-sm"
-                >
-                  <span>검색/유형 접기</span>
-                  <ChevronUp className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-
-            {/* ① 상단 지역 검색 & 즐겨찾기 바 */}
+        {/* ① 상단 지역 검색 & 즐겨찾기 바 */}
             <RegionSearchBar
               currentRegion={currentData?.region || ''}
               currentLotAddress={currentData?.lotAddress || ''}
@@ -716,8 +678,6 @@ export default function HomePage() {
                 <div className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-white to-transparent" />
               </div>
             </div>
-          </>
-        )}
 
         {/* 에러 알림 배너 + 재시도 버튼 */}
         {errorMessage && (
