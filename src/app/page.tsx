@@ -924,9 +924,12 @@ export default function HomePage() {
                     <div className="flex items-center gap-2 text-amber-800">
                       <Building2 className="h-4 w-4 shrink-0 text-amber-600" />
                       <h3 className="text-sm font-extrabold">
-                        상세 지번 입력 시 가설계 · 예상 순이익이 열립니다
+                        상세 주소(지번)를 입력해야 3D 가설계 · 예상 순이익 · PF 대출 계산이 열립니다
                       </h3>
                     </div>
+                    <p className="text-xs text-amber-800/90">
+                      아래에 지번을 직접 입력하거나 위 지도에서 원하는 필지를 터치하면 해당 토지 면적·용도지역을 바탕으로 가설계·사업수지 기능이 즉시 열립니다.
+                    </p>
                     <div className="flex flex-col sm:flex-row gap-2">
                       <input
                         type="text"

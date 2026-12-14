@@ -10,6 +10,7 @@ import {
   Coins,
   ExternalLink,
   Landmark,
+  Lock,
   RotateCcw,
   TrendingUp,
 } from 'lucide-react';
@@ -145,6 +146,84 @@ export default function ScoreOverviewCard({
   const delta5Y = data.forecast5Y ? data.forecast5Y.targetScore - simulatedTotal : null;
   const delta10Y = data.forecast10Y ? data.forecast10Y.targetScore - simulatedTotal : null;
 
+  // 4대 핵심 리스크 신호등 상태 계산 (채점 엔진 임계치와 100% 동기화)
+  const regulatoryAlerts = data.officialData?.vworldLandInfo?.regulatoryAlerts || [];
+  const isMetroCapital = /서울|경기|인천/.test(data.region || '');
+  const isOvercrowdedSchool = data.schoolCapacity?.status === '과밀·협의필요';
+  const regRisk: { tone: 'emerald' | 'amber' | 'rose'; text: string } =
+    regulatoryAlerts.length > 0
+      ? { tone: 'rose', text: `규제 ${regulatoryAlerts.length}건` }
+      : isMetroCapital || isOvercrowdedSchool
+      ? { tone: 'amber', text: isMetroCapital ? 'DSR 3단계 상향' : '학군 협의필요' }
+      : { tone: 'emerald', text: '규제 양호' };
+
+  const nimbyRisk: { tone: 'emerald' | 'amber' | 'rose'; text: string } =
+    nimbyDeduction <= -3
+      ? { tone: 'rose', text: `초근접 (${nimbyDeduction}점)` }
+      : nimbyDeduction < 0
+      ? { tone: 'amber', text: `영향권 (${nimbyDeduction}점)` }
+      : { tone: 'emerald', text: '특이사항 없음' };
+
+  const unsoldStats = data.tab2Market?.unsoldStats || [];
+  const unsoldIncreasing =
+    unsoldStats.length >= 2 &&
+    unsoldStats[unsoldStats.length - 1].count > unsoldStats[0].count;
+  const unsoldCount = data.officialData?.futureIndicators?.unsoldHousingCount;
+  const supplyStatus = data.officialData?.futureIndicators?.supplyPressureStatus;
+  const oversupply = (data.tab2Market?.supplyForecast || []).some(
+    (s) => s.appropriateDemand > 0 && s.households > s.appropriateDemand * 1.4
+  );
+  const supplyRisk: { tone: 'emerald' | 'amber' | 'rose'; text: string } =
+    (typeof unsoldCount === 'number' && unsoldCount >= 2000) ||
+    supplyStatus === '공급과잉경고' ||
+    oversupply ||
+    unsoldIncreasing
+      ? { tone: 'rose', text: unsoldIncreasing ? '미분양 증가' : '공급·미분양 주의' }
+      : typeof unsoldCount === 'number' && unsoldCount >= 501
+      ? { tone: 'amber', text: `미분양 ${unsoldCount.toLocaleString('ko-KR')}호` }
+      : { tone: 'emerald', text: '수급 안정' };
+
+  const onbid = data.officialData?.onbidAuction;
+  const hasLiveOnbid = Boolean(
+    onbid && onbid.sourceStatus === 'live_onbid' && onbid.sampleCount > 0
+  );
+  const courtRate = data.officialData?.courtAuction?.avgWinningRatePercent;
+  const pType = data.propertyType || 'apt_large';
+  const courtWarnLimit =
+    pType === 'villa' || pType === 'officetel' ? 75 : isMetroCapital ? 80 : 68;
+  const auctionRisk: { tone: 'emerald' | 'amber' | 'rose' | 'slate'; text: string } =
+    !hasLiveOnbid && typeof courtRate !== 'number'
+      ? { tone: 'slate', text: '미조회' }
+      : (hasLiveOnbid &&
+          onbid &&
+          (onbid.avgMinBidRatePercent < 70 || onbid.avgFailedCount >= 3)) ||
+        (typeof courtRate === 'number' && courtRate > 0 && courtRate < courtWarnLimit)
+      ? { tone: 'rose', text: '유찰·저가 경고' }
+      : (hasLiveOnbid && onbid && onbid.avgMinBidRatePercent < 88) ||
+        (typeof courtRate === 'number' && courtRate < 85)
+      ? { tone: 'amber', text: '입찰가 유의' }
+      : { tone: 'emerald', text: '하방 지지' };
+
+  const riskSignals = [
+    { label: '규제·DSR', ...regRisk },
+    { label: '기피시설', ...nimbyRisk },
+    { label: '미분양·공급', ...supplyRisk },
+    { label: '공매·유찰', ...auctionRisk },
+  ] as const;
+
+  const toneStyleMap = {
+    emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    amber: 'border-amber-200 bg-amber-50 text-amber-800',
+    rose: 'border-rose-200 bg-rose-50 text-rose-800',
+    slate: 'border-slate-200 bg-slate-50 text-slate-500',
+  } as const;
+  const dotColorMap = {
+    emerald: 'bg-emerald-500',
+    amber: 'bg-amber-500',
+    rose: 'bg-rose-500',
+    slate: 'bg-slate-400',
+  } as const;
+
   return (
     <section className="space-y-3">
       {/* 1. Hero 카드: 3D 랜드마크 에셋 + 지역 · 점수 · 등급 · 한줄 결론 · 5/10년 방향성 */}
@@ -252,6 +331,24 @@ export default function ScoreOverviewCard({
           </div>
         </div>
 
+        {/* 4대 핵심 리스크 신호등 (아코디언을 열지 않아도 위험 요소를 즉시 판별) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          {riskSignals.map((sig) => (
+            <div
+              key={sig.label}
+              className={`flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] ${toneStyleMap[sig.tone]}`}
+            >
+              <span className="inline-flex items-center gap-1.5 font-bold truncate">
+                <span className={`h-2 w-2 rounded-full shrink-0 ${dotColorMap[sig.tone]}`} />
+                <span className="truncate">{sig.label}</span>
+              </span>
+              <span className="font-extrabold shrink-0 tabular-nums text-[10px]">
+                {sig.text}
+              </span>
+            </div>
+          ))}
+        </div>
+
         {/* 한눈에 보는 핵심 요약 (2줄 기본 표시 + 터치로 전체 보기) */}
         <button
           type="button"
@@ -275,8 +372,8 @@ export default function ScoreOverviewCard({
           </span>
         </button>
 
-        {/* 토지이음 바로 확인 (지번 입력 시 컴팩트 링크) */}
-        {data.precisionLevel === 'lot' && data.lotAddress && (
+        {/* 토지이음 바로 확인 (지번 입력 시) 또는 상세 주소 필요 기능 잠금 안내 */}
+        {data.precisionLevel === 'lot' && data.lotAddress ? (
           <div>
             <button
               type="button"
@@ -291,6 +388,19 @@ export default function ScoreOverviewCard({
                 {copiedMsg}
               </p>
             )}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-amber-200/90 bg-amber-50/70 px-3.5 py-2.5 space-y-1">
+            <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-900">
+              <Lock className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+              <span>상세 주소(지번)를 입력해야 아래 기능이 열립니다</span>
+            </div>
+            <p className="text-[11px] text-amber-800/90 leading-relaxed">
+              • 필지별 용도지역·공시지가·토지이음 직통 확인 · 반경 2km 기피시설 정밀 거리 실측 · 3D 가설계 및 예상 순이익·PF 대출 계산
+            </p>
+            <p className="text-[10px] font-bold text-amber-700">
+              ※ 위 검색창 [상세 지번 추가] 또는 [4장 지도·수지]에서 지번을 입력·터치해 주세요.
+            </p>
           </div>
         )}
       </div>

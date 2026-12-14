@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Building2,
+  ChevronDown,
+  ChevronUp,
   Gavel,
   Layers,
   Loader2,
@@ -11,6 +13,8 @@ import {
   MousePointerClick,
   Satellite,
   Search,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import type LType from 'leaflet';
 import type { ParcelAtPointResult } from '@/app/api/parcel-at-point/route';
@@ -51,6 +55,7 @@ export default function DiscoMapExplorer({
     cadastral: LType.TileLayer.WMS;
     zoning: LType.TileLayer.WMS;
   } | null>(null);
+  const baseParcelLayerRef = useRef<LType.LayerGroup | null>(null);
   const highlightLayerRef = useRef<LType.LayerGroup | null>(null);
   const auctionLayerRef = useRef<LType.LayerGroup | null>(null);
 
@@ -59,6 +64,8 @@ export default function DiscoMapExplorer({
   const [showCadastral, setShowCadastral] = useState(true);
   const [showZoning, setShowZoning] = useState(false);
   const [showAuctionPins, setShowAuctionPins] = useState(true);
+  const [isLayerDrawerOpen, setIsLayerDrawerOpen] = useState(false);
+  const [isSheetExpanded, setIsSheetExpanded] = useState(false);
   const [isFetchingParcel, setIsFetchingParcel] = useState(false);
   const [selectedParcel, setSelectedParcel] = useState<ParcelAtPointResult | null>(null);
   const [clickHintMsg, setClickHintMsg] = useState<string | null>(null);
@@ -67,6 +74,11 @@ export default function DiscoMapExplorer({
   const vworldInfo = data.officialData?.vworldLandInfo;
   const centerLat = vworldInfo?.lat ?? 37.0435;
   const centerLng = vworldInfo?.lng ?? 127.1525;
+  // map.on('click') 마운트 1회 클로저에서 최신 기준 좌표를 참조하기 위한 ref 동기화
+  const centerRef = useRef({ lat: centerLat, lng: centerLng });
+  useEffect(() => {
+    centerRef.current = { lat: centerLat, lng: centerLng };
+  }, [centerLat, centerLng]);
 
   // Leaflet 지도 초기화 및 클릭 이벤트 바인딩
   useEffect(() => {
@@ -165,10 +177,12 @@ export default function DiscoMapExplorer({
         if (isMounted) map.invalidateSize();
       }, 450);
 
+      const baseParcelLayer = L.layerGroup().addTo(map);
       const highlightLayer = L.layerGroup().addTo(map);
       const auctionLayer = L.layerGroup().addTo(map);
 
       baseLayersRef.current = { satellite, hybrid, base, cadastral, zoning };
+      baseParcelLayerRef.current = baseParcelLayer;
       highlightLayerRef.current = highlightLayer;
       auctionLayerRef.current = auctionLayer;
       mapInstanceRef.current = map;
@@ -179,9 +193,11 @@ export default function DiscoMapExplorer({
         const { lat, lng } = ev.latlng;
         setIsFetchingParcel(true);
         setClickHintMsg(null);
+        setIsSheetExpanded(false);
         try {
+          const origin = centerRef.current;
           const res = await fetch(
-            `/api/parcel-at-point?lat=${lat}&lng=${lng}&originLat=${centerLat}&originLng=${centerLng}`
+            `/api/parcel-at-point?lat=${lat}&lng=${lng}&originLat=${origin.lat}&originLng=${origin.lng}`
           );
           const parcel = (await res.json()) as ParcelAtPointResult;
           if (!isMounted) return;
@@ -228,16 +244,19 @@ export default function DiscoMapExplorer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 지역/지번 변경 시 지도 중심 이동 및 기준 필지 폴리곤 표시
+  // 지역/지번 변경 시 지도 중심 이동 및 기준 다필지 폴리곤 표시 (클릭 필지 레이어와 분리 유지)
   useEffect(() => {
     const map = mapInstanceRef.current;
     const L = leafletRef.current;
+    const baseParcelLayer = baseParcelLayerRef.current;
     const highlight = highlightLayerRef.current;
-    if (!map || !L || !highlight) return;
+    if (!map || !L || !baseParcelLayer || !highlight) return;
 
     map.setView([centerLat, centerLng], vworldInfo ? 17 : 14);
+    baseParcelLayer.clearLayers();
     highlight.clearLayers();
     setSelectedParcel(null);
+    setIsSheetExpanded(false);
 
     if (vworldInfo) {
       L.circleMarker([centerLat, centerLng], {
@@ -248,20 +267,24 @@ export default function DiscoMapExplorer({
         weight: 2,
       })
         .bindTooltip(vworldInfo.address || data.region, { direction: 'top' })
-        .addTo(highlight);
+        .addTo(baseParcelLayer);
 
-      if (vworldInfo.parcelPolygonMeters && vworldInfo.parcelPolygonMeters.length > 2) {
-        const ring = metersToLatLngRing(
-          vworldInfo.parcelPolygonMeters,
-          centerLat,
-          centerLng
-        );
+      const polygonsToDraw =
+        vworldInfo.parcelPolygonsMeters && vworldInfo.parcelPolygonsMeters.length > 0
+          ? vworldInfo.parcelPolygonsMeters
+          : vworldInfo.parcelPolygonMeters && vworldInfo.parcelPolygonMeters.length > 2
+          ? [vworldInfo.parcelPolygonMeters]
+          : [];
+
+      for (const polyMeters of polygonsToDraw) {
+        if (polyMeters.length <= 2) continue;
+        const ring = metersToLatLngRing(polyMeters, centerLat, centerLng);
         L.polygon(ring, {
           color: '#10B981',
           weight: 3,
           fillColor: '#10B981',
           fillOpacity: 0.22,
-        }).addTo(highlight);
+        }).addTo(baseParcelLayer);
       }
     }
   }, [mapReady, centerLat, centerLng, data.region, vworldInfo]);
@@ -348,16 +371,19 @@ export default function DiscoMapExplorer({
               실시간 위성·지적도 필지 탐색기
             </h2>
             <p className="text-[11px] text-slate-500">
-              지도 위 원하는 땅을 터치하면 지번·면적·공시지가·용도지역이 즉시 조회됩니다.
+              {data.lotAddress
+                ? `'${data.lotAddress}' 기준 표시 중 · 다른 필지를 터치하면 즉시 재조회됩니다.`
+                : '상세 지번 미입력 상태 · 지번을 입력하거나 지도에서 필지를 터치해야 필지 분석·가설계가 열립니다.'}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        {/* 1-Tap 핵심 레이어(위성/일반·지적선) + 추가 레이어(용도·공매핀) 컴팩트 드로어 */}
+        <div className="relative flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setMapMode('satellite')}
-            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+            className={`min-h-[38px] inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
               mapMode === 'satellite'
                 ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
                 : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
@@ -369,7 +395,7 @@ export default function DiscoMapExplorer({
           <button
             type="button"
             onClick={() => setMapMode('base')}
-            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+            className={`min-h-[38px] inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
               mapMode === 'base'
                 ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
                 : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
@@ -381,38 +407,60 @@ export default function DiscoMapExplorer({
           <button
             type="button"
             onClick={() => setShowCadastral((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+            className={`min-h-[38px] inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
               showCadastral
-                ? 'border-amber-300 bg-amber-50 text-amber-700'
+                ? 'border-amber-300 bg-amber-50 text-amber-800'
                 : 'border-slate-200 bg-slate-50 text-slate-600'
             }`}
           >
             <Layers className="h-3.5 w-3.5" />
-            지적편집선
+            지적선
           </button>
           <button
             type="button"
-            onClick={() => setShowZoning((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
-              showZoning
-                ? 'border-sky-300 bg-sky-50 text-sky-700'
-                : 'border-slate-200 bg-slate-50 text-slate-600'
+            onClick={() => setIsLayerDrawerOpen((v) => !v)}
+            className={`min-h-[38px] inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+              showZoning || showAuctionPins
+                ? 'border-sky-300 bg-sky-50 text-sky-800'
+                : 'border-slate-200 bg-slate-50 text-slate-700'
             }`}
           >
-            용도지역도
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>옵션</span>
+            {(data.officialData?.onbidAuction?.sampleItems?.length ?? 0) > 0 && showAuctionPins && (
+              <span className="rounded-full bg-orange-500 px-1.5 text-[10px] font-extrabold text-white tabular-nums">
+                {data.officialData?.onbidAuction?.sampleItems?.length}
+              </span>
+            )}
           </button>
-          <button
-            type="button"
-            onClick={() => setShowAuctionPins((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
-              showAuctionPins
-                ? 'border-orange-300 bg-orange-50 text-orange-700'
-                : 'border-slate-200 bg-slate-50 text-slate-600'
-            }`}
-          >
-            <Gavel className="h-3.5 w-3.5" />
-            공매핀
-          </button>
+
+          {isLayerDrawerOpen && (
+            <div className="absolute right-0 top-11 z-[420] flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+              <button
+                type="button"
+                onClick={() => setShowZoning((v) => !v)}
+                className={`min-h-[36px] inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-bold transition ${
+                  showZoning
+                    ? 'border-sky-400 bg-sky-50 text-sky-800'
+                    : 'border-slate-200 bg-slate-50 text-slate-600'
+                }`}
+              >
+                용도지역도
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAuctionPins((v) => !v)}
+                className={`min-h-[36px] inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-bold transition ${
+                  showAuctionPins
+                    ? 'border-orange-400 bg-orange-50 text-orange-800'
+                    : 'border-slate-200 bg-slate-50 text-slate-600'
+                }`}
+              >
+                <Gavel className="h-3.5 w-3.5" />
+                공매핀 ({data.officialData?.onbidAuction?.sampleItems?.length ?? 0})
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -447,162 +495,129 @@ export default function DiscoMapExplorer({
           </div>
         )}
 
-        <div className="pointer-events-none absolute bottom-7 left-3 z-[400] rounded-lg bg-white/90 border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-800 flex items-center gap-1.5 shadow-sm backdrop-blur-sm">
-          <MousePointerClick className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-          <span>지도 위 필지를 클릭하면 상세 정보가 열립니다</span>
-        </div>
+        {!selectedParcel && (
+          <div className="pointer-events-none absolute bottom-7 left-3 z-[400] rounded-lg bg-white/90 border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-800 flex items-center gap-1.5 shadow-sm backdrop-blur-sm">
+            <MousePointerClick className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+            <span>지도 위 필지를 클릭하면 상세 정보가 열립니다</span>
+          </div>
+        )}
+
+        {/* 지도 내 접이식 미니 바텀시트 (터치 이벤트 전파 차단으로 하부 지도 오클릭 방지) */}
+        {selectedParcel && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            className="absolute inset-x-2.5 bottom-2.5 z-[430] rounded-2xl border border-amber-300 bg-white/95 backdrop-blur-md p-3 shadow-xl space-y-2 max-h-[68%] overflow-y-auto"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                  <span className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                    {selectedParcel.addr || selectedParcel.jibun}
+                  </span>
+                  {selectedParcel.jimok && (
+                    <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
+                      지목: {selectedParcel.jimok}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums">
+                  {selectedParcel.areaPyeong.toLocaleString('ko-KR')}평 ({selectedParcel.areaSqm.toLocaleString('ko-KR')}㎡) ·{' '}
+                  {selectedParcel.officialPricePerPyeongManwon != null
+                    ? `공시지가 평당 ${selectedParcel.officialPricePerPyeongManwon.toLocaleString('ko-KR')}만`
+                    : '공시지가 미조회'}
+                  {selectedParcel.landUseZones.length > 0 ? ` · ${selectedParcel.landUseZones[0]}` : ''}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                {onSelectLotForAnalysis && (selectedParcel.addr || selectedParcel.jibun) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const rawAddr = selectedParcel.jibun || selectedParcel.addr;
+                      const cleanLot = rawAddr.startsWith(data.region)
+                        ? rawAddr.slice(data.region.length).trim()
+                        : rawAddr;
+                      onSelectLotForAnalysis(cleanLot || selectedParcel.jibun || selectedParcel.addr);
+                    }}
+                    className="min-h-[36px] inline-flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1 text-[11px] font-extrabold text-white transition shadow-sm"
+                  >
+                    <Search className="h-3 w-3" />
+                    정밀 분석
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label="필지 상세 접기/펼치기"
+                  onClick={() => setIsSheetExpanded((v) => !v)}
+                  className="min-h-[36px] inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50 px-2 text-[11px] font-bold text-slate-700"
+                >
+                  {isSheetExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  aria-label="선택 필지 닫기"
+                  onClick={() => {
+                    setSelectedParcel(null);
+                    highlightLayerRef.current?.clearLayers();
+                  }}
+                  className="min-h-[36px] w-8 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-500 hover:text-slate-900"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {isSheetExpanded && (
+              <div className="pt-2 border-t border-slate-200 space-y-2 animate-fadeIn">
+                <p className="text-[10px] text-slate-500">
+                  PNU: {selectedParcel.pnu || '-'} · 용도: {selectedParcel.landUseZones.join(', ') || '미확인'}
+                </p>
+                {selectedParcel.buildingInfo && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-[11px] space-y-1">
+                    <span className="inline-flex items-center gap-1 font-bold text-slate-800">
+                      <Building2 className="h-3.5 w-3.5 text-sky-600" />
+                      건축물대장 표제부
+                    </span>
+                    {selectedParcel.buildingInfo.status === 'live' ? (
+                      <div className="grid grid-cols-2 gap-1.5 text-[10px] text-slate-700">
+                        <div>
+                          건물·용도: <b>{selectedParcel.buildingInfo.bldNm || selectedParcel.buildingInfo.mainPurpsCdNm || '-'}</b>
+                        </div>
+                        <div>
+                          연면적: <b>{selectedParcel.buildingInfo.totAreaSqm ? `${selectedParcel.buildingInfo.totAreaSqm.toLocaleString('ko-KR')}㎡` : '-'}</b>
+                        </div>
+                        <div>
+                          규모: <b>지상 {selectedParcel.buildingInfo.grndFlrCnt ?? '-'}층</b>
+                        </div>
+                        <div>
+                          사용승인: <b>{selectedParcel.buildingInfo.useAprDay || '-'}</b>
+                        </div>
+                      </div>
+                    ) : selectedParcel.buildingInfo.status === 'empty' ? (
+                      <p className="text-[10px] text-slate-500">
+                        등록된 건축물이 없는 토지(나대지·임야 등)입니다.
+                      </p>
+                    ) : (
+                      <p className="text-[10px] text-slate-500">
+                        공공데이터포털에서 &apos;건축HUB 건축물대장정보 서비스&apos; 활용신청 시 주용도·연면적·사용승인일이 자동 표시됩니다.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      {clickHintMsg && (
+      {clickHintMsg && !selectedParcel && (
         <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
           {clickHintMsg}
         </p>
-      )}
-
-      {/* 클릭한 필지 상세 카드 (디스코/밸류맵 스타일) */}
-      {selectedParcel && (
-        <div className="rounded-2xl border border-amber-200 bg-slate-50 p-4 space-y-3">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <MapPin className="h-4 w-4 text-amber-600 shrink-0" />
-                <span className="text-sm sm:text-base font-extrabold text-slate-900">
-                  {selectedParcel.addr || selectedParcel.jibun}
-                </span>
-                {selectedParcel.jimok && (
-                  <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-700">
-                    지목: {selectedParcel.jimok}
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-slate-500 mt-1">
-                필지 고유번호: {selectedParcel.pnu || '-'} · 지번: {selectedParcel.jibun || '-'}
-              </p>
-            </div>
-
-            {onSelectLotForAnalysis && (selectedParcel.addr || selectedParcel.jibun) && (
-              <button
-                type="button"
-                onClick={() => {
-                  const rawAddr = selectedParcel.jibun || selectedParcel.addr;
-                  const cleanLot = rawAddr.startsWith(data.region)
-                    ? rawAddr.slice(data.region.length).trim()
-                    : rawAddr;
-                  onSelectLotForAnalysis(cleanLot || selectedParcel.jibun || selectedParcel.addr);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 text-xs font-extrabold text-white transition shadow-sm"
-              >
-                <Search className="h-3.5 w-3.5" />
-                이 지번 정밀 분석하기
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-            <div className="rounded-xl border border-slate-200 bg-white p-2.5">
-              <span className="block text-[11px] text-slate-500">토지 면적</span>
-              <span className="font-extrabold text-slate-900 tabular-nums">
-                {selectedParcel.areaPyeong.toLocaleString('ko-KR')}평
-              </span>
-              <span className="block text-[11px] text-slate-500 tabular-nums">
-                ({selectedParcel.areaSqm.toLocaleString('ko-KR')}㎡)
-              </span>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-white p-2.5">
-              <span className="block text-[11px] text-slate-500">개별공시지가</span>
-              <span className="font-extrabold text-emerald-600 tabular-nums">
-                {selectedParcel.officialPricePerPyeongManwon != null
-                  ? `평당 ${selectedParcel.officialPricePerPyeongManwon.toLocaleString('ko-KR')}만 원`
-                  : '조회 정보 없음'}
-              </span>
-              {selectedParcel.officialPricePerSqm != null && (
-                <span className="block text-[11px] text-slate-500 tabular-nums">
-                  ({selectedParcel.officialPricePerSqm.toLocaleString('ko-KR')}원/㎡)
-                </span>
-              )}
-            </div>
-
-            <div className="col-span-2 sm:col-span-1 rounded-xl border border-slate-200 bg-white p-2.5">
-              <span className="block text-[11px] text-slate-500">용도지역</span>
-              <span className="font-bold text-sky-700">
-                {selectedParcel.landUseZones.length > 0
-                  ? selectedParcel.landUseZones.join(', ')
-                  : '미확인'}
-              </span>
-            </div>
-          </div>
-
-          {/* 건축물대장 표제부 정보 */}
-          {selectedParcel.buildingInfo && (
-            <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 font-bold text-slate-800">
-                  <Building2 className="h-3.5 w-3.5 text-sky-600" />
-                  건축물대장 표제부
-                </span>
-              </div>
-
-              {selectedParcel.buildingInfo.status === 'live' ? (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px]">
-                  <div>
-                    <span className="block text-slate-500">건물명 · 주용도</span>
-                    <span className="font-bold text-slate-900">
-                      {selectedParcel.buildingInfo.bldNm
-                        ? `${selectedParcel.buildingInfo.bldNm} · `
-                        : ''}
-                      {selectedParcel.buildingInfo.mainPurpsCdNm || '-'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-slate-500">연면적 · 구조</span>
-                    <span className="font-bold text-sky-700 tabular-nums">
-                      {selectedParcel.buildingInfo.totAreaSqm
-                        ? `${selectedParcel.buildingInfo.totAreaSqm.toLocaleString('ko-KR')}㎡ (${Math.round(
-                            selectedParcel.buildingInfo.totAreaSqm / 3.305785
-                          ).toLocaleString('ko-KR')}평)`
-                        : '-'}
-                    </span>
-                    {selectedParcel.buildingInfo.strctCdNm && (
-                      <span className="block text-slate-500">
-                        {selectedParcel.buildingInfo.strctCdNm}
-                      </span>
-                    )}
-                  </div>
-                  <div>
-                    <span className="block text-slate-500">규모 · 건폐/용적률</span>
-                    <span className="font-bold text-slate-800 tabular-nums">
-                      지상 {selectedParcel.buildingInfo.grndFlrCnt ?? '-'}층
-                      {selectedParcel.buildingInfo.ugrndFlrCnt
-                        ? ` / 지하 ${selectedParcel.buildingInfo.ugrndFlrCnt}층`
-                        : ''}
-                    </span>
-                    {(selectedParcel.buildingInfo.bcRat || selectedParcel.buildingInfo.vlRat) && (
-                      <span className="block text-slate-500 tabular-nums">
-                        건폐 {selectedParcel.buildingInfo.bcRat ?? '-'}% · 용적{' '}
-                        {selectedParcel.buildingInfo.vlRat ?? '-'}%
-                      </span>
-                    )}
-                  </div>
-                  <div>
-                    <span className="block text-slate-500">사용승인일</span>
-                    <span className="font-bold text-amber-700 tabular-nums">
-                      {selectedParcel.buildingInfo.useAprDay || '-'}
-                    </span>
-                  </div>
-                </div>
-              ) : selectedParcel.buildingInfo.status === 'empty' ? (
-                <p className="text-[11px] text-slate-500">
-                  등록된 건축물이 없는 토지(나대지·임야 등)입니다.
-                </p>
-              ) : (
-                <p className="text-[11px] text-slate-500">
-                  공공데이터포털에서 &apos;건축HUB 건축물대장정보 서비스&apos; 활용신청 시 주용도·연면적·사용승인일이 자동 표시됩니다.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
       )}
     </section>
   );

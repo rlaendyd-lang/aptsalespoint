@@ -28,6 +28,7 @@ import {
   Gavel,
   GraduationCap,
   Layers,
+  Lock,
   Lightbulb,
   MapPin,
   MessageSquareHeart,
@@ -117,6 +118,8 @@ function AccordionCard({
 export default function DetailTabs({ data }: DetailTabsProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('infra');
   const [openAnnouncementIdx, setOpenAnnouncementIdx] = useState<number | null>(null);
+  const [isOnbidLegalOpen, setIsOnbidLegalOpen] = useState(false);
+  const [showAllOnbidItems, setShowAllOnbidItems] = useState(false);
 
   const sentimentData = [
     { name: '긍정', value: data.tab3Strategy.sentiment.positive },
@@ -180,6 +183,9 @@ export default function DetailTabs({ data }: DetailTabsProps) {
           <span className="mt-0.5 block text-sm sm:text-base font-extrabold text-amber-600 tabular-nums">
             {onbidRateDisplay}
           </span>
+          <span className="mt-0.5 block text-[10px] text-slate-400 truncate">
+            인도명령 없음 · 압류/신탁 확인
+          </span>
         </div>
         <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm">
           <span className="block text-[11px] font-semibold text-slate-500">용도지역</span>
@@ -225,6 +231,14 @@ export default function DetailTabs({ data }: DetailTabsProps) {
               icon={<MapPin className="h-4 w-4 text-sky-600 shrink-0" />}
               defaultOpen
             >
+              {!data.lotAddress && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-900">
+                  <Lock className="h-3.5 w-3.5 mt-0.5 shrink-0 text-amber-600" />
+                  <span>
+                    <b>상세 주소(지번) 미입력:</b> 현재 동네 대표 좌표 기준 참고치입니다. 상단 [상세 지번 추가]에 지번을 입력해야 내 땅 기준 용도지역·공시지가·반경 실측이 정확히 열립니다.
+                  </span>
+                </div>
+              )}
               <p className="text-[11px] text-slate-500 tabular-nums">
                 {data.officialData.vworldLandInfo.address} ({data.officialData.vworldLandInfo.lat},{' '}
                 {data.officialData.vworldLandInfo.lng})
@@ -540,12 +554,64 @@ export default function DetailTabs({ data }: DetailTabsProps) {
               title="캠코 온비드 공매 감정평가 · 최저입찰가"
               badge={
                 data.officialData.onbidAuction.sampleCount > 0
-                  ? `최저가율 ${data.officialData.onbidAuction.avgMinBidRatePercent}%`
+                  ? `${
+                      data.officialData.onbidAuction.avgMinBidRatePercent < 70 ||
+                      data.officialData.onbidAuction.avgFailedCount >= 3 ||
+                      data.officialData.onbidAuction.sampleItems.some(
+                        (it) => it.propertyDivision === '신탁·기타'
+                      )
+                        ? '주의 · '
+                        : ''
+                    }최저가율 ${data.officialData.onbidAuction.avgMinBidRatePercent}%`
                   : '내역 없음'
               }
-              badgeTone="amber"
+              badgeTone={
+                data.officialData.onbidAuction.sampleCount > 0 &&
+                (data.officialData.onbidAuction.avgMinBidRatePercent < 70 ||
+                  data.officialData.onbidAuction.avgFailedCount >= 3 ||
+                  data.officialData.onbidAuction.sampleItems.some(
+                    (it) => it.propertyDivision === '신탁·기타'
+                  ))
+                  ? 'rose'
+                  : 'amber'
+              }
               icon={<Gavel className="h-4 w-4 text-amber-600 shrink-0" />}
             >
+              {/* 1줄 압축 법적 주의 바 + 펼침 시 4대 실무 체크리스트 */}
+              <div className="rounded-xl border border-rose-200 bg-rose-50/70 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setIsOnbidLegalOpen((v) => !v)}
+                  className="w-full min-h-[38px] flex items-center justify-between gap-2 px-3 py-1.5 text-left text-[11px]"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-bold text-rose-800 truncate">
+                    <span className="h-2 w-2 rounded-full bg-rose-500 shrink-0" />
+                    <span className="truncate">
+                      인도명령 없음(명도소송) · 압류/신탁 권리 확인 필수
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-extrabold text-rose-700">
+                    {isOnbidLegalOpen ? '접기 ▴' : '필수 체크 4 ▾'}
+                  </span>
+                </button>
+                {isOnbidLegalOpen && (
+                  <ul className="border-t border-rose-200/80 bg-white px-3 py-2 space-y-1 text-[11px] text-slate-700 leading-snug">
+                    <li>
+                      <strong className="text-rose-700">· 인도명령 부재:</strong> 법원 경매와 달리 점유자 강제집행이 불가해 <b>명도소송 기간·비용</b>이 발생할 수 있습니다.
+                    </li>
+                    <li>
+                      <strong className="text-amber-700">· 압류재산 조세채권:</strong> 압류 체납 세금의 <b>법정기일</b>이 등기보다 빠르면 배분 순위가 역전될 수 있습니다.
+                    </li>
+                    <li>
+                      <strong className="text-violet-700">· 신탁공매 인수위험:</strong> 신탁재산은 <b>신탁원부·우선수익권·미지급 보증금</b> 등 매각조건별 인수 위험을 반드시 확인하세요.
+                    </li>
+                    <li>
+                      <strong className="text-slate-800">· 입찰 취소 불가:</strong> 온비드 입찰서 제출 후 수정·취소가 불가하며 잔금 미납 시 <b>보증금이 몰수</b>됩니다.
+                    </li>
+                  </ul>
+                )}
+              </div>
+
               <p className="text-xs text-slate-700">
                 {data.officialData.onbidAuction.summaryNote}
               </p>
@@ -569,20 +635,42 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                     )}
                   </div>
                   {data.officialData.onbidAuction.sampleItems.length > 0 && (
-                    <div className="space-y-1.5 max-h-72 overflow-y-auto pr-0.5">
-                      {data.officialData.onbidAuction.sampleItems.map((item, idx) => {
+                    <div className="space-y-1.5">
+                      {(showAllOnbidItems
+                        ? data.officialData.onbidAuction.sampleItems
+                        : data.officialData.onbidAuction.sampleItems.slice(0, 3)
+                      ).map((item, idx) => {
                         const pyeong = item.landSqm
                           ? Math.round((item.landSqm / 3.305785) * 10) / 10
                           : null;
+                        const divLabel =
+                          item.propertyDivision === '압류재산'
+                            ? '압류'
+                            : item.propertyDivision === '신탁·기타'
+                            ? '신탁·기타'
+                            : item.propertyDivision === '국유재산'
+                            ? '국유'
+                            : '공매';
+                        const divColor =
+                          divLabel === '압류'
+                            ? 'bg-rose-100 text-rose-800'
+                            : divLabel === '신탁·기타'
+                            ? 'bg-violet-100 text-violet-800'
+                            : 'bg-slate-200 text-slate-700';
                         return (
                           <div
                             key={`${item.name}-${idx}`}
                             className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] space-y-1"
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <span className="font-bold text-slate-800 leading-snug">
-                                {item.name}
-                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                <span className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold shrink-0 ${divColor}`}>
+                                  {divLabel}
+                                </span>
+                                <span className="font-bold text-slate-800 leading-snug">
+                                  {item.name}
+                                </span>
+                              </div>
                               <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-800 tabular-nums">
                                 유찰 {item.failedCount}회 · {item.minBidRatePercent}%
                               </span>
@@ -605,6 +693,17 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                           </div>
                         );
                       })}
+                      {data.officialData.onbidAuction.sampleItems.length > 3 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllOnbidItems((v) => !v)}
+                          className="w-full min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 transition"
+                        >
+                          {showAllOnbidItems
+                            ? '공매 목록 접기'
+                            : `나머지 ${data.officialData.onbidAuction.sampleItems.length - 3}건 더보기`}
+                        </button>
+                      )}
                     </div>
                   )}
                 </>

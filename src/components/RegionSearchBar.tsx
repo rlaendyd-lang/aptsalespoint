@@ -274,7 +274,7 @@ export default function RegionSearchBar({
             <span>
               {lotAddress
                 ? `상세 지번: ${lotAddress}`
-                : '상세 지번 추가 (선택 · 기피시설/가설계 정밀분석)'}
+                : '상세 지번 추가 (필지 규제·기피시설·가설계 열기)'}
             </span>
           </button>
         </div>
