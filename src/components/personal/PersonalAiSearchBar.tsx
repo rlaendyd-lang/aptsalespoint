@@ -247,7 +247,7 @@ export default function PersonalAiSearchBar({
               AI 맞춤 검색
             </h2>
             <p className="text-[11px] sm:text-xs text-slate-600">
-              가족 수·예산·역세권·초중고 도보권 등 원하는 조건을 편하게 말씀하시면 딱 맞는 동네를 찾아드려요.
+              호가·광고 매물 대신, 국토부 실거래·학군·전세안전·공매/경매 데이터를 검증해 안전하고 수익 나는 동네·상권을 찾아드립니다.
             </p>
           </div>
         </div>
@@ -475,7 +475,7 @@ export default function PersonalAiSearchBar({
                     onClick={() => onSelectRegion(item.region, item.assetType, item.transactionType)}
                     className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-sky-700 transition"
                   >
-                    이 동네 정밀 분석하기
+                    이 동네·상권 실데이터 검증
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>

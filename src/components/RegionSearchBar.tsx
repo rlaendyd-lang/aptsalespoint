@@ -242,7 +242,7 @@ export default function RegionSearchBar({
               }}
               placeholder={
                 isPersonal
-                  ? `[${personalAssetLabel} 기준] 동네 입력 → 시세·안전·점수 분석`
+                  ? `[${personalAssetLabel} · 데이터 검증] 동네·상권 입력 → 국토부 실거래·경매·미래점수`
                   : '지역 또는 주소를 입력하세요'
               }
               disabled={isLoading}

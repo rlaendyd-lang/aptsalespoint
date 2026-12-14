@@ -951,19 +951,19 @@ export default function HomePage() {
                     transactionType === 'presale'
                       ? '청약·분양'
                       : transactionType === 'purchase'
-                      ? '매물·체크'
+                      ? '공매·체크'
                       : '전세·안전',
                   mobileTitle:
                     transactionType === 'presale'
                       ? '청약·분양'
                       : transactionType === 'purchase'
-                      ? '매물·체크'
+                      ? '공매·체크'
                       : '전세·안전',
                   sub:
                     transactionType === 'presale'
                       ? '가점 · 줍줍'
                       : transactionType === 'purchase'
-                      ? '등기 · 급매'
+                      ? '공매 · 등기'
                       : '보증 · 깡통',
                   icon: Compass,
                   badgeCount: 0,

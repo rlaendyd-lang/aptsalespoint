@@ -201,12 +201,14 @@ export default function PersonalWizardHero({
       {step === 1 && (
         <div className="space-y-4">
           <div className="space-y-1">
-            <span className="text-xs font-extrabold text-sky-700">질문 1 / 3</span>
+            <span className="text-xs font-extrabold text-sky-700">
+              질문 1 / 3 · 공적 데이터 입지·상권 검증
+            </span>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900">
-              어떤 부동산을 알아보고 계신가요?
+              어느 동네·상권의 안전성과 가치를 검증해 볼까요?
             </h2>
             <p className="text-xs sm:text-sm text-slate-500">
-              하나를 누르면 그에 딱 맞는 다음 질문으로 넘어갑니다.
+              개별 호가 매물 대신 국토부 실거래·전세안전·학군·공매/경매 데이터를 유형별로 정밀 검증합니다.
             </p>
           </div>
 
