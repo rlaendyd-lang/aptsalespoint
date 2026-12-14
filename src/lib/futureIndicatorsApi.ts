@@ -385,9 +385,16 @@ async function fetchRebRoneNote(): Promise<string | null> {
   try {
     const url = `https://www.reb.or.kr/r-one/openapi/SttsApiTblData.do?KEY=${encodeURIComponent(
       rebKey
-    )}&Type=json&pIndex=1&pSize=5&STATBL_ID=A_2024_00178`;
+    )}&Type=json&pIndex=1&pSize=5&STATBL_ID=A_2024_00178&DTACYCLE_CD=MM`;
     const res = await fetch(url, { signal: AbortSignal.timeout(2500), cache: 'no-store' });
     if (!res.ok) return null;
+    const json = (await res.json()) as {
+      SttsApiTblData?: Array<{
+        head?: Array<{ RESULT?: { CODE?: string } }>;
+      }>;
+    };
+    const code = json.SttsApiTblData?.[0]?.head?.[1]?.RESULT?.CODE;
+    if (code !== 'INFO-000') return null;
     return '한국부동산원 R-ONE 매매수급지수 API 실측 연동 완료';
   } catch {
     return null;
