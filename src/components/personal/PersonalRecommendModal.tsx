@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   getPersonalAssetMeta,
+  getPropertyTypeMeta,
   PERSONAL_ASSETS,
   TRANSACTION_TYPES,
 } from '@/lib/propertyTypes';
@@ -401,7 +402,8 @@ export default function PersonalRecommendModal({
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <span className="text-xs font-bold text-slate-600">
-                      참고 84㎡ 시세: <strong className="text-slate-900">{site.recommendedPrice84}</strong>
+                      참고 {getPropertyTypeMeta(assetMeta.mappedPropertyType).recommendedPriceTitle}:{' '}
+                      <strong className="text-slate-900">{site.recommendedPrice84}</strong>
                     </span>
                     <button
                       type="button"

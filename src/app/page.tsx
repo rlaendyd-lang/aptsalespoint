@@ -1245,7 +1245,10 @@ export default function HomePage() {
                       assetType={assetType}
                       transactionType={transactionType}
                     />
-                    {(assetType === 'apt' || assetType === 'villa') && (
+                    {(assetType === 'apt' ||
+                      assetType === 'villa' ||
+                      assetType === 'officetel' ||
+                      assetType === 'house') && (
                       <PersonalSafetyCard data={currentData} />
                     )}
                     {assetType === 'apt' && (

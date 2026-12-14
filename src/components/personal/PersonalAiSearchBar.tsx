@@ -12,6 +12,7 @@ import {
   MicOff,
   RotateCcw,
   Send,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { getPersonalAssetMeta } from '@/lib/propertyTypes';
@@ -411,6 +412,10 @@ export default function PersonalAiSearchBar({
                           <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
                             {getTxLabel(item.transactionType)}
                           </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            <ShieldCheck className="h-3 w-3" />
+                            실측 {item.verifiedCount}/4종
+                          </span>
                         </div>
                         <h3 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1">
                           <MapPin className="h-4 w-4 text-sky-600 shrink-0" />
@@ -419,14 +424,34 @@ export default function PersonalAiSearchBar({
                       </div>
 
                       <div className="shrink-0 rounded-xl bg-sky-600 px-2.5 py-1 text-center text-white">
-                        <div className="text-[10px] font-medium opacity-90">맞춤점수</div>
-                        <div className="text-sm font-extrabold">{Math.round(item.estimatedScore)}점</div>
+                        <div className="text-[10px] font-medium opacity-90">현재 → 5년뒤</div>
+                        <div className="text-xs sm:text-sm font-extrabold tabular-nums">
+                          {Math.round(item.estimatedScore)} → {Math.round(item.futureScore5Y || item.estimatedScore)}점
+                        </div>
                       </div>
                     </div>
 
                     <div className="text-xs font-bold text-sky-800 bg-sky-50/70 rounded-xl px-2.5 py-1.5">
                       예상 가격대: {item.priceRange}
                     </div>
+
+                    {item.dataEvidence && item.dataEvidence.length > 0 && (
+                      <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-2.5 py-1.5 space-y-1">
+                        <div className="text-[10px] font-extrabold text-emerald-800">
+                          공적 데이터(과거·실거래·미래지표) 실측 근거
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {item.dataEvidence.map((ev, evIdx) => (
+                            <span
+                              key={`${ev}-${evIdx}`}
+                              className="rounded-md bg-white border border-emerald-200 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800"
+                            >
+                              {ev}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                     <div className="flex flex-wrap gap-1">
                       {item.matchBadges.map((badge, bIdx) => (
