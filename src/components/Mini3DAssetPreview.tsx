@@ -37,6 +37,10 @@ export default function Mini3DAssetPreview({
         const { GLTFLoader } = await import(
           'three/examples/jsm/loaders/GLTFLoader.js'
         );
+        const { MeshoptDecoder } = await import(
+          'three/examples/jsm/libs/meshopt_decoder.module.js'
+        );
+        await MeshoptDecoder.ready;
         if (cancelled || !container) return;
 
         const w = container.clientWidth || 220;
@@ -68,6 +72,7 @@ export default function Mini3DAssetPreview({
         scene.add(rimLight);
 
         const loader = new GLTFLoader();
+        loader.setMeshoptDecoder(MeshoptDecoder);
         let pivot: InstanceType<typeof THREE.Group> | null = null;
 
         loader.load(
