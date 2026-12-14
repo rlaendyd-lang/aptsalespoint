@@ -5,12 +5,16 @@
  *   유찰횟수(usbdNft), 토지면적(landSqms)을 조회해 거품을 걷어낸 기준 가격과 시장 하방 지지력을 산출합니다.
  */
 
+export type OnbidPropertyDivision = '압류재산' | '신탁·기타' | '국유재산' | '공매';
+
 export interface OnbidAuctionSampleItem {
   name: string;
   address: string;
   categoryLabel?: string;
   manageNo?: string;
   bidMethod?: string;
+  /** 재산구분 (압류재산 / 신탁·기타 / 국유재산) */
+  propertyDivision?: OnbidPropertyDivision;
   appraisalManwon: number;
   minBidManwon: number;
   minBidRatePercent: number;
@@ -40,6 +44,7 @@ interface ParsedOnbidRawItem {
   categoryLabel: string;
   manageNo?: string;
   bidMethod?: string;
+  propertyDivision?: OnbidPropertyDivision;
   appraisalWon: number;
   minBidWon: number;
   failedCount: number;
@@ -75,7 +80,7 @@ function parseOnbidV2Response(rawText: string): {
   }
 
   const resultCode = extractXmlTag(trimmed, 'resultCode');
-  if (resultCode && resultCode !== '00') {
+  if (resultCode && !/^(00|000)$/.test(resultCode)) {
     return { items: [], isError: true };
   }
 
@@ -141,7 +146,13 @@ function parseOnbidV2Response(rawText: string): {
         bidCloseDate,
       };
     })
-    .filter((item) => item.appraisalWon > 0 && item.minBidWon > 0);
+    .filter((item) => {
+      if (item.appraisalWon <= 0 || item.minBidWon <= 0) return false;
+      // 임대·대부 물건이 매각 최저가율 통계를 오염시키지 않도록 제외
+      const metaText = `${item.name} ${item.categoryLabel} ${item.bidMethod || ''}`;
+      if (/(대부|임대|사용수익)/.test(metaText)) return false;
+      return true;
+    });
 
   return { items, isError: false };
 }
@@ -174,12 +185,14 @@ async function queryOnbidV2(
   encodedKey: string,
   sido: string,
   sgk: string,
-  emd: string
+  emd: string,
+  prptDivCd = '0007,0005,0010',
+  propertyDivision?: OnbidPropertyDivision
 ): Promise<{ items: ParsedOnbidRawItem[]; hadValidResponse: boolean }> {
   const params = new URLSearchParams({
     pageNo: '1',
     numOfRows: '25',
-    prptDivCd: '0007,0005,0010', // 압류재산·기타일반재산·국유재산 통합 조회
+    prptDivCd,
     pvctTrgtYn: 'N',
   });
   if (sido) params.set('lctnSdnm', sido);
@@ -194,7 +207,10 @@ async function queryOnbidV2(
     });
     if (!res.ok) return { items: [], hadValidResponse: false };
     const parsed = parseOnbidV2Response(await res.text());
-    return { items: parsed.items, hadValidResponse: !parsed.isError };
+    const tagged = propertyDivision
+      ? parsed.items.map((it) => ({ ...it, propertyDivision }))
+      : parsed.items;
+    return { items: tagged, hadValidResponse: !parsed.isError };
   } catch {
     return { items: [], hadValidResponse: false };
   }
@@ -280,9 +296,11 @@ async function geocodeOnbidParcel(
 
 /**
  * 해당 지역의 온비드 공매 물건을 조회해 감정가·최저입찰가·유찰 지표를 집계합니다.
+ * splitPropertyDivisions=true 시 압류(0007)·신탁/기타(0005)·국유(0010)를 분리 조회해 재산구분을 태깅합니다.
  */
 export async function fetchOnbidAuctionBenchmark(
-  regionName: string
+  regionName: string,
+  options?: { splitPropertyDivisions?: boolean }
 ): Promise<OnbidAuctionBenchmark> {
   const encodedKey = getEncodedServiceKey();
   if (!encodedKey) {
@@ -318,12 +336,31 @@ export async function fetchOnbidAuctionBenchmark(
     };
   }
 
+  const fetchByLocation = async (targetEmd: string) => {
+    if (!options?.splitPropertyDivisions) {
+      return await queryOnbidV2(encodedKey, sido, sgk, targetEmd);
+    }
+    const [seized, trustEtc, stateOwned] = await Promise.all([
+      queryOnbidV2(encodedKey, sido, sgk, targetEmd, '0007', '압류재산'),
+      queryOnbidV2(encodedKey, sido, sgk, targetEmd, '0005', '신탁·기타'),
+      queryOnbidV2(encodedKey, sido, sgk, targetEmd, '0010', '국유재산'),
+    ]);
+    const hadValidResponse =
+      seized.hadValidResponse || trustEtc.hadValidResponse || stateOwned.hadValidResponse;
+    const dedupMap = new Map<string, ParsedOnbidRawItem>();
+    for (const item of [...seized.items, ...trustEtc.items, ...stateOwned.items]) {
+      const dedupKey = item.manageNo || `${item.name}:${item.minBidWon}`;
+      if (!dedupMap.has(dedupKey)) dedupMap.set(dedupKey, item);
+    }
+    return { items: Array.from(dedupMap.values()), hadValidResponse };
+  };
+
   // 1차: 읍면동 포함 정밀 조회
-  let res = await queryOnbidV2(encodedKey, sido, sgk, emd);
+  let res = await fetchByLocation(emd);
 
   // 2차: 읍면동에 물건이 없고 시군구가 있으면 시군구 단위로 확장 조회
   if (res.hadValidResponse && res.items.length === 0 && emd && sgk) {
-    res = await queryOnbidV2(encodedKey, sido, sgk, '');
+    res = await fetchByLocation('');
   }
 
   if (!res.hadValidResponse) {
@@ -358,24 +395,30 @@ export async function fetchOnbidAuctionBenchmark(
     };
   }
 
+  // 공유지분·신탁 물건이 일반 매각 물건과 섞여 평균을 왜곡하지 않도록 일반(비지분) 표본 우선 집계
+  const normalItems = collected.filter(
+    (i) => !/지분/.test(i.name) && i.propertyDivision !== '신탁·기타'
+  );
+  const metricPool = normalItems.length >= 2 ? normalItems : collected;
   const sampleCount = collected.length;
-  const totalAppraisalManwon = collected.reduce(
+  const metricCount = metricPool.length;
+  const totalAppraisalManwon = metricPool.reduce(
     (acc, cur) => acc + cur.appraisalWon / 10000,
     0
   );
-  const totalMinBidManwon = collected.reduce(
+  const totalMinBidManwon = metricPool.reduce(
     (acc, cur) => acc + cur.minBidWon / 10000,
     0
   );
-  const totalFailed = collected.reduce((acc, cur) => acc + cur.failedCount, 0);
+  const totalFailed = metricPool.reduce((acc, cur) => acc + cur.failedCount, 0);
 
-  const avgAppraisalManwon = Math.round(totalAppraisalManwon / sampleCount);
-  const avgMinBidManwon = Math.round(totalMinBidManwon / sampleCount);
+  const avgAppraisalManwon = Math.round(totalAppraisalManwon / metricCount);
+  const avgMinBidManwon = Math.round(totalMinBidManwon / metricCount);
   const avgMinBidRatePercent =
     totalAppraisalManwon > 0
       ? Number(((totalMinBidManwon / totalAppraisalManwon) * 100).toFixed(1))
       : 0;
-  const avgFailedCount = Number((totalFailed / sampleCount).toFixed(1));
+  const avgFailedCount = Number((totalFailed / metricCount).toFixed(1));
 
   // 토지 면적(landSqms)이 있는 물건들로 평당 감정가·평당 최저가 산출
   const landItems = collected.filter((i) => i.landSqm && i.landSqm > 5);
@@ -422,6 +465,7 @@ export async function fetchOnbidAuctionBenchmark(
       categoryLabel: item.categoryLabel,
       manageNo: item.manageNo,
       bidMethod: item.bidMethod,
+      propertyDivision: item.propertyDivision || '공매',
       appraisalManwon,
       minBidManwon,
       minBidRatePercent,
@@ -465,10 +509,11 @@ export function evaluateOnbidScoreDelta(
     };
   }
 
+  // 1회차 신규 공고(유찰 0회, 100% 출발)로 인한 허위 가점(+2점) 인플레 차단을 위해 보수적으로 0점 유지
   if (benchmark.avgMinBidRatePercent >= 88 && benchmark.avgFailedCount <= 1) {
     return {
-      delta: 2,
-      note: `[온비드 공매 실측] ${benchmark.sampleCount}건 평균 최저가율 ${benchmark.avgMinBidRatePercent}% · 유찰 ${benchmark.avgFailedCount}회 → 감정가 하방 지지 확인(+2점)`,
+      delta: 0,
+      note: `[온비드 공매 실측] ${benchmark.sampleCount}건 평균 최저가율 ${benchmark.avgMinBidRatePercent}% · 평균 유찰 ${benchmark.avgFailedCount}회 (신규·초기 물건 포함 참고 지표 · 보수 0점)`,
     };
   }
 

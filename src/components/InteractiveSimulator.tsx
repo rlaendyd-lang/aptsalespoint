@@ -492,7 +492,7 @@ export default function InteractiveSimulator({
                   onClick={() =>
                     onChangeProjectOptions({ ...projectOptions, isPriceCapApplied: opt.val })
                   }
-                  className={`flex-1 min-h-[36px] rounded-lg border px-2 text-[11px] font-bold transition ${
+                  className={`flex-1 min-h-[44px] rounded-lg border px-2 py-1.5 leading-tight text-[11px] font-bold transition ${
                     projectOptions.isPriceCapApplied === opt.val
                       ? 'border-emerald-600 bg-emerald-600 text-white'
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
@@ -518,7 +518,7 @@ export default function InteractiveSimulator({
                   onClick={() =>
                     onChangeProjectOptions({ ...projectOptions, scaleTier: opt.val })
                   }
-                  className={`flex-1 min-h-[36px] rounded-lg border px-1.5 text-[11px] font-bold transition ${
+                  className={`flex-1 min-h-[44px] rounded-lg border px-1.5 py-1.5 leading-tight text-[11px] font-bold transition ${
                     projectOptions.scaleTier === opt.val
                       ? 'border-sky-600 bg-sky-600 text-white'
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
@@ -543,7 +543,7 @@ export default function InteractiveSimulator({
                   onClick={() =>
                     onChangeProjectOptions({ ...projectOptions, brandTier: opt.val })
                   }
-                  className={`flex-1 min-h-[36px] rounded-lg border px-2 text-[11px] font-bold transition ${
+                  className={`flex-1 min-h-[44px] rounded-lg border px-2 py-1.5 leading-tight text-[11px] font-bold transition ${
                     projectOptions.brandTier === opt.val
                       ? 'border-amber-500 bg-amber-500 text-white'
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'

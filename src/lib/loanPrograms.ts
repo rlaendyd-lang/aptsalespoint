@@ -305,18 +305,100 @@ export function getLoanProgramsForPropertyType(
   }
 }
 
+export interface StressDsrProfile {
+  /** 권역 구분 (수도권·규제지역 vs 지방 한시 유예) */
+  regionTier: 'capital_regulated' | 'non_capital_deferred';
+  /** 기본 스트레스 금리 (%p, 3단계 1.50%p / 수도권 상향 최대 3.0%p / 지방 0.75%p) */
+  baseStressRatePercent: number;
+  /** 금리유형 반영 비율 (변동 100%, 고정·주기형 30% 감면 반영) */
+  rateTypeWeight: number;
+  /** 실제 적용되는 스트레스 가산금리 (%p) */
+  appliedStressSpreadPercent: number;
+  /** DSR 심사 적용 금리 (% = 명목금리 + 스트레스 가산금리) */
+  dsrScreeningRatePercent: number;
+  /** 수도권 시가 구간별 주담대 한도 주의 여부 */
+  hasCapitalLoanCapRisk: boolean;
+  /** 요약 설명 */
+  summaryNote: string;
+}
+
 /**
- * 기준금리 + 프로그램 가산금리 + 사업성 점수(신용/분양성) 우대·가산 + 고정/변동금리 차이를 반영한
- * 예상 연 이자율(%)과 산출 내역을 계산합니다.
+ * 스트레스 DSR 3단계(수도권·규제지역 상향 하한 vs 지방 한시 완화, 변동 100% vs 고정·주기형 감면) 산출
+ */
+export function calculateStressDsrProfile(params: {
+  region?: string;
+  rateType: 'fixed' | 'variable';
+  nominalRatePercent: number;
+  propertyPriceManwon?: number;
+}): StressDsrProfile {
+  const regionStr = params.region || '';
+  const isCapital = /서울|경기|인천|수도권/.test(regionStr);
+  const isRegulatedCore = /강남|서초|송파|용산/.test(regionStr);
+  const priceManwon = params.propertyPriceManwon ?? 0;
+
+  const regionTier: StressDsrProfile['regionTier'] = isCapital
+    ? 'capital_regulated'
+    : 'non_capital_deferred';
+
+  // 수도권은 3단계 상향(기본 1.50%p, 규제핵심·고가주택 2.25~3.00%p), 지방은 한시 완화(0.75%p)
+  let baseStressRatePercent = 0.75;
+  if (isCapital) {
+    baseStressRatePercent =
+      isRegulatedCore || priceManwon >= 150000
+        ? 3.0
+        : priceManwon >= 90000
+        ? 2.25
+        : 1.5;
+  }
+
+  // 변동금리는 스트레스 금리 100% 전가, 고정·혼합(주기)형은 금리변동 위험 감면(30% 수준)
+  const rateTypeWeight = params.rateType === 'variable' ? 1.0 : 0.3;
+  const appliedStressSpreadPercent = Number(
+    (baseStressRatePercent * rateTypeWeight).toFixed(2)
+  );
+  const dsrScreeningRatePercent = Number(
+    (params.nominalRatePercent + appliedStressSpreadPercent).toFixed(2)
+  );
+  const hasCapitalLoanCapRisk = isCapital && priceManwon >= 120000;
+
+  const tierLabel = isCapital
+    ? isRegulatedCore || priceManwon >= 150000
+      ? '수도권·고가 상향'
+      : '수도권 3단계'
+    : '지방 완화 유예';
+  const rateLabel = params.rateType === 'variable' ? '변동 100%' : '고정·주기형 감면';
+  const summaryNote = `DSR 심사금리 ${dsrScreeningRatePercent}% (${tierLabel} · ${rateLabel} +${appliedStressSpreadPercent}%p)`;
+
+  return {
+    regionTier,
+    baseStressRatePercent,
+    rateTypeWeight,
+    appliedStressSpreadPercent,
+    dsrScreeningRatePercent,
+    hasCapitalLoanCapRisk,
+    summaryNote,
+  };
+}
+
+/**
+ * 기준금리 + 프로그램 가산금리 + 사업성 점수(신용/분양성) 우대·가산 + 고정/변동금리 차이 및
+ * 스트레스 DSR 3단계 심사금리를 반영한 예상 연 이자율(%)과 산출 내역을 계산합니다.
  */
 export function estimateLoanRate(
   program: LoanProgramPreset,
   rateType: 'fixed' | 'variable',
-  regionScore: number
+  regionScore: number,
+  options?: {
+    region?: string;
+    propertyPriceManwon?: number;
+  }
 ): {
   estimatedRatePercent: number;
   scoreSpreadAdjust: number;
   fixedPremium: number;
+  stressSpreadPercent: number;
+  dsrScreeningRatePercent: number;
+  stressNote: string;
   breakdownNote: string;
 } {
   // 점수 80점 이상 우수 사업지는 금융권 심사 우대(-0.4%p), 60점 미만은 위험 가산(+0.8%p)
@@ -338,6 +420,13 @@ export function estimateLoanRate(
     ).toFixed(2)
   );
 
+  const stressProfile = calculateStressDsrProfile({
+    region: options?.region,
+    rateType,
+    nominalRatePercent: estimatedRatePercent,
+    propertyPriceManwon: options?.propertyPriceManwon,
+  });
+
   const scoreLabel =
     scoreSpreadAdjust < 0
       ? `사업성 우대 ${scoreSpreadAdjust}%p`
@@ -347,12 +436,15 @@ export function estimateLoanRate(
 
   const breakdownNote = `기준금리 ${BASE_POLICY_RATE_PERCENT}% + 상품 가산 ${program.baseSpreadPercent}%p (${scoreLabel}${
     fixedPremium > 0 ? ` · 고정금리 +${fixedPremium}%p` : ''
-  })`;
+  }) · ${stressProfile.summaryNote}`;
 
   return {
     estimatedRatePercent,
     scoreSpreadAdjust,
     fixedPremium,
+    stressSpreadPercent: stressProfile.appliedStressSpreadPercent,
+    dsrScreeningRatePercent: stressProfile.dsrScreeningRatePercent,
+    stressNote: stressProfile.summaryNote,
     breakdownNote,
   };
 }

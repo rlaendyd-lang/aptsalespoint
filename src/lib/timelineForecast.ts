@@ -17,16 +17,16 @@ function extractTargetYears(text: string): number[] {
   );
 }
 
-/** 시점 키워드와 가장 잘 맞는 검색 출처 선택 */
+/** 시점 키워드와 가장 잘 맞는 검색 출처 선택 (매칭 실패 시 무관한 출처 강제 할당 방지) */
 function pickMatchingSource(
   sources: Array<{ title: string; url: string }> | undefined,
-  keywords: string[],
-  fallbackIdx: number
+  keywords: string[]
 ): { title: string; url: string } | undefined {
   if (!sources || sources.length === 0) return undefined;
   const lowerKeys = keywords
     .map((k) => k.trim().toLowerCase())
     .filter((k) => k.length >= 2);
+  if (lowerKeys.length === 0) return undefined;
 
   for (const src of sources) {
     const hay = `${src.title} ${src.url}`.toLowerCase();
@@ -34,7 +34,7 @@ function pickMatchingSource(
       return src;
     }
   }
-  return sources[Math.abs(fallbackIdx) % sources.length];
+  return undefined;
 }
 
 function formatOffsetLabel(monthOffset: number): string {
@@ -116,16 +116,23 @@ export function buildFiveYearTimelineAndForecast(
     offset: number;
     pointYear: number;
     weight: number;
+    shockDelta: number;
     milestoneTag: string;
     catalyst: string;
     source?: { title: string; url: string };
   }
 
+  const isMetro = /서울|경기|인천/.test(data.region);
+  const policyTier = /강남|서초|송파|용산/.test(data.region)
+    ? 'regulated_core'
+    : isMetro
+    ? 'metro_non_regulated'
+    : 'non_metro';
+
   const futureMetas: FutureStepMeta[] = [];
   for (let offset = 6; offset <= 120; offset += 6) {
     const ym = formatYearMonth(baseDate, offset);
     const pointYear = Number(ym.slice(0, 4));
-    const stepIdx = offset / 6; // 1 ~ 10
 
     // 해당 연도에 걸리는 인프라 착공/준공 일정 찾기
     const matchedInfra = infraItems.filter((item) =>
@@ -138,6 +145,7 @@ export function buildFiveYearTimelineAndForecast(
     const matchedSupply = supplyByYear.get(pointYear);
 
     let weight = 0.75; // 기본 시간 경과분
+    let shockDelta = 0;
     let milestoneTag = '중장기 추세';
     let catalyst = '';
     const kwPool: string[] = [data.region];
@@ -160,6 +168,7 @@ export function buildFiveYearTimelineAndForecast(
           : 1;
       if (ratio >= 1.25) {
         weight = Math.max(0.2, weight - 0.55);
+        shockDelta -= Math.min(3, Math.max(1, Math.round((ratio - 1.1) * 4)));
         if (!catalyst) {
           milestoneTag = '입주 물량 부담';
           catalyst = `[${pointYear}년 수급] 입주 ${matchedSupply.households.toLocaleString('ko-KR')}세대 (적정 수요 대비 공급 과잉 구간)`;
@@ -180,6 +189,7 @@ export function buildFiveYearTimelineAndForecast(
     if (!catalyst && matchedAnn.length > 0) {
       const ann = matchedAnn[0];
       weight += ann.impact === '긍정' ? 1.1 : ann.impact === '부정' ? -0.3 : 0.4;
+      if (ann.impact === '부정') shockDelta -= 1.5;
       milestoneTag = '공고·고시';
       kwPool.push(ann.source, ann.title);
       catalyst = `[${ann.source}] ${ann.title}`;
@@ -223,9 +233,10 @@ export function buildFiveYearTimelineAndForecast(
       offset,
       pointYear,
       weight: Math.max(0.2, weight),
+      shockDelta,
       milestoneTag,
       catalyst,
-      source: pickMatchingSource(sources, kwPool, stepIdx),
+      source: pickMatchingSource(sources, kwPool),
     });
   }
 
@@ -242,7 +253,6 @@ export function buildFiveYearTimelineAndForecast(
     tradeByYear.set(pt.year, { avg84: pt.avg84, count: pt.count });
   }
   const latestTradeAvg84 = data.officialData?.aptTradeAvg84 || 0;
-  const isMetro = /서울|경기|인천/.test(data.region);
   const events10Y = data.historicalEvents10Y || [];
 
   for (let offset = -120; offset <= 120; offset += 6) {
@@ -261,7 +271,7 @@ export function buildFiveYearTimelineAndForecast(
       let sentDelta = Math.min(6, Math.round(stepsBack * 0.22));
 
       // 1) 해당 연도 실제 대한민국 부동산 정책(규제/완화/대출) 반영
-      const policyCtx = getPolicyContextForYear(pointYear, isMetro);
+      const policyCtx = getPolicyContextForYear(pointYear, isMetro, policyTier);
       policyDelta -= Math.round(policyCtx.policyScoreDelta * 0.6);
       sentDelta -= Math.round(policyCtx.macroSentimentDelta * 0.5);
 
@@ -358,7 +368,7 @@ export function buildFiveYearTimelineAndForecast(
       }
 
       const pastSource =
-        offset >= -12 ? pickMatchingSource(sources, [catalyst, data.region], stepsBack) : undefined;
+        offset >= -12 ? pickMatchingSource(sources, [catalyst, data.region]) : undefined;
 
       const milestoneTag =
         realTradeYear && realYearStat
@@ -424,13 +434,16 @@ export function buildFiveYearTimelineAndForecast(
         if (stepsForward <= 10) {
           runningWeight1To5 += meta.weight;
           const progress = stepsForward === 10 ? 1 : runningWeight1To5 / totalWeight1To5;
-          targetTotal = Math.round(curTotal + (clampedTarget5Y - curTotal) * progress);
+          const baseTotal = curTotal + (clampedTarget5Y - curTotal) * progress;
+          // 5년 종착점(stepsForward===10)은 유지하되 중간 입주과잉·부정고시 구간은 비단조 조정 반영
+          const shock = stepsForward === 10 ? 0 : Math.round(meta.shockDelta);
+          targetTotal = Math.min(89, Math.max(25, Math.round(baseTotal + shock)));
         } else {
           runningWeight6To10 += meta.weight;
           const progress = stepsForward === 20 ? 1 : runningWeight6To10 / totalWeight6To10;
-          targetTotal = Math.round(
-            clampedTarget5Y + (clampedTarget10Y - clampedTarget5Y) * progress
-          );
+          const baseTotal = clampedTarget5Y + (clampedTarget10Y - clampedTarget5Y) * progress;
+          const shock = stepsForward === 20 ? 0 : Math.round(meta.shockDelta);
+          targetTotal = Math.min(92, Math.max(25, Math.round(baseTotal + shock)));
         }
         const delta = targetTotal - curTotal;
 

@@ -1,3 +1,4 @@
+import { LoanProgramPreset } from '@/lib/loanPrograms';
 import { MassingSimulationResult } from '@/lib/massingEngine';
 import { PropertyType } from '@/types/analysis';
 
@@ -8,10 +9,33 @@ export interface FeasibilityInput {
   salePricePerFloorPyeongManwon: number;
   /** 표준 건축비 (연면적 평당 만원) */
   buildCostPerFloorPyeongManwon: number;
-  /** 간접비·금융이자·분양경비·제세공과금 비율 (%) - 기본 18% */
+  /** 간접비·금융이자·분양경비·제세공과금 비율 (%) - 대출 프로그램 미연동 시 기본 20% */
   indirectAndFinanceRatePercent?: number;
   /** 부동산 유형 (지하주차장 가산 계수 분기용) */
   propertyType?: PropertyType;
+  /** 선택된 대출 프로그램(브릿지·본PF 등) 연동 시 실제 금융이자·수수료 분리 계산 */
+  loanProgram?: LoanProgramPreset;
+  /** 대출 비율 (%) */
+  ltvPercent?: number;
+  /** 적용 연 이자율 (%) */
+  annualRatePercent?: number;
+  /** 대출 기간 (개월) */
+  loanMonths?: number;
+  /** 예상 분양률 (%) - 기본 100% */
+  saleRatePercent?: number;
+  /** 공사비 상승률 스트레스 가정 (%) - 기본 0% */
+  buildCostEscalationPercent?: number;
+}
+
+export interface FeasibilityStressScenario {
+  /** 시나리오 명칭 */
+  label: string;
+  /** 시나리오 적용 순이익 (억 원) */
+  netProfitEok: number;
+  /** 시나리오 적용 이익률 (%) */
+  profitMarginPercent: number;
+  /** 손익분기 분양률 (%) */
+  bepSaleRatePercent: number;
 }
 
 export interface FeasibilityResult {
@@ -31,6 +55,12 @@ export interface FeasibilityResult {
   profitMarginPercent: number;
   /** 사업성 판정 */
   verdict: '우수' | '적정' | '부족';
+  /** 손익분기 분양률 (%, 100% 분양 총매출 대비 총사업비 비중) */
+  bepSaleRatePercent: number;
+  /** 분리 산출된 PF/대출 금융비용 (억 원) */
+  financeCostEok: number;
+  /** 공사비 상승·분양가 하락 민감도 스트레스 테스트 결과 */
+  stressScenarios: FeasibilityStressScenario[];
 }
 
 export function getDefaultBuildCostPerPyeong(propertyType: PropertyType = 'apt_large'): number {
@@ -83,26 +113,89 @@ export function calculateProjectFeasibility(
   const grossFloorPyeong = massing.maxTotalFloorAreaPyeong;
   const totalBuildPyeong = Math.round(grossFloorPyeong * undergroundMultiplier);
 
-  const totalRevenueManwon = grossFloorPyeong * input.salePricePerFloorPyeongManwon;
-  const landCostManwon = massing.grossLandPyeong * input.landPricePerPyeongManwon;
-  const constructionCostManwon = totalBuildPyeong * input.buildCostPerFloorPyeongManwon;
-  // 브릿지·PF 금융이자 + 취득세·설계·분양경비·신탁수수료 실무 표준 20%
-  const indirectRate = (input.indirectAndFinanceRatePercent ?? 20) / 100;
-  const indirectAndFinanceManwon = Math.round(
-    (landCostManwon + constructionCostManwon) * indirectRate
-  );
+  const saleRateRatio = Math.max(0.1, Math.min(1, (input.saleRatePercent ?? 100) / 100));
+  const escalationMultiplier = 1 + Math.max(-20, input.buildCostEscalationPercent ?? 0) / 100;
 
-  const totalCostManwon =
-    landCostManwon + constructionCostManwon + indirectAndFinanceManwon;
+  // BEP 분모는 항상 100% 완판 기준 예상 총매출로 고정해 0 나눗셈 및 부분분양 왜곡 방지
+  const fullRevenueManwon = Math.max(0, grossFloorPyeong * input.salePricePerFloorPyeongManwon);
+  const totalRevenueManwon = fullRevenueManwon * saleRateRatio;
+  const landCostManwon = massing.grossLandPyeong * input.landPricePerPyeongManwon;
+  const constructionCostManwon =
+    totalBuildPyeong * input.buildCostPerFloorPyeongManwon * escalationMultiplier;
+  const directCostManwon = landCostManwon + constructionCostManwon;
+
+  let financeCostManwon = 0;
+  let indirectAndFinanceManwon = 0;
+
+  if (input.loanProgram) {
+    // 대출 프로그램 연동 시 간접비(10%)와 실제 PF 이자·취급수수료를 분리해 이중 계상 차단
+    const ltv = (input.ltvPercent ?? input.loanProgram.defaultLtvPercent) / 100;
+    const annualRate = (input.annualRatePercent ?? (3.0 + input.loanProgram.baseSpreadPercent)) / 100;
+    const months = input.loanMonths ?? input.loanProgram.defaultMonths;
+    const effectiveYears = months >= 60 ? 1 : months / 12;
+    const loanAmountManwon = directCostManwon * ltv;
+    const effectiveLoanManwon = loanAmountManwon * input.loanProgram.avgUtilizationRatio;
+    const interestManwon = effectiveLoanManwon * annualRate * effectiveYears;
+    const feeManwon = loanAmountManwon * (input.loanProgram.originationFeePercent / 100);
+    financeCostManwon = Math.round(interestManwon + feeManwon);
+    const indirectOnlyManwon = Math.round(directCostManwon * 0.1);
+    indirectAndFinanceManwon = indirectOnlyManwon + financeCostManwon;
+  } else {
+    // 미연동 시 브릿지·PF 금융이자 + 취득세·설계·분양경비·신탁수수료 실무 표준 20%
+    const indirectRate = (input.indirectAndFinanceRatePercent ?? 20) / 100;
+    indirectAndFinanceManwon = Math.round(directCostManwon * indirectRate);
+    financeCostManwon = Math.round(indirectAndFinanceManwon * 0.45);
+  }
+
+  const totalCostManwon = directCostManwon + indirectAndFinanceManwon;
   const netProfitManwon = totalRevenueManwon - totalCostManwon;
   const profitMarginPercent =
     totalRevenueManwon > 0
       ? Number(((netProfitManwon / totalRevenueManwon) * 100).toFixed(1))
       : 0;
 
+  const bepSaleRatePercent =
+    fullRevenueManwon > 0
+      ? Number(Math.min(200, Math.max(0, (totalCostManwon / fullRevenueManwon) * 100)).toFixed(1))
+      : 100;
+
+  // 공사비 상승(+10%) · 분양가 하락(-5%) 민감도 스트레스 테스트 산출
+  const buildStressScenario = (
+    label: string,
+    costUpside: number,
+    priceDownside: number
+  ): FeasibilityStressScenario => {
+    const sRev = fullRevenueManwon * (1 - priceDownside);
+    const sBuild = constructionCostManwon * (1 + costUpside);
+    const sDirect = landCostManwon + sBuild;
+    const sIndirectRatio = directCostManwon > 0 ? indirectAndFinanceManwon / directCostManwon : 0.2;
+    const sTotalCost = sDirect * (1 + sIndirectRatio);
+    const sProfit = sRev - sTotalCost;
+    const sMargin = sRev > 0 ? Number(((sProfit / sRev) * 100).toFixed(1)) : 0;
+    const sBep =
+      sRev > 0 ? Number(Math.min(200, Math.max(0, (sTotalCost / sRev) * 100)).toFixed(1)) : 100;
+    return {
+      label,
+      netProfitEok: toEok(sProfit),
+      profitMarginPercent: sMargin,
+      bepSaleRatePercent: sBep,
+    };
+  };
+
+  const stressScenarios: FeasibilityStressScenario[] = [
+    buildStressScenario('공사비 +10% 상승', 0.1, 0),
+    buildStressScenario('분양가 -5% 하락', 0, 0.05),
+    buildStressScenario('복합 위기 (원가+10%·분양가-5%)', 0.1, 0.05),
+  ];
+
+  const worstStressLoss = stressScenarios[2].netProfitEok < 0;
+
   let verdict: FeasibilityResult['verdict'] = '적정';
-  if (profitMarginPercent >= 15) verdict = '우수';
-  else if (profitMarginPercent < 8) verdict = '부족';
+  if (profitMarginPercent < 8 || bepSaleRatePercent > 90) {
+    verdict = '부족';
+  } else if (profitMarginPercent >= 15 && bepSaleRatePercent <= 80 && !worstStressLoss) {
+    verdict = '우수';
+  }
 
   return {
     totalRevenueEok: toEok(totalRevenueManwon),
@@ -113,5 +206,8 @@ export function calculateProjectFeasibility(
     netProfitEok: toEok(netProfitManwon),
     profitMarginPercent,
     verdict,
+    bepSaleRatePercent,
+    financeCostEok: toEok(financeCostManwon),
+    stressScenarios,
   };
 }

@@ -76,12 +76,14 @@ export async function GET(request: NextRequest) {
       lng + dLng
     ).toFixed(6)},${(lat + dLat).toFixed(6)})`;
 
+    const domain = process.env.VWORLD_DOMAIN?.trim() || DEFAULT_DOMAIN;
     const params = new URLSearchParams({
       service: 'data',
       request: 'GetFeature',
       data: 'LP_PA_CBND_BUBUN',
+      crs: 'EPSG:4326',
       key: apiKey,
-      domain: DEFAULT_DOMAIN,
+      domain,
       format: 'json',
       geomFilter: boxFilter,
       size: maxSize,

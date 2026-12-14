@@ -9,6 +9,8 @@ export interface MeasuredFacility {
   name: string;
   category: '학교' | '교통' | '상업·생활' | '기피시설';
   distanceMeters: number;
+  /** 지하화·옥내화·공원화 등 친환경 완화 시설 여부 */
+  mitigated?: boolean;
 }
 
 export interface UrbanPlanSummary {
@@ -56,6 +58,11 @@ export interface VWorldLandSnapshot {
 }
 
 const DEFAULT_DOMAIN = 'https://aptsalespoint-fa.vercel.app';
+
+/** 서버 환경변수 VWORLD_DOMAIN 우선 적용 헬퍼 */
+function getVworldDomain(): string {
+  return process.env.VWORLD_DOMAIN?.trim() || DEFAULT_DOMAIN;
+}
 
 /** 두 위경도 좌표 간 Haversine 직선거리(m) 계산 */
 function calcDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -208,8 +215,9 @@ async function fetchLandUseZones(
       service: 'data',
       request: 'GetFeature',
       data: 'LT_C_UQ111',
+      crs: 'EPSG:4326',
       key: apiKey,
-      domain: DEFAULT_DOMAIN,
+      domain: getVworldDomain(),
       format: 'json',
       geomFilter: `POINT(${lng} ${lat})`,
       size: '5',
@@ -263,8 +271,9 @@ async function fetchRegulatoryZones(
           service: 'data',
           request: 'GetFeature',
           data: layer.data,
+          crs: 'EPSG:4326',
           key: apiKey,
-          domain: DEFAULT_DOMAIN,
+          domain: getVworldDomain(),
           format: 'json',
           geomFilter: `POINT(${lng} ${lat})`,
           size: '2',
@@ -309,8 +318,9 @@ async function fetchOfficialLandPriceAndPolygon(
       service: 'data',
       request: 'GetFeature',
       data: 'LP_PA_CBND_BUBUN',
+      crs: 'EPSG:4326',
       key: apiKey,
-      domain: DEFAULT_DOMAIN,
+      domain: getVworldDomain(),
       format: 'json',
       geomFilter: `POINT(${lng} ${lat})`,
       size: '1',
@@ -387,7 +397,7 @@ async function fetchOfficialLandPriceAndPolygon(
   }
 }
 
-/** 3. 브이월드 검색 API로 주변 시설 검색 및 직선거리(m) 실측 */
+/** 3. 브이월드 검색 API로 주변 시설 검색 및 직선거리(m) 실측 (선호시설·기피시설 분리 병합) */
 async function searchNearbyFacilities(
   apiKey: string,
   lat: number,
@@ -405,7 +415,14 @@ async function searchNearbyFacilities(
     { query: '소각장', category: '기피시설' },
     { query: '폐기물', category: '기피시설' },
     { query: '추모공원', category: '기피시설' },
+    { query: '화장장', category: '기피시설' },
+    { query: '교도소', category: '기피시설' },
+    { query: '레미콘', category: '기피시설' },
   ];
+
+  // 기피시설 오탐지 방지용 일반 사무소·상호 노이즈 및 지하화/친환경 완화 키워드
+  const NOISE_COMPANY_REGEX = /(주식회사|㈜|엔지니어링|컨설팅|운반|수집|대리점|빌딩|사무소|상사)/;
+  const MITIGATED_FACILITY_REGEX = /(물재생센터|자원회수|지하|옥내|마루공원|친환경|수목장)/;
 
   const bboxSize = 0.025; // 약 반경 2.5km 내외
   const bbox = `${lng - bboxSize},${lat - bboxSize},${lng + bboxSize},${lat + bboxSize}`;
@@ -419,14 +436,14 @@ async function searchNearbyFacilities(
           version: '2.0',
           crs: 'EPSG:4326',
           bbox,
-          size: '2',
+          size: category === '기피시설' ? '5' : '2',
           page: '1',
           query,
           type: 'place',
           format: 'json',
           errorformat: 'json',
           key: apiKey,
-          domain: DEFAULT_DOMAIN,
+          domain: getVworldDomain(),
         });
 
         const res = await fetch(`https://api.vworld.kr/req/search?${params.toString()}`, {
@@ -453,10 +470,17 @@ async function searchNearbyFacilities(
             const px = Number(item.point?.x);
             const py = Number(item.point?.y);
             if (!item.title || !Number.isFinite(px) || !Number.isFinite(py)) return null;
+            const cleanName = item.title.replace(/<[^>]+>/g, '').trim();
+            if (category === '기피시설' && NOISE_COMPANY_REGEX.test(cleanName)) {
+              return null;
+            }
             return {
-              name: item.title.replace(/<[^>]+>/g, ''),
+              name: cleanName,
               category,
               distanceMeters: calcDistanceMeters(lat, lng, py, px),
+              ...(category === '기피시설' && MITIGATED_FACILITY_REGEX.test(cleanName)
+                ? { mitigated: true }
+                : {}),
             };
           })
           .filter((x): x is MeasuredFacility => x !== null);
@@ -476,9 +500,16 @@ async function searchNearbyFacilities(
     }
   }
 
-  return Array.from(uniqueMap.values())
-    .sort((a, b) => a.distanceMeters - b.distanceMeters)
-    .slice(0, 12);
+  // 선호·생활시설(최대 9건)과 기피시설(반경 2km 내 최대 4건)을 분리 병합해 도심지 기피시설 증발 방지
+  const allUnique = Array.from(uniqueMap.values()).sort(
+    (a, b) => a.distanceMeters - b.distanceMeters
+  );
+  const preferred = allUnique.filter((i) => i.category !== '기피시설').slice(0, 9);
+  const nimby = allUnique
+    .filter((i) => i.category === '기피시설' && i.distanceMeters <= 2000)
+    .slice(0, 4);
+
+  return [...preferred, ...nimby].sort((a, b) => a.distanceMeters - b.distanceMeters);
 }
 
 /**
@@ -541,7 +572,7 @@ export async function fetchVWorldLandSnapshot(
       ? await Promise.all(
           expandedLots
             .slice(1)
-            .map((lot) => geocodeWithVWorld(apiKey, `${region} ${lot}`))
+            .map((lot) => geocodeWithVWorld(apiKey, combineAddress(region, lot)))
         )
       : [];
 
@@ -618,8 +649,9 @@ async function fetchUrbanPlanSummary(
         service: 'data',
         request: 'GetFeature',
         data: layer,
+        crs: 'EPSG:4326',
         key: apiKey,
-        domain: DEFAULT_DOMAIN,
+        domain: getVworldDomain(),
         format: 'json',
         geomFilter: boxFilter,
         size: '25',

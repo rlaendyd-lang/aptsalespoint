@@ -201,6 +201,7 @@ export async function fetchNearbyParcelsJsonp(
     service: 'data',
     request: 'GetFeature',
     data: 'LP_PA_CBND_BUBUN',
+    crs: 'EPSG:4326',
     key: apiKey,
     domain: DEFAULT_DOMAIN,
     format: 'json',

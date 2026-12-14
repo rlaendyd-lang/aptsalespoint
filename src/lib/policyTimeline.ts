@@ -14,7 +14,13 @@ export interface PolicyContext {
   macroSentimentDelta: number;
 }
 
-export function getPolicyContextForYear(year: number, isMetro: boolean): PolicyContext {
+export type PolicyRegulationTier = 'regulated_core' | 'metro_non_regulated' | 'non_metro';
+
+export function getPolicyContextForYear(
+  year: number,
+  isMetro: boolean,
+  tier?: PolicyRegulationTier
+): PolicyContext {
   if (year <= 2016) {
     return {
       year,
@@ -126,17 +132,24 @@ export function getPolicyContextForYear(year: number, isMetro: boolean): PolicyC
       macroSentimentDelta: isMetro ? 1 : -1,
     };
   }
-  // 2025 ~ 2026 (현재)
+  // 2025 ~ 2026 (현재): 규제핵심지(분상제·실거주·DSR상향) vs 수도권 비규제 vs 지방 미분양권 차등 반영
+  const resolvedTier: PolicyRegulationTier =
+    tier ?? (isMetro ? 'metro_non_regulated' : 'non_metro');
+  const policyScoreDelta =
+    resolvedTier === 'regulated_core' ? 1 : resolvedTier === 'metro_non_regulated' ? 2 : 1;
+  const macroSentimentDelta =
+    resolvedTier === 'regulated_core' ? 0 : resolvedTier === 'metro_non_regulated' ? 1 : -2;
+
   return {
     year,
     label: '스트레스 DSR 3단계 시행 및 지방 미분양 지원·초양극화 정책기',
     keyPolicies: [
-      '스트레스 DSR 3단계 전면 시행으로 가계대출 한도 관리 강화',
-      '지방 준공 후 미분양 취득세·종부세 감면 및 CR리츠 매입 지원 정책',
+      '스트레스 DSR 3단계 전면 시행으로 수도권·규제지역 가계대출 한도 관리 강화',
+      '강남3구·용산 분상제/실거주의무/지자체 분양가 고시 vs 지방 준공 후 미분양 취득세 감면',
       '제5차 국가철도망·반도체 메가클러스터 및 3기 신도시 공급 가속화',
     ],
-    policyScoreDelta: isMetro ? 2 : 1,
-    macroSentimentDelta: isMetro ? 1 : -2,
+    policyScoreDelta,
+    macroSentimentDelta,
   };
 }
 
@@ -145,7 +158,7 @@ export function getPolicyContextForYear(year: number, isMetro: boolean): PolicyC
  */
 export function getCurrentPolicyPromptBlock(): string {
   return `[현행 국토부 공시 및 부동산 정책 필수 반영 사항 (2026년 12월 기준)]
-1. 금융·대출 규제: 스트레스 DSR 3단계 시행에 따른 실수요자 대출 한도 제약(특히 수도권 고분양가 단지 청약 시 자금 조달 부담 감점 요인 반영).
-2. 청약·세제 정책: 강남3구·용산 외 비규제지역 전매제한·실거주의무 완화 여부, 신생아 특례·다자녀·신혼부부 특별공급 확대 수혜 여부, 지방(비수도권) 준공 후 미분양 취득세 감면·CR리츠 정책 적용 여부.
+1. 금융·대출 규제: 스트레스 DSR 3단계 시행(수도권·규제지역 가산금리 상향 vs 지방 한시 완화) 및 고가 분양가 단지의 실수요자 자금 조달 부담 감점 요인 반영.
+2. 청약·분양가 고시·세제: 강남3구·용산 분양가상한제·전매제한·실거주의무, 지자체 분양가 심의·고시 적정성, 공사비 상승에 따른 사업성 압박, 지방 준공 후 미분양 감면·CR리츠 적용 여부.
 3. 최신 국토부·지자체 공시: 국가철도망 구축계획, GTX 연장·개통, 국가산업단지·특화단지 지정, 3기 신도시·도시개발구역 고시 현황을 반드시 Google Search로 확인해 [정책·개발 환경 20점]과 [가격·수급 30점]에 직접 반영하세요.`;
 }

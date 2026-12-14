@@ -1,4 +1,5 @@
 import { RegionalMarketPulse } from '@/lib/liveMarketCalibration';
+import { calculateStressDsrProfile } from '@/lib/loanPrograms';
 import { OfficialPublicDataSnapshot } from '@/lib/publicDataApi';
 import { VWorldLandSnapshot } from '@/lib/vworldApi';
 import { PropertyType, RegionAnalysisResult } from '@/types/analysis';
@@ -57,12 +58,13 @@ export function resolvePopulationTrend(region: string): {
  */
 export function evaluateNearbyInfrastructureDelta(
   facilities: NonNullable<VWorldLandSnapshot['nearbyMeasuredFacilities']>,
-  propertyType: PropertyType = 'apt_large'
-): { locDelta: number; notes: string[] } {
+  propertyType: PropertyType = 'apt_large',
+  existingAiNimbyDeduction = 0
+): { locDelta: number; notes: string[]; hasUnmitigatedDirectNimby: boolean } {
   let locDelta = 0;
   const notes: string[] = [];
   if (!facilities || facilities.length === 0) {
-    return { locDelta, notes };
+    return { locDelta, notes, hasUnmitigatedDirectNimby: false };
   }
 
   const school = facilities.find((f) => f.category === '학교');
@@ -147,23 +149,52 @@ export function evaluateNearbyInfrastructureDelta(
     }
   }
 
+  let hasUnmitigatedDirectNimby = false;
   if (nimby && nimby.distanceMeters <= 1000) {
-    let penalty = -2;
+    let rawPenalty = -2;
     let label = '영향권 1km 이내';
     if (nimby.distanceMeters <= 300) {
-      penalty = -4;
+      rawPenalty = -4;
       label = '초근접 300m 이내';
     } else if (nimby.distanceMeters <= 500) {
-      penalty = -3;
+      rawPenalty = -3;
       label = '근접 500m 이내';
     }
+
+    // 지하화·옥내화·공원화 등 친환경 완화 시설은 감점 절반 감경
+    const mitigatedPenalty = nimby.mitigated
+      ? rawPenalty === -4
+        ? -2
+        : rawPenalty === -3
+        ? -1
+        : 0
+      : rawPenalty;
+
+    if (!nimby.mitigated && nimby.distanceMeters <= 500) {
+      hasUnmitigatedDirectNimby = true;
+    }
+
+    // AI가 이미 nimbyFactors에 반영한 감점과 이중 감점되지 않도록 차액만 추가 반영
+    const aiAbs = Math.abs(Math.min(0, existingAiNimbyDeduction));
+    const targetAbs = Math.abs(mitigatedPenalty);
+    const additionalAbs = Math.max(0, targetAbs - aiAbs);
+    const penalty = additionalAbs > 0 ? -additionalAbs : 0;
+
     locDelta += penalty;
-    notes.push(
-      `브이월드 실측 기피시설(${nimby.name}) ${nimby.distanceMeters}m (${label} ${penalty}점)`
-    );
+    if (penalty < 0) {
+      notes.push(
+        `브이월드 실측 기피시설(${nimby.name}) ${nimby.distanceMeters}m (${label}${
+          nimby.mitigated ? ' · 지하/완화 감경' : ''
+        } ${penalty}점)`
+      );
+    } else if (mitigatedPenalty < 0) {
+      notes.push(
+        `브이월드 실측 기피시설(${nimby.name}) ${nimby.distanceMeters}m (기존 AI 감점 반영 완료 · 추가 감점 없음)`
+      );
+    }
   }
 
-  return { locDelta, notes };
+  return { locDelta, notes, hasUnmitigatedDirectNimby };
 }
 
 export function applyDeterministicCalibration(
@@ -267,9 +298,14 @@ export function applyDeterministicCalibration(
   }
 
   if (vworldInfo) {
+    const existingAiNimby = (result.nimbyFactors || []).reduce(
+      (sum, f) => sum + (f.deductionPoints < 0 ? f.deductionPoints : 0),
+      0
+    );
     const infraEval = evaluateNearbyInfrastructureDelta(
       vworldInfo.nearbyMeasuredFacilities,
-      propertyType
+      propertyType,
+      existingAiNimby
     );
     locDelta += infraEval.locDelta;
     notes.push(...infraEval.notes);
@@ -373,7 +409,7 @@ export function applyDeterministicCalibration(
     }
   }
 
-  // 6. 지역 구매력 부담률 (대단지/소규모 아파트)
+  // 6. 지역 구매력 부담률 + 스트레스 DSR 3단계 통합 단일 트랙 (이중 감점 방지를 위해 최대 -4점 상한)
   if (
     (propertyType === 'apt_large' || propertyType === 'apt_small') &&
     officialData?.aptTradeAvg84 &&
@@ -382,15 +418,41 @@ export function applyDeterministicCalibration(
     const trade84 = officialData.aptTradeAvg84;
     const target84 = result.priceBenchmark.defaultTargetPrice84;
     const premiumPct = Math.round(((target84 - trade84) / trade84) * 100);
+    const dsrProfile = calculateStressDsrProfile({
+      region: result.region,
+      rateType: 'variable',
+      nominalRatePercent: 4.3,
+      propertyPriceManwon: target84,
+    });
+
+    let burdenDelta = 0;
     if (premiumPct >= 25) {
-      priceDelta -= 2;
+      burdenDelta -= 2;
+    } else if (premiumPct <= 5 && dsrProfile.regionTier === 'non_capital_deferred') {
+      burdenDelta += 1;
+    }
+
+    // 수도권·규제지역 스트레스 DSR 3단계 상향 또는 고가 주담대 한도 제약 시 보수적 추가 감점 (-1 ~ -2점)
+    if (
+      dsrProfile.regionTier === 'capital_regulated' &&
+      (premiumPct >= 15 || dsrProfile.hasCapitalLoanCapRisk)
+    ) {
+      burdenDelta -= dsrProfile.hasCapitalLoanCapRisk && premiumPct >= 20 ? 2 : 1;
+    }
+
+    burdenDelta = Math.max(-4, Math.min(1, burdenDelta));
+    if (burdenDelta !== 0) {
+      priceDelta += burdenDelta;
+    }
+    if (burdenDelta < 0) {
       notes.push(
-        `지역 실거래(${Math.round(trade84 / 1000) / 10}억) 대비 분양가 +${premiumPct}% 고부담 (금리·DSR 감안 -2점)`
+        `지역 실거래(${Math.round(trade84 / 1000) / 10}억) 대비 분양가 ${
+          premiumPct >= 0 ? `+${premiumPct}` : premiumPct
+        }% · ${dsrProfile.summaryNote} (${burdenDelta}점)`
       );
-    } else if (premiumPct <= 5) {
-      priceDelta += 1;
+    } else if (burdenDelta > 0) {
       notes.push(
-        `지역 실거래 대비 분양가 격차 ${premiumPct >= 0 ? `+${premiumPct}` : premiumPct}% (구매력 적합 +1점)`
+        `지역 실거래 대비 분양가 격차 ${premiumPct >= 0 ? `+${premiumPct}` : premiumPct}% · ${dsrProfile.summaryNote} (구매력 적합 +1점)`
       );
     }
   }
