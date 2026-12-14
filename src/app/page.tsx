@@ -792,9 +792,9 @@ export default function HomePage() {
                   },
                   {
                     id: 4 as const,
-                    title: '지도 · 수지',
-                    mobileTitle: '지도·수지',
-                    sub: '지적도 · 가설계 · 수익',
+                    title: '지도 · 예상수익',
+                    mobileTitle: '지도·수익',
+                    sub: '위성지도 · 건축 · 수익',
                     icon: Building2,
                     badgeCount: 0,
                   },

@@ -399,7 +399,7 @@ export default function ScoreOverviewCard({
               • 땅별 땅값·규제·토지이음 바로 확인 · 반경 2km 혐오시설 거리 실측 · 3D 건물 배치 · 예상 수익 · 대출 이자 계산
             </p>
             <p className="text-[10px] font-bold text-amber-700">
-              ※ 위 검색창 [상세 지번 추가] 또는 [4장 지도·수지]에서 지번을 입력·터치해 주세요.
+              ※ 위 검색창 [상세 지번] 또는 [4장 지도·수익]에서 지번을 입력·터치해 주세요.
             </p>
           </div>
         )}
