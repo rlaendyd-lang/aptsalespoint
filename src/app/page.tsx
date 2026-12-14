@@ -34,6 +34,7 @@ import MyManagementTab from '@/components/MyManagementTab';
 import PersonalLifestyleCard from '@/components/PersonalLifestyleCard';
 import PersonalBudgetLoanCard from '@/components/personal/PersonalBudgetLoanCard';
 import PersonalHeroSection from '@/components/personal/PersonalHeroSection';
+import PersonalPresaleRadarCard from '@/components/personal/PersonalPresaleRadarCard';
 import PersonalRecommendModal from '@/components/personal/PersonalRecommendModal';
 import PersonalSafetyCard from '@/components/personal/PersonalSafetyCard';
 import PersonalSubscriptionCard from '@/components/personal/PersonalSubscriptionCard';
@@ -825,23 +826,35 @@ export default function HomePage() {
           <DashboardSkeleton stepIndex={loadingStep} />
         ) : !currentData && activeChapter !== 5 ? (
           userMode === 'personal' ? (
-            <PersonalHeroSection
-              lifestyleId={lifestyleId}
-              onSelectLifestyle={(id) => {
-                setLifestyleId(id);
-                setPropertyType(getPersonalLifestyleMeta(id).mappedPropertyType);
-              }}
-              annualIncomeManwon={annualIncomeManwon}
-              cashManwon={cashManwon}
-              onChangeIncome={setAnnualIncomeManwon}
-              onChangeCash={setCashManwon}
-              onOpenRecommend={() => setIsRecommendOpen(true)}
-              onQuickSearch={(region) => {
-                const mapped = getPersonalLifestyleMeta(lifestyleId).mappedPropertyType;
-                setPropertyType(mapped);
-                handleSearch(region, false, '', undefined, mapped);
-              }}
-            />
+            <div className="space-y-4">
+              <PersonalHeroSection
+                lifestyleId={lifestyleId}
+                onSelectLifestyle={(id) => {
+                  setLifestyleId(id);
+                  setPropertyType(getPersonalLifestyleMeta(id).mappedPropertyType);
+                }}
+                annualIncomeManwon={annualIncomeManwon}
+                cashManwon={cashManwon}
+                onChangeIncome={setAnnualIncomeManwon}
+                onChangeCash={setCashManwon}
+                onOpenRecommend={() => setIsRecommendOpen(true)}
+                onQuickSearch={(region) => {
+                  const mapped = getPersonalLifestyleMeta(lifestyleId).mappedPropertyType;
+                  setPropertyType(mapped);
+                  handleSearch(region, false, '', undefined, mapped);
+                }}
+              />
+              <PersonalPresaleRadarCard
+                profile={subscriptionProfile}
+                annualIncomeManwon={annualIncomeManwon}
+                cashManwon={cashManwon}
+                onSelectRegionForAnalysis={(region) => {
+                  const mapped = getPersonalLifestyleMeta(lifestyleId).mappedPropertyType;
+                  setPropertyType(mapped);
+                  handleSearch(region, false, '', undefined, mapped);
+                }}
+              />
+            </div>
           ) : (
             <section className="rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-[0_6px_24px_rgba(15,23,42,0.06)] text-center space-y-4">
             <div className="mx-auto h-20 w-20 overflow-hidden rounded-2xl border border-emerald-100 shadow-sm">
@@ -1095,6 +1108,15 @@ export default function HomePage() {
                     onOpenRecommendWithSubscription={(summaryText) => {
                       setSubscriptionFocusHint(summaryText);
                       setIsRecommendOpen(true);
+                    }}
+                  />
+                  <PersonalPresaleRadarCard
+                    currentRegion={currentData.region}
+                    profile={subscriptionProfile}
+                    annualIncomeManwon={annualIncomeManwon}
+                    cashManwon={cashManwon}
+                    onSelectRegionForAnalysis={(region) => {
+                      handleSearch(region, false, '', undefined, propertyType);
                     }}
                   />
                   <InteractiveSimulator
