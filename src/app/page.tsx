@@ -875,8 +875,8 @@ export default function HomePage() {
                 <div className="grid grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm">
                   {(
                     [
-                      { key: 'map', label: '지도·합필' },
-                      { key: 'massing', label: '가설계·PF수지' },
+                      { key: 'map', label: '위성·지적도' },
+                      { key: 'massing', label: '가설계·예상수익' },
                       { key: 'sim', label: '시뮬레이터' },
                     ] as const
                   ).map((sub) => (
