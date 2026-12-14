@@ -182,6 +182,16 @@ export function getHistoricalBenchmarksPrompt(areaScope: string): string {
   } else if (/충청/.test(areaScope)) {
     scopeFilter = (r) =>
       r.sido === '충남' || r.sido === '충북' || r.sido === '대전' || r.sido === '세종';
+  } else if (/부산|울산|경남/.test(areaScope)) {
+    scopeFilter = (r) => r.sido === '부산' || r.sido === '울산' || r.sido === '경남';
+  } else if (/대구|경북/.test(areaScope)) {
+    scopeFilter = (r) => r.sido === '대구' || r.sido === '경북';
+  } else if (/호남|광주|전남|전북/.test(areaScope)) {
+    scopeFilter = (r) => r.sido === '광주' || r.sido === '전남' || r.sido === '전북';
+  } else if (/강원/.test(areaScope)) {
+    scopeFilter = (r) => r.sido === '강원';
+  } else if (/제주/.test(areaScope)) {
+    scopeFilter = (r) => r.sido === '제주';
   }
 
   const scoped = all
