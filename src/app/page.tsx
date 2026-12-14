@@ -1494,6 +1494,7 @@ export default function HomePage() {
           isOpen={isRecommendOpen}
           lifestyleId={lifestyleId}
           subscriptionFocusHint={subscriptionFocusHint}
+          budgetManwon={cashManwon + Math.round(annualIncomeManwon * 5.2)}
           onSelectLifestyle={(id) => {
             setLifestyleId(id);
             setPropertyType(getPersonalLifestyleMeta(id).mappedPropertyType);

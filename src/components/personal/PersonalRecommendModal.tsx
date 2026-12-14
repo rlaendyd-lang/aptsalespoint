@@ -22,6 +22,7 @@ interface PersonalRecommendModalProps {
   isOpen: boolean;
   lifestyleId: PersonalLifestyleId;
   subscriptionFocusHint?: string | null;
+  budgetManwon?: number;
   onSelectLifestyle: (id: PersonalLifestyleId) => void;
   onClose: () => void;
   onSelectRegion: (
@@ -64,10 +65,19 @@ const PERSONAL_CONDITIONS = [
  * 일반 개인용 모드 전용: 내 상황·조건 맞춤 살기 좋은 동네 TOP 5 추천 모달
  * - 시행사/개발자용 땅값 계산기·다필지 합필·공장/데이터센터 요소를 완전히 배제했습니다.
  */
+function formatBudgetLabel(manwon: number): string {
+  const eok = Math.floor(manwon / 10000);
+  const rem = manwon % 10000;
+  if (eok > 0 && rem > 0) return `${eok}억 ${rem.toLocaleString('ko-KR')}만`;
+  if (eok > 0) return `${eok}억`;
+  return `${rem.toLocaleString('ko-KR')}만`;
+}
+
 export default function PersonalRecommendModal({
   isOpen,
   lifestyleId,
   subscriptionFocusHint,
+  budgetManwon,
   onSelectLifestyle,
   onClose,
   onSelectRegion,
@@ -106,6 +116,7 @@ export default function PersonalRecommendModal({
             : condition,
           propertyType: activeLifestyle.mappedPropertyType,
           userMode: 'personal',
+          budgetManwon: budgetManwon || undefined,
           excludeRegions: nextExcluded,
         }),
       });
@@ -142,6 +153,11 @@ export default function PersonalRecommendModal({
             <h2 className="text-lg sm:text-xl font-black text-slate-900">
               내 조건 맞춤 살기 좋은 동네 TOP 5
             </h2>
+            {typeof budgetManwon === 'number' && budgetManwon > 0 && (
+              <p className="text-[11px] font-bold text-sky-700">
+                💰 반영된 예상 가용 자금: 약 {formatBudgetLabel(budgetManwon)}원 (연봉+현금 기준)
+              </p>
+            )}
             {subscriptionFocusHint && (
               <p className="text-[11px] font-bold text-sky-700">
                 🎯 반영된 청약 조건: {subscriptionFocusHint}

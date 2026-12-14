@@ -155,12 +155,18 @@ export async function POST(request: NextRequest) {
       forceRefresh?: boolean;
       propertyType?: PropertyType;
       userMode?: 'personal' | 'pro';
+      budgetManwon?: number;
       excludedRegions?: string[];
       excludeRegions?: string[];
     };
 
     const userMode: 'personal' | 'pro' = body.userMode === 'personal' ? 'personal' : 'pro';
     const isPersonalMode = userMode === 'personal';
+    const budgetManwon =
+      typeof body.budgetManwon === 'number' && body.budgetManwon > 0
+        ? Math.round(body.budgetManwon)
+        : null;
+    const budgetBucket = budgetManwon ? Math.round(budgetManwon / 5000) * 5000 : 0;
     const propertyType: PropertyType = body.propertyType || 'apt_large';
     const propMeta = getPropertyTypeMeta(propertyType);
     const areaScope = body.areaScope || '전국';
@@ -171,7 +177,7 @@ export async function POST(request: NextRequest) {
           .filter((r: unknown): r is string => typeof r === 'string' && r.trim().length > 0)
           .slice(0, 30)
       : [];
-    const cacheKey = `${userMode}__${propertyType}__${areaScope}__${focus}`;
+    const cacheKey = `${userMode}__${propertyType}__${areaScope}__${focus}__b${budgetBucket}`;
 
     if (!body.forceRefresh && excludedRegions.length === 0) {
       const cached = recommendMemoryCache.get(cacheKey);
@@ -235,12 +241,20 @@ export async function POST(request: NextRequest) {
         : '';
 
     const ai = new GoogleGenAI({ apiKey });
+    const budgetRuleBlock =
+      isPersonalMode && budgetManwon
+        ? `\n[사용자 가용 예산 제약 — 필수 준수]
+- 사용자의 총 가용 자금(보유 현금 + 예상 대출 한도)은 약 ${Math.floor(budgetManwon / 10000)}억 ${(budgetManwon % 10000).toLocaleString('ko-KR')}만 원(${budgetManwon.toLocaleString('ko-KR')}만 원)입니다.
+- 반드시 이 가용 예산 범위 내에서 실제 매수(84㎡ 또는 59㎡)나 전세 진입이 현실적으로 가능한 동네를 우선 추천하세요. 가용 예산보다 2배 이상 비싼 초고가 지역(예: 예산 6억인데 강남·반포 30억대)은 절대 추천하지 마세요.`
+        : '';
+
     const prompt = isPersonalMode
       ? `당신은 대한민국 실거주·내집마련·학군·전월세 전문 애널리스트입니다.
 대상 주거 유형: "${propMeta.label}"
 대상 권역: "${areaScope}"
 선택 조건: "${focus}"
 ${pulseNote}
+${budgetRuleBlock}
 ${exclusionRuleBlock}
 ${excludeRegionsBlock}
 
