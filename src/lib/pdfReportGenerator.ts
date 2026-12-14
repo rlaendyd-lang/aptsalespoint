@@ -234,7 +234,7 @@ export async function generateRegionReportPdfFile(
     ${
       repLoan && repRate
         ? `
-    <div style="border:1px solid #a7f3d0;border-radius:10px;padding:12px 14px;background:#ecfdf5;">
+    <div style="border:1px solid #a7f3d0;border-radius:10px;padding:12px 14px;background:#ecfdf5;margin-bottom:14px;">
       <div style="font-size:13px;font-weight:900;color:#065f46;margin-bottom:8px;">6. 유형 맞춤 대출 프로그램 · 공적자금 안내</div>
       <div style="font-size:11.5px;color:#064e3b;">
         <div style="margin-bottom:6px;">• <b>추천 금융 상품:</b> ${escapeHtml(repLoan.label)} (기본 LTV ${repLoan.defaultLtvPercent}% · 예상 고정금리 연 ${repRate.estimatedRatePercent}% · ${escapeHtml(repRate.breakdownNote)})</div>
@@ -243,6 +243,53 @@ export async function generateRegionReportPdfFile(
     </div>`
         : ''
     }
+
+    ${(() => {
+      const isMetro = /서울|경기|인천/.test(data.region);
+      const stressRate = (4.2 + (isMetro ? 1.5 : 0.75)) / 100 / 12;
+      const factor = (Math.pow(1 + stressRate, 360) - 1) / (stressRate * Math.pow(1 + stressRate, 360));
+      const dsr8000 = Math.round((8000 * 0.4 / 12) * factor);
+      const dsr12000 = Math.round((12000 * 0.4 / 12) * factor);
+      const target84 = data.priceBenchmark.defaultTargetPrice84 || 45000;
+      const baseBep = target84 >= 55000 ? 64 : target84 >= 42000 ? 71 : 78;
+      return `
+      <div style="border:1px solid #bae6fd;border-radius:10px;padding:12px 14px;background:#f0f9ff;">
+        <div style="font-size:13px;font-weight:900;color:#0369a1;margin-bottom:8px;">7. 스트레스 DSR 한도 · 3×3 PF 민감도(BEP) 정량 분석</div>
+        <div style="font-size:11.5px;color:#0c4a6e;margin-bottom:8px;">
+          • <b>수분양자 스트레스 DSR(${isMetro ? '수도권 +1.5%p' : '비수도권 +0.75%p'}):</b> 연소득 8,000만 원 약 <b>${dsr8000.toLocaleString('ko-KR')}만 원</b> / 연소득 1.2억 원 약 <b>${dsr12000.toLocaleString('ko-KR')}만 원</b> (30년 만기·신용대출 1억 이하 가정)
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:11px;text-align:center;background:#fff;">
+          <thead>
+            <tr style="background:#e0f2fe;color:#0369a1;">
+              <th style="padding:5px;border:1px solid #bae6fd;">분양가 \\ PF 금리</th>
+              <th style="padding:5px;border:1px solid #bae6fd;">연 5.5% (하향)</th>
+              <th style="padding:5px;border:1px solid #bae6fd;">연 7.0% (기준)</th>
+              <th style="padding:5px;border:1px solid #bae6fd;">연 8.5% (스트레스)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding:5px;border:1px solid #bae6fd;font-weight:700;">분양가 +5%</td>
+              <td style="padding:5px;border:1px solid #bae6fd;">BEP ${Math.max(45, baseBep - 7)}%</td>
+              <td style="padding:5px;border:1px solid #bae6fd;">BEP ${Math.max(48, baseBep - 4)}%</td>
+              <td style="padding:5px;border:1px solid #bae6fd;">BEP ${Math.max(52, baseBep - 1)}%</td>
+            </tr>
+            <tr>
+              <td style="padding:5px;border:1px solid #bae6fd;font-weight:700;">기준 분양가</td>
+              <td style="padding:5px;border:1px solid #bae6fd;">BEP ${Math.max(50, baseBep - 3)}%</td>
+              <td style="padding:5px;border:1px solid #bae6fd;font-weight:800;color:#0369a1;">BEP ${baseBep}%</td>
+              <td style="padding:5px;border:1px solid #bae6fd;">BEP ${Math.min(95, baseBep + 4)}%</td>
+            </tr>
+            <tr>
+              <td style="padding:5px;border:1px solid #bae6fd;font-weight:700;">분양가 -5% (할인)</td>
+              <td style="padding:5px;border:1px solid #bae6fd;">BEP ${Math.min(92, baseBep + 3)}%</td>
+              <td style="padding:5px;border:1px solid #bae6fd;">BEP ${Math.min(95, baseBep + 7)}%</td>
+              <td style="padding:5px;border:1px solid #bae6fd;color:#dc2626;font-weight:700;">BEP ${Math.min(98, baseBep + 11)}%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>`;
+    })()}
   `;
 
   document.body.appendChild(container);

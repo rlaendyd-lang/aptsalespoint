@@ -58,12 +58,14 @@ export default function DiscoMapExplorer({
   const baseParcelLayerRef = useRef<LType.LayerGroup | null>(null);
   const highlightLayerRef = useRef<LType.LayerGroup | null>(null);
   const auctionLayerRef = useRef<LType.LayerGroup | null>(null);
+  const radiusLayerRef = useRef<LType.LayerGroup | null>(null);
 
   const [mapMode, setMapMode] = useState<'satellite' | 'base'>('satellite');
   const [mapReady, setMapReady] = useState(false);
   const [showCadastral, setShowCadastral] = useState(true);
   const [showZoning, setShowZoning] = useState(false);
   const [showAuctionPins, setShowAuctionPins] = useState(true);
+  const [showRadiusOverlay, setShowRadiusOverlay] = useState(false);
   const [isLayerDrawerOpen, setIsLayerDrawerOpen] = useState(false);
   const [isSheetExpanded, setIsSheetExpanded] = useState(false);
   const [isFetchingParcel, setIsFetchingParcel] = useState(false);
@@ -180,11 +182,13 @@ export default function DiscoMapExplorer({
       const baseParcelLayer = L.layerGroup().addTo(map);
       const highlightLayer = L.layerGroup().addTo(map);
       const auctionLayer = L.layerGroup().addTo(map);
+      const radiusLayer = L.layerGroup().addTo(map);
 
       baseLayersRef.current = { satellite, hybrid, base, cadastral, zoning };
       baseParcelLayerRef.current = baseParcelLayer;
       highlightLayerRef.current = highlightLayer;
       auctionLayerRef.current = auctionLayer;
+      radiusLayerRef.current = radiusLayer;
       mapInstanceRef.current = map;
       if (isMounted) setMapReady(true);
 
@@ -356,6 +360,34 @@ export default function DiscoMapExplorer({
     }
   }, [mapReady, data.officialData?.onbidAuction?.sampleItems, showAuctionPins]);
 
+  // 기피·입지 영향권 반경(300m / 500m / 1km) 서클 오버레이 렌더링
+  useEffect(() => {
+    const L = leafletRef.current;
+    const radiusLayer = radiusLayerRef.current;
+    if (!L || !radiusLayer || !mapReady) return;
+
+    radiusLayer.clearLayers();
+    if (!showRadiusOverlay) return;
+
+    const rings = [
+      { radius: 300, color: '#F43F5E', label: '300m (초근접 영향권)' },
+      { radius: 500, color: '#F59E0B', label: '500m (도보·근접 영향권)' },
+      { radius: 1000, color: '#38BDF8', label: '1km (생활권·간접 영향권)' },
+    ];
+    for (const r of rings) {
+      L.circle([centerLat, centerLng], {
+        radius: r.radius,
+        color: r.color,
+        weight: 1.5,
+        dashArray: '5 5',
+        fill: false,
+        interactive: false,
+      })
+        .bindTooltip(r.label, { direction: 'top' })
+        .addTo(radiusLayer);
+    }
+  }, [mapReady, centerLat, centerLng, showRadiusOverlay]);
+
   return (
     <section className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_6px_24px_rgba(15,23,42,0.06)] space-y-3.5">
       {/* 상단 헤더 & 3D 에셋 + 레이어 컨트롤 */}
@@ -458,6 +490,17 @@ export default function DiscoMapExplorer({
               >
                 <Gavel className="h-3.5 w-3.5" />
                 공매핀 ({data.officialData?.onbidAuction?.sampleItems?.length ?? 0})
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowRadiusOverlay((v) => !v)}
+                className={`min-h-[36px] inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-bold transition ${
+                  showRadiusOverlay
+                    ? 'border-rose-400 bg-rose-50 text-rose-800'
+                    : 'border-slate-200 bg-slate-50 text-slate-600'
+                }`}
+              >
+                반경(300·500·1km)
               </button>
             </div>
           )}
@@ -611,6 +654,34 @@ export default function DiscoMapExplorer({
               </div>
             )}
           </div>
+        )}
+      </div>
+
+      {/* 인접 필지 공시지가 · 용도지역 · 반경 범례 */}
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-1 font-bold">
+            <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500 inline-block" />
+            기준·합필 필지
+          </span>
+          <span className="inline-flex items-center gap-1 font-bold">
+            <span className="h-2.5 w-2.5 rounded-sm bg-amber-500 inline-block" />
+            선택 필지(공시지가·건폐율)
+          </span>
+          <span className="inline-flex items-center gap-1 font-bold">
+            <span className="h-2.5 w-2.5 rounded-full bg-orange-500 inline-block" />
+            온비드 공매
+          </span>
+          <span className="inline-flex items-center gap-1 font-semibold text-slate-600">
+            <span className="h-2.5 w-2.5 rounded-sm border border-sky-400 bg-sky-100 inline-block" />
+            용도지역(주거·상업·공업·녹지)
+          </span>
+        </div>
+        {vworldInfo?.officialLandPricePerPyeongManwon && (
+          <span className="font-extrabold text-emerald-700 tabular-nums">
+            기준 공시지가 평당 {vworldInfo.officialLandPricePerPyeongManwon.toLocaleString('ko-KR')}만 원
+            {vworldInfo.landUseZones[0] ? ` · ${vworldInfo.landUseZones[0]}` : ''}
+          </span>
         )}
       </div>
 

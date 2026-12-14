@@ -33,6 +33,7 @@ import {
   getPublicFundsForPropertyType,
 } from '@/lib/loanPrograms';
 import { RegionAnalysisResult } from '@/types/analysis';
+import WebGLMassingViewer from '@/components/WebGLMassingViewer';
 
 interface MassingPlannerProps {
   data: RegionAnalysisResult;
@@ -237,7 +238,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
   const [selectedPnus, setSelectedPnus] = useState<string[]>([]);
   const [activeBundleRank, setActiveBundleRank] = useState<number | null>(null);
   const [isLoadingNearby, setIsLoadingNearby] = useState<boolean>(false);
-  const [massingViewMode, setMassingViewMode] = useState<'2d' | '2.5d'>('2.5d');
+  const [massingViewMode, setMassingViewMode] = useState<'2d' | '2.5d' | '3d'>('2.5d');
   const [isStressDetailOpen, setIsStressDetailOpen] = useState<boolean>(false);
 
   // 사업수지 계산기 입력값 (유형별 현실 단가 자동 매핑)
@@ -685,6 +686,17 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
               >
                 2.5D 입체
               </button>
+              <button
+                type="button"
+                onClick={() => setMassingViewMode('3d')}
+                className={`rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
+                  massingViewMode === '3d'
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                3D 일조뷰어
+              </button>
             </div>
             <span className="tabular-nums text-slate-300">
               선택 부지 약 {svgMeta.widthMeters}m × {svgMeta.heightMeters}m
@@ -692,7 +704,12 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           </div>
         </div>
 
-        <div className="w-full h-72 sm:h-80 flex items-center justify-center">
+        {massingViewMode === '3d' ? (
+          <div className="rounded-2xl bg-white p-2.5">
+            <WebGLMassingViewer sim={sim} propertyType={propertyType} />
+          </div>
+        ) : (
+          <div className="w-full h-72 sm:h-80 flex items-center justify-center">
           <svg
             viewBox={svgMeta.viewBox}
             className="w-full h-full select-none"
@@ -872,7 +889,8 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
               );
             })}
           </svg>
-        </div>
+          </div>
+        )}
 
         {/* 선택된 합필 필지 주소 목록 & 복사 (다크 캔버스 고대비 스타일) */}
         {selectedParcelObjects.length > 0 && (

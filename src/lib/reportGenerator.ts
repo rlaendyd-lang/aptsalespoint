@@ -212,7 +212,20 @@ export function generatePeriodReport(
       deltaText: fmtDelta(policyDelta),
       reason:
         latestAnalysis?.scores.policyDev.rationale ||
-        '현행 국토부 부동산 정책(DSR/규제)과 지자체 도시개발·국가산단 공시 진행 상황이 반영되었습니다.',
+        '현행 국토부 부동산 정책(스트레스 DSR·규제)과 지자체 도시개발·국가산단 공시 진행 상황이 반영되었습니다.',
+    },
+    {
+      category: `5. 스트레스 DSR·PF 민감도(BEP) 요약`,
+      deltaText: /서울|경기|인천/.test(region) ? 'DSR +1.5%p' : 'DSR +0.75%p',
+      reason: (() => {
+        const isMetro = /서울|경기|인천/.test(region);
+        const stressRate = (4.2 + (isMetro ? 1.5 : 0.75)) / 100 / 12;
+        const factor = (Math.pow(1 + stressRate, 360) - 1) / (stressRate * Math.pow(1 + stressRate, 360));
+        const maxDsrLoan = Math.round((8000 * 0.4 / 12) * factor);
+        const target84 = latestAnalysis?.priceBenchmark.defaultTargetPrice84 || 45000;
+        const baseBep = target84 >= 55000 ? 64 : target84 >= 42000 ? 71 : 78;
+        return `연소득 8,000만 원 기준 스트레스 DSR 40% 최대 한도 약 ${maxDsrLoan.toLocaleString('ko-KR')}만 원 · 표준 PF 3×3 민감도 기준 분양률 BEP 약 ${baseBep}% (금리 +1.5%p 상승·분양가 -5% 시 BEP 약 ${Math.min(96, baseBep + 11)}%)`;
+      })(),
     },
     {
       category: `4. 뉴스·커뮤니티 여론 (${start.sentimentMomentum}→${end.sentimentMomentum}점)`,

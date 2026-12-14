@@ -118,6 +118,9 @@ function AccordionCard({
 export default function DetailTabs({ data }: DetailTabsProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('infra');
   const [openAnnouncementIdx, setOpenAnnouncementIdx] = useState<number | null>(null);
+  const [dsrIncomeManwon, setDsrIncomeManwon] = useState<number>(8000);
+  const [dsrExistingDebtManwon, setDsrExistingDebtManwon] = useState<number>(0);
+  const [hasCreditLoanOver1Eok, setHasCreditLoanOver1Eok] = useState<boolean>(false);
   const [isOnbidLegalOpen, setIsOnbidLegalOpen] = useState(false);
   const [showAllOnbidItems, setShowAllOnbidItems] = useState(false);
 
@@ -1104,7 +1107,98 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                   {data.tab3Strategy.strategy.productAndFinance}
                 </p>
               </div>
+              {data.tab3Strategy.unsoldDiscountStatus && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-1">
+                  <span className="block font-bold text-emerald-800">
+                    4. 인근 미분양 할인분양 · 실거주 비교 ({data.tab3Strategy.unsoldDiscountStatus})
+                  </span>
+                  {data.tab3Strategy.unsoldDiscountNote && (
+                    <p className="text-slate-700">{data.tab3Strategy.unsoldDiscountNote}</p>
+                  )}
+                  {data.tab3Strategy.nearbyLivingComparison && (
+                    <p className="text-slate-600">{data.tab3Strategy.nearbyLivingComparison}</p>
+                  )}
+                </div>
+              )}
             </div>
+          </AccordionCard>
+
+          <AccordionCard
+            title="스트레스 DSR 수분양자 한도 계산기"
+            badge="연소득·신용대출 연동"
+            badgeTone="sky"
+            icon={<Lightbulb className="h-4 w-4 text-sky-600 shrink-0" />}
+          >
+            {(() => {
+              const isMetro = /서울|경기|인천/.test(data.region);
+              const stressAddon = isMetro ? 1.5 : 0.75; // 3단계 스트레스 금리 (수도권 +1.5%p / 비수도권 +0.75%p)
+              const baseRate = 4.2;
+              const creditPenalty = hasCreditLoanOver1Eok ? 0.6 : 0;
+              const appliedRate = baseRate + stressAddon + creditPenalty;
+              const monthlyRate = appliedRate / 100 / 12;
+              const months = 360; // 30년 만기
+              const maxAnnualDebtService = Math.max(0, dsrIncomeManwon * 0.4 - dsrExistingDebtManwon);
+              const maxMonthlyPay = maxAnnualDebtService / 12;
+              const factor =
+                (Math.pow(1 + monthlyRate, months) - 1) /
+                (monthlyRate * Math.pow(1 + monthlyRate, months));
+              const maxLoanManwon = Math.max(0, Math.round(maxMonthlyPay * factor));
+              const target84 = data.priceBenchmark.defaultTargetPrice84 || 45000;
+              const ltvRatio = Math.min(70, Math.round((maxLoanManwon / target84) * 100));
+
+              return (
+                <div className="space-y-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label className="block space-y-1">
+                      <span className="font-bold text-slate-700">차주 연소득 (만 원)</span>
+                      <input
+                        type="number"
+                        min={1000}
+                        step={500}
+                        value={dsrIncomeManwon}
+                        onChange={(e) => setDsrIncomeManwon(Math.max(0, Number(e.target.value) || 0))}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-bold text-slate-900 tabular-nums focus:border-emerald-500 focus:outline-none"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="font-bold text-slate-700">기존 대출 연 원리금 (만 원)</span>
+                      <input
+                        type="number"
+                        min={0}
+                        step={100}
+                        value={dsrExistingDebtManwon}
+                        onChange={(e) =>
+                          setDsrExistingDebtManwon(Math.max(0, Number(e.target.value) || 0))
+                        }
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-bold text-slate-900 tabular-nums focus:border-emerald-500 focus:outline-none"
+                      />
+                    </label>
+                  </div>
+                  <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={hasCreditLoanOver1Eok}
+                      onChange={(e) => setHasCreditLoanOver1Eok(e.target.checked)}
+                      className="h-4 w-4 accent-emerald-600"
+                    />
+                    <span className="font-semibold text-slate-800">
+                      신용대출 잔액 1억 원 초과 (스트레스 가산 +0.6%p 추가 적용)
+                    </span>
+                  </label>
+                  <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 space-y-1">
+                    <div className="flex items-center justify-between font-extrabold text-sky-950">
+                      <span>스트레스 DSR 40% 예상 최대 한도</span>
+                      <span className="text-sm tabular-nums text-sky-700">
+                        {Math.floor(maxLoanManwon / 10000)}억 {(maxLoanManwon % 10000).toLocaleString('ko-KR')}만 원
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-sky-800 tabular-nums">
+                      심사금리 연 {appliedRate.toFixed(2)}% ({isMetro ? '수도권 +1.5%p' : '지방 +0.75%p'} 적용) · 기준 84㎡({(target84 / 10000).toFixed(1)}억) 대비 대출 커버율 약 {ltvRatio}%
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
           </AccordionCard>
         </div>
       )}

@@ -104,6 +104,7 @@ export default function HomePage() {
   const [isAdminMode, setIsAdminMode] = useState<boolean>(false);
   const [apiKeySummary, setApiKeySummary] = useState<ApiKeyMonitorSummary | null>(null);
   const [activeChapter, setActiveChapter] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const [chapter4Tab, setChapter4Tab] = useState<'map' | 'massing' | 'sim'>('map');
   const [isTopSearchExpanded, setIsTopSearchExpanded] = useState<boolean>(false);
   const [isSourcesOpen, setIsSourcesOpen] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -672,9 +673,9 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* ①-1 7대 부동산 유형 선택 바 (가로 스크롤 1줄 슬림 세그먼트 + 우측 페이드 힌트) */}
-            <div className="rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)] space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
+            {/* ①-1 7대 부동산 유형 선택 바 (모바일 첫 화면 압축을 위해 초슬림 칩 바 적용) */}
+            <div className="rounded-2xl border border-slate-200/80 bg-white px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)] space-y-1.5">
+              <div className="hidden sm:flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-slate-500 shrink-0">유형</span>
                 <span className="text-[11px] text-emerald-700 font-semibold truncate">
                   {getPropertyTypeMeta(propertyType).description}
@@ -908,36 +909,83 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* 4장: 디스코 스타일 위성·지적도 탐색기 + 분양가·조건 시뮬레이터 + 지적도 터치 합필 가설계·사업수지 */}
+            {/* 4장: 모바일 스크롤 피로 해소를 위해 지도·가설계·시뮬레이터 3개 서브탭으로 분리 */}
             {activeChapter === 4 && currentData && (
               <div className="space-y-3">
-                <DiscoMapExplorer
-                  data={currentData}
-                  onSelectLotForAnalysis={(lotAddr) => {
-                    handleSearch(currentData.region, false, lotAddr, undefined, propertyType, false, true);
-                  }}
-                />
-                {currentData.lotAddress && currentData.lotAddress.trim() ? (
-                  <MassingPlanner data={currentData} />
-                ) : (
-                  <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-2.5">
-                    <div className="flex items-center gap-2 text-amber-800">
-                      <Building2 className="h-4 w-4 shrink-0 text-amber-600" />
-                      <h3 className="text-sm font-extrabold">
-                        상세 주소(지번)를 입력해야 3D 가설계 · 예상 순이익 · PF 대출 계산이 열립니다
-                      </h3>
-                    </div>
-                    <p className="text-xs text-amber-800/90">
-                      아래에 지번을 직접 입력하거나 위 지도에서 원하는 필지를 터치하면 해당 토지 면적·용도지역을 바탕으로 가설계·사업수지 기능이 즉시 열립니다.
-                    </p>
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="text"
-                        value={quickLotInput}
-                        onChange={(e) => setQuickLotInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && quickLotInput.trim() && currentData) {
-                            e.preventDefault();
+                <div className="grid grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm">
+                  {(
+                    [
+                      { key: 'map', label: '지도·합필' },
+                      { key: 'massing', label: '가설계·PF수지' },
+                      { key: 'sim', label: '시뮬레이터' },
+                    ] as const
+                  ).map((sub) => (
+                    <button
+                      key={sub.key}
+                      type="button"
+                      onClick={() => setChapter4Tab(sub.key)}
+                      className={`min-h-[42px] rounded-xl px-2 py-1.5 text-xs sm:text-sm font-bold transition ${
+                        chapter4Tab === sub.key
+                          ? 'bg-emerald-600 text-white shadow-sm'
+                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      }`}
+                    >
+                      {sub.label}
+                    </button>
+                  ))}
+                </div>
+
+                {chapter4Tab === 'map' && (
+                  <DiscoMapExplorer
+                    data={currentData}
+                    onSelectLotForAnalysis={(lotAddr) => {
+                      setChapter4Tab('massing');
+                      handleSearch(currentData.region, false, lotAddr, undefined, propertyType, false, true);
+                    }}
+                  />
+                )}
+
+                {chapter4Tab === 'massing' &&
+                  (currentData.lotAddress && currentData.lotAddress.trim() ? (
+                    <MassingPlanner data={currentData} />
+                  ) : (
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-2.5">
+                      <div className="flex items-center gap-2 text-amber-800">
+                        <Building2 className="h-4 w-4 shrink-0 text-amber-600" />
+                        <h3 className="text-sm font-extrabold">
+                          상세 주소(지번)를 입력해야 3D 가설계 · 예상 순이익 · PF 대출 계산이 열립니다
+                        </h3>
+                      </div>
+                      <p className="text-xs text-amber-800/90">
+                        아래에 지번을 직접 입력하거나 지도·필지 탭에서 원하는 필지를 터치하면 해당 토지 면적·용도지역을 바탕으로 가설계·사업수지 기능이 즉시 열립니다.
+                      </p>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={quickLotInput}
+                          onChange={(e) => setQuickLotInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && quickLotInput.trim() && currentData) {
+                              e.preventDefault();
+                              handleSearch(
+                                currentData.region,
+                                false,
+                                quickLotInput.trim(),
+                                undefined,
+                                propertyType,
+                                false,
+                                true
+                              );
+                            }
+                          }}
+                          placeholder="예: 칠곡리 285 (또는 쉼표로 여러 지번)"
+                          className="flex-1 min-h-[44px] py-2.5 px-3.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={!quickLotInput.trim()}
+                          onClick={() => {
+                            if (!quickLotInput.trim()) return;
                             handleSearch(
                               currentData.region,
                               false,
@@ -947,46 +995,29 @@ export default function HomePage() {
                               false,
                               true
                             );
-                          }
-                        }}
-                        placeholder="예: 칠곡리 285 (또는 쉼표로 여러 지번)"
-                        className="flex-1 min-h-[44px] py-2.5 px-3.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        disabled={!quickLotInput.trim()}
-                        onClick={() => {
-                          if (!quickLotInput.trim()) return;
-                          handleSearch(
-                            currentData.region,
-                            false,
-                            quickLotInput.trim(),
-                            undefined,
-                            propertyType,
-                            false,
-                            true
-                          );
-                        }}
-                        className="h-[44px] shrink-0 rounded-xl bg-emerald-600 px-4 text-sm font-extrabold text-white hover:bg-emerald-500 disabled:opacity-40"
-                      >
-                        가설계 열기
-                      </button>
+                          }}
+                          className="h-[44px] shrink-0 rounded-xl bg-emerald-600 px-4 text-sm font-extrabold text-white hover:bg-emerald-500 disabled:opacity-40"
+                        >
+                          가설계 열기
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  ))}
 
-                <InteractiveSimulator
-                  data={currentData}
-                  simulatedTotal={simulation.totalScore}
-                  targetPrice84={targetPrice84}
-                  priceGapPercent={simulation.priceGapPercent}
-                  weights={weights}
-                  projectOptions={projectOptions}
-                  onChangeTargetPrice={setTargetPrice84}
-                  onChangeWeights={setWeights}
-                  onChangeProjectOptions={setProjectOptions}
-                  onReset={handleResetSimulation}
-                />
+                {chapter4Tab === 'sim' && (
+                  <InteractiveSimulator
+                    data={currentData}
+                    simulatedTotal={simulation.totalScore}
+                    targetPrice84={targetPrice84}
+                    priceGapPercent={simulation.priceGapPercent}
+                    weights={weights}
+                    projectOptions={projectOptions}
+                    onChangeTargetPrice={setTargetPrice84}
+                    onChangeWeights={setWeights}
+                    onChangeProjectOptions={setProjectOptions}
+                    onReset={handleResetSimulation}
+                  />
+                )}
               </div>
             )}
 
