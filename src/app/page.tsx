@@ -1770,6 +1770,7 @@ export default function HomePage() {
       <VideoGuideModal
         isOpen={isGuideOpen}
         onClose={() => setIsGuideOpen(false)}
+        userMode={userMode}
       />
 
       {/* API 키 유효기간 · 1개월 전 사전 알림 관리 모달 */}
