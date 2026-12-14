@@ -127,11 +127,17 @@ export default function RegionSearchBar({
       {/* 컴팩트 1줄 헤더 */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl shadow-sm">
+          <div
+            className={`h-9 w-9 shrink-0 overflow-hidden rounded-xl shadow-sm ${
+              isPersonal ? 'ring-1 ring-sky-200' : ''
+            }`}
+          >
             <img
               src="/assets/brand-logo.jpg"
               alt="랜드 인사이트 로고"
-              className="h-full w-full object-cover scale-[1.08]"
+              className={`h-full w-full object-cover scale-[1.08] transition ${
+                isPersonal ? 'hue-rotate-[52deg] saturate-[1.35] brightness-[1.04]' : ''
+              }`}
             />
           </div>
           <div className="flex items-center gap-2 min-w-0">
@@ -229,7 +235,9 @@ export default function RegionSearchBar({
               disabled={isLoading}
               className={`w-full h-[46px] rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 ${
                 query ? (!isSampleData && isCached ? 'pr-20' : 'pr-8') : 'pr-3'
-              } text-sm sm:text-base font-semibold text-slate-900 placeholder:text-[13px] sm:placeholder:text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none disabled:opacity-60`}
+              } text-sm sm:text-base font-semibold text-slate-900 placeholder:text-[13px] sm:placeholder:text-sm placeholder:text-slate-400 ${
+                isPersonal ? 'focus:border-sky-500' : 'focus:border-emerald-500'
+              } focus:bg-white focus:outline-none disabled:opacity-60`}
             />
             {query && !isSampleData && isCached && (
               <span className="pointer-events-none absolute right-9 top-1/2 -translate-y-1/2 rounded-md border border-sky-200/80 bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-700">
