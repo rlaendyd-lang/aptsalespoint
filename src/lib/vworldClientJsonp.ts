@@ -1,6 +1,7 @@
 'use client';
 
 import type { NearbyParcelItem } from '@/app/api/nearby-parcels/route';
+import type { ParcelAtPointResult } from '@/app/api/parcel-at-point/route';
 
 const DEFAULT_DOMAIN = 'https://aptsalespoint-fa.vercel.app';
 
@@ -287,4 +288,158 @@ export async function fetchNearbyParcelsJsonp(
   }
 
   return parcels;
+}
+
+function extractRingFromGeometry(geometry?: {
+  type?: string;
+  coordinates?: unknown;
+}): number[][] {
+  if (!geometry?.coordinates) return [];
+  if (geometry.type === 'Polygon' && Array.isArray(geometry.coordinates)) {
+    return (geometry.coordinates[0] as number[][]) || [];
+  }
+  if (geometry.type === 'MultiPolygon' && Array.isArray(geometry.coordinates)) {
+    const firstPoly = geometry.coordinates[0] as number[][][];
+    return firstPoly?.[0] || [];
+  }
+  return [];
+}
+
+/**
+ * 지도 클릭 좌표(lat, lng)의 필지 폴리곤·지번·공시지가·용도지역을 브라우저 JSONP로 직접 조회
+ * (Vercel 등 서버 리전 504 타임아웃 시 클라이언트 IP로 즉시 우회)
+ */
+export async function fetchParcelAtPointJsonp(
+  apiKey: string,
+  lat: number,
+  lng: number,
+  originLat = lat,
+  originLng = lng,
+  domain = DEFAULT_DOMAIN
+): Promise<ParcelAtPointResult | null> {
+  if (!apiKey) return null;
+
+  const pointFilter = `POINT(${lng.toFixed(7)} ${lat.toFixed(7)})`;
+  const parcelParams = new URLSearchParams({
+    service: 'data',
+    request: 'GetFeature',
+    data: 'LP_PA_CBND_BUBUN',
+    crs: 'EPSG:4326',
+    key: apiKey,
+    domain,
+    format: 'json',
+    geomFilter: pointFilter,
+    size: '1',
+  });
+  const zoningParams = new URLSearchParams({
+    service: 'data',
+    request: 'GetFeature',
+    data: 'LT_C_UQ111',
+    crs: 'EPSG:4326',
+    key: apiKey,
+    domain,
+    format: 'json',
+    geomFilter: pointFilter,
+    size: '5',
+  });
+
+  const [parcelJson, zoningJson] = await Promise.all([
+    fetchJsonp<{
+      response?: {
+        result?: {
+          featureCollection?: {
+            features?: Array<{
+              properties?: {
+                pnu?: string;
+                jibun?: string;
+                addr?: string;
+                jimok?: string;
+                pblntf_pclnd?: string | number;
+                jiga?: string | number;
+              };
+              geometry?: { type?: string; coordinates?: unknown };
+            }>;
+          };
+        };
+      };
+    }>(`https://api.vworld.kr/req/data?${parcelParams.toString()}`, 5000),
+    fetchJsonp<{
+      response?: {
+        result?: {
+          featureCollection?: {
+            features?: Array<{
+              properties?: { uname?: string; mnum?: string };
+            }>;
+          };
+        };
+      };
+    }>(`https://api.vworld.kr/req/data?${zoningParams.toString()}`, 4000),
+  ]);
+
+  const feat = parcelJson?.response?.result?.featureCollection?.features?.[0];
+  if (!feat) return null;
+
+  const props = feat.properties || {};
+  const ring = extractRingFromGeometry(feat.geometry);
+  if (ring.length < 3) return null;
+
+  const metersPerLat = 111320;
+  const metersPerLng = 111320 * Math.cos((originLat * Math.PI) / 180);
+
+  const polygonLatLng: Array<[number, number]> = ring.map(([px, py]) => [py, px]);
+  const polygonMeters = ring.map(([px, py]) => ({
+    x: Number(((px - originLng) * metersPerLng).toFixed(2)),
+    y: Number(((py - originLat) * metersPerLat).toFixed(2)),
+  }));
+
+  let sum = 0;
+  for (let i = 0; i < polygonMeters.length; i++) {
+    const j = (i + 1) % polygonMeters.length;
+    sum +=
+      polygonMeters[i].x * polygonMeters[j].y -
+      polygonMeters[j].x * polygonMeters[i].y;
+  }
+  const areaSqm = Math.round(Math.abs(sum) / 2);
+  const areaPyeong = Math.round(areaSqm / 3.3058);
+
+  const rawPrice = Number(props.pblntf_pclnd ?? props.jiga ?? 0);
+  const officialPricePerSqm = Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : null;
+  const officialPricePerPyeongManwon = officialPricePerSqm
+    ? Math.round((officialPricePerSqm * 3.3058) / 10000)
+    : null;
+
+  const zoningFeatures = zoningJson?.response?.result?.featureCollection?.features || [];
+  const landUseZones = Array.from(
+    new Set(
+      zoningFeatures
+        .map((zf) => zf.properties?.uname || zf.properties?.mnum || '')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    )
+  );
+
+  const jibun = String(props.jibun || '');
+  const lastChar = jibun.trim().slice(-1);
+  const jimok =
+    props.jimok ||
+    (['대', '전', '답', '임', '잡', '창', '공', '도', '천', '구', '제', '학', '철', '수', '유', '묘', '사', '종'].includes(lastChar)
+      ? lastChar
+      : '');
+
+  return {
+    found: true,
+    pnu: String(props.pnu || ''),
+    jibun,
+    addr: String(props.addr || jibun),
+    jimok,
+    areaSqm,
+    areaPyeong,
+    officialPricePerSqm,
+    officialPricePerPyeongManwon,
+    landUseZones,
+    polygonLatLng,
+    polygonMeters,
+    centerLat: lat,
+    centerLng: lng,
+  };
 }

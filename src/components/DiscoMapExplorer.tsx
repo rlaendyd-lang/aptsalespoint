@@ -19,7 +19,7 @@ import {
 import type LType from 'leaflet';
 import type { ParcelAtPointResult } from '@/app/api/parcel-at-point/route';
 import { parseEncryptedResponse } from '@/lib/payloadCipher';
-import { geocodeVWorldJsonp } from '@/lib/vworldClientJsonp';
+import { fetchParcelAtPointJsonp, geocodeVWorldJsonp } from '@/lib/vworldClientJsonp';
 import type { RegionAnalysisResult } from '@/types/analysis';
 
 interface DiscoMapExplorerProps {
@@ -82,6 +82,11 @@ export default function DiscoMapExplorer({
     lat: number;
     lng: number;
   } | null>(null);
+  const [fallbackBaseParcel, setFallbackBaseParcel] = useState<ParcelAtPointResult | null>(null);
+  const vworldClientConfigRef = useRef<{ key: string; domain: string } | null>(null);
+  useEffect(() => {
+    vworldClientConfigRef.current = vworldClientConfig;
+  }, [vworldClientConfig]);
 
   const vworldInfo = data.officialData?.vworldLandInfo;
   const centerLat = vworldInfo?.lat ?? geocodedCenter?.lat ?? 37.0435;
@@ -96,6 +101,7 @@ export default function DiscoMapExplorer({
   useEffect(() => {
     let cancelled = false;
     setGeocodedCenter(null);
+    setFallbackBaseParcel(null);
 
     (async () => {
       try {
@@ -122,6 +128,17 @@ export default function DiscoMapExplorer({
           const geo = await geocodeVWorldJsonp(cfg.key, data.region, data.lotAddress);
           if (!cancelled && geo) {
             setGeocodedCenter({ lat: geo.lat, lng: geo.lng });
+            const baseParcel = await fetchParcelAtPointJsonp(
+              cfg.key,
+              geo.lat,
+              geo.lng,
+              geo.lat,
+              geo.lng,
+              cfg.domain
+            );
+            if (!cancelled && baseParcel?.found) {
+              setFallbackBaseParcel(baseParcel);
+            }
           }
         }
       } catch {
@@ -246,7 +263,7 @@ export default function DiscoMapExplorer({
       mapInstanceRef.current = map;
       if (isMounted) setMapReady(true);
 
-      // 지도 클릭 시 해당 좌표의 실제 필지·공시지가·용도지역 조회
+      // 지도 클릭 시 해당 좌표의 실제 필지·공시지가·용도지역 조회 (서버 504 시 브라우저 JSONP 폴백)
       map.on('click', async (ev: LType.LeafletMouseEvent) => {
         const { lat, lng } = ev.latlng;
         setIsFetchingParcel(true);
@@ -254,13 +271,36 @@ export default function DiscoMapExplorer({
         setIsSheetExpanded(false);
         try {
           const origin = centerRef.current;
-          const res = await fetch(
-            `/api/parcel-at-point?lat=${lat}&lng=${lng}&originLat=${origin.lat}&originLng=${origin.lng}`
-          );
-          const parcel = (await res.json()) as ParcelAtPointResult;
+          let parcel: ParcelAtPointResult | null = null;
+          try {
+            const res = await fetch(
+              `/api/parcel-at-point?lat=${lat}&lng=${lng}&originLat=${origin.lat}&originLng=${origin.lng}`
+            );
+            if (res.ok) {
+              parcel = (await res.json()) as ParcelAtPointResult;
+            }
+          } catch {
+            // 서버 프록시 타임아웃/오류 시 클라이언트 JSONP 폴백 진행
+          }
+
+          if ((!parcel || !parcel.found) && vworldClientConfigRef.current?.key) {
+            const cfg = vworldClientConfigRef.current;
+            const jsonpParcel = await fetchParcelAtPointJsonp(
+              cfg.key,
+              lat,
+              lng,
+              origin.lat,
+              origin.lng,
+              cfg.domain
+            );
+            if (jsonpParcel?.found) {
+              parcel = jsonpParcel;
+            }
+          }
+
           if (!isMounted) return;
 
-          if (!parcel.found) {
+          if (!parcel || !parcel.found) {
             setClickHintMsg('선택한 지점에 등록된 필지 정보가 없습니다. 도로 밖 필지 안쪽을 눌러 보세요.');
             setSelectedParcel(null);
             return;
@@ -316,7 +356,7 @@ export default function DiscoMapExplorer({
     setSelectedParcel(null);
     setIsSheetExpanded(false);
 
-    if (vworldInfo) {
+    if (vworldInfo || geocodedCenter) {
       L.circleMarker([centerLat, centerLng], {
         radius: 7,
         color: '#10B981',
@@ -324,15 +364,19 @@ export default function DiscoMapExplorer({
         fillOpacity: 0.9,
         weight: 2,
       })
-        .bindTooltip(vworldInfo.address || data.region, { direction: 'top' })
+        .bindTooltip(
+          vworldInfo?.address || fallbackBaseParcel?.addr || data.lotAddress || data.region,
+          { direction: 'top' }
+        )
         .addTo(baseParcelLayer);
 
-      const polygonsToDraw =
-        vworldInfo.parcelPolygonsMeters && vworldInfo.parcelPolygonsMeters.length > 0
+      const polygonsToDraw = vworldInfo
+        ? vworldInfo.parcelPolygonsMeters && vworldInfo.parcelPolygonsMeters.length > 0
           ? vworldInfo.parcelPolygonsMeters
           : vworldInfo.parcelPolygonMeters && vworldInfo.parcelPolygonMeters.length > 2
           ? [vworldInfo.parcelPolygonMeters]
-          : [];
+          : []
+        : [];
 
       for (const polyMeters of polygonsToDraw) {
         if (polyMeters.length <= 2) continue;
@@ -344,8 +388,17 @@ export default function DiscoMapExplorer({
           fillOpacity: 0.22,
         }).addTo(baseParcelLayer);
       }
+
+      if (!vworldInfo && fallbackBaseParcel && fallbackBaseParcel.polygonLatLng.length > 2) {
+        L.polygon(fallbackBaseParcel.polygonLatLng, {
+          color: '#10B981',
+          weight: 3,
+          fillColor: '#10B981',
+          fillOpacity: 0.22,
+        }).addTo(baseParcelLayer);
+      }
     }
-  }, [mapReady, centerLat, centerLng, data.region, vworldInfo, geocodedCenter]);
+  }, [mapReady, centerLat, centerLng, data.region, data.lotAddress, vworldInfo, geocodedCenter, fallbackBaseParcel]);
 
   // 브라우저 직접 WMS 키가 확보되면 지적선·용도지역도를 브이월드 직접 WMS(클라이언트 IP)로 전환해 서버 504 우회
   useEffect(() => {
@@ -765,33 +818,57 @@ export default function DiscoMapExplorer({
         )}
       </div>
 
-      {/* 인접 필지 공시지가 · 용도지역 · 반경 범례 */}
-      <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1 font-bold">
-            <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500 inline-block" />
-            기준·합필 필지
-          </span>
-          <span className="inline-flex items-center gap-1 font-bold">
-            <span className="h-2.5 w-2.5 rounded-sm bg-amber-500 inline-block" />
-            선택 필지(공시지가·건폐율)
-          </span>
-          <span className="inline-flex items-center gap-1 font-bold">
-            <span className="h-2.5 w-2.5 rounded-full bg-orange-500 inline-block" />
-            온비드 공매
-          </span>
-          <span className="inline-flex items-center gap-1 font-semibold text-slate-600">
-            <span className="h-2.5 w-2.5 rounded-sm border border-sky-400 bg-sky-100 inline-block" />
-            용도지역(주거·상업·공업·녹지)
-          </span>
-        </div>
-        {vworldInfo?.officialLandPricePerPyeongManwon && (
-          <span className="font-extrabold text-emerald-700 tabular-nums">
-            기준 공시지가 평당 {vworldInfo.officialLandPricePerPyeongManwon.toLocaleString('ko-KR')}만 원
-            {vworldInfo.landUseZones[0] ? ` · ${vworldInfo.landUseZones[0]}` : ''}
-          </span>
-        )}
-      </div>
+      {/* 실제 지도에 현재 표시 중인 레이어만 동적으로 범례 표시 */}
+      {(() => {
+        const hasBaseMarker = Boolean(vworldInfo || geocodedCenter);
+        const hasSelected = Boolean(selectedParcel);
+        const hasAuction =
+          showAuctionPins && (data.officialData?.onbidAuction?.sampleItems?.length ?? 0) > 0;
+        const basePrice =
+          vworldInfo?.officialLandPricePerPyeongManwon ??
+          fallbackBaseParcel?.officialPricePerPyeongManwon;
+        const baseZone =
+          vworldInfo?.landUseZones[0] ?? fallbackBaseParcel?.landUseZones[0];
+        if (!hasBaseMarker && !hasSelected && !hasAuction && !showZoning && !basePrice) {
+          return null;
+        }
+        return (
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {hasBaseMarker && (
+                <span className="inline-flex items-center gap-1 font-bold">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500 inline-block" />
+                  기준·합필 필지
+                </span>
+              )}
+              {hasSelected && (
+                <span className="inline-flex items-center gap-1 font-bold">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-amber-500 inline-block" />
+                  선택 필지(공시지가·건폐율)
+                </span>
+              )}
+              {hasAuction && (
+                <span className="inline-flex items-center gap-1 font-bold">
+                  <span className="h-2.5 w-2.5 rounded-full bg-orange-500 inline-block" />
+                  온비드 공매
+                </span>
+              )}
+              {showZoning && (
+                <span className="inline-flex items-center gap-1 font-semibold text-slate-600">
+                  <span className="h-2.5 w-2.5 rounded-sm border border-sky-400 bg-sky-100 inline-block" />
+                  용도지역(주거·상업·공업·녹지)
+                </span>
+              )}
+            </div>
+            {basePrice && (
+              <span className="font-extrabold text-emerald-700 tabular-nums">
+                기준 공시지가 평당 {basePrice.toLocaleString('ko-KR')}만 원
+                {baseZone ? ` · ${baseZone}` : ''}
+              </span>
+            )}
+          </div>
+        );
+      })()}
 
       {clickHintMsg && !selectedParcel && (
         <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
