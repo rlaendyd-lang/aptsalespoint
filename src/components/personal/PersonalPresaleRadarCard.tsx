@@ -285,19 +285,45 @@ export default function PersonalPresaleRadarCard({
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                      {it.sourceUrl ? (
-                        <a
-                          href={it.sourceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-bold text-sky-700 hover:underline"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          청약홈 공고·일정 확인
-                        </a>
-                      ) : (
-                        <span />
-                      )}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {it.isOfficialApplyhome || isAdd ? (
+                          <>
+                            <a
+                              href="https://www.applyhome.co.kr"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-extrabold text-white shadow-sm transition ${
+                                isAdd
+                                  ? 'bg-amber-500 hover:bg-amber-400'
+                                  : 'bg-sky-600 hover:bg-sky-500'
+                              }`}
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              청약홈 바로 신청하기
+                            </a>
+                            {it.sourceUrl && it.sourceUrl !== 'https://www.applyhome.co.kr' && (
+                              <a
+                                href={it.sourceUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:border-sky-300 hover:text-sky-700 transition"
+                              >
+                                공고문
+                              </a>
+                            )}
+                          </>
+                        ) : (
+                          <a
+                            href={it.sourceUrl || 'https://www.applyhome.co.kr'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-100 transition"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            청약홈 일정 확인
+                          </a>
+                        )}
+                      </div>
 
                       <button
                         type="button"
