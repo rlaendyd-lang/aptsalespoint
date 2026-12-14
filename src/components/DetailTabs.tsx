@@ -39,9 +39,11 @@ import {
 } from 'lucide-react';
 import { formatKoreanPrice } from '@/lib/scoring';
 import { RegionAnalysisResult } from '@/types/analysis';
+import type { UserMode } from '@/components/ModeSelectorModal';
 
 interface DetailTabsProps {
   data: RegionAnalysisResult;
+  userMode?: UserMode;
 }
 
 type TabKey = 'infra' | 'market' | 'strategy';
@@ -115,7 +117,8 @@ function AccordionCard({
 /**
  * 상업용 라이트 테마: 핵심 숫자 4개 요약 그리드 + 접이식 아코디언 기반 상세 분석 탭
  */
-export default function DetailTabs({ data }: DetailTabsProps) {
+export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) {
+  const isPersonal = userMode === 'personal';
   const [activeTab, setActiveTab] = useState<TabKey>('infra');
   const [openAnnouncementIdx, setOpenAnnouncementIdx] = useState<number | null>(null);
   const [dsrIncomeManwon, setDsrIncomeManwon] = useState<number>(8000);
@@ -766,7 +769,8 @@ export default function DetailTabs({ data }: DetailTabsProps) {
             </AccordionCard>
           )}
 
-          {data.officialData?.deterministicNotes &&
+          {!isPersonal &&
+            data.officialData?.deterministicNotes &&
             data.officialData.deterministicNotes.length > 0 && (
               <AccordionCard
                 title="공공데이터 기반 가·감점 내역"

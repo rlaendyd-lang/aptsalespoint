@@ -28,6 +28,7 @@ import DiscoMapExplorer from '@/components/DiscoMapExplorer';
 import HistoryTrendChart from '@/components/HistoryTrendChart';
 import InteractiveSimulator from '@/components/InteractiveSimulator';
 import MassingPlanner from '@/components/MassingPlanner';
+import ModeSelectorModal, { type UserMode } from '@/components/ModeSelectorModal';
 import MonitoringReportModal from '@/components/MonitoringReportModal';
 import MyManagementTab from '@/components/MyManagementTab';
 import PromoSplashModal from '@/components/PromoSplashModal';
@@ -105,6 +106,9 @@ export default function HomePage() {
   const [apiKeySummary, setApiKeySummary] = useState<ApiKeyMonitorSummary | null>(null);
   const [activeChapter, setActiveChapter] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [chapter4Tab, setChapter4Tab] = useState<'map' | 'massing' | 'sim'>('map');
+  const [userMode, setUserMode] = useState<UserMode>('pro');
+  const [hasPickedUserMode, setHasPickedUserMode] = useState<boolean>(true);
+  const [isModeSelectorOpen, setIsModeSelectorOpen] = useState<boolean>(false);
   const [isSourcesOpen, setIsSourcesOpen] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [navNotice, setNavNotice] = useState<string | null>(null);
@@ -116,9 +120,17 @@ export default function HomePage() {
     propertyType?: PropertyType;
   } | null>(null);
 
-  // 초기 마운트 시 localStorage에서 즐겨찾기, 히스토리, 일일 스냅샷 복원
+  // 초기 마운트 시 localStorage에서 즐겨찾기, 히스토리, 일일 스냅샷, 이용 모드 복원
   useEffect(() => {
     try {
+      const savedMode = localStorage.getItem('land_insight_user_mode');
+      if (savedMode === 'personal' || savedMode === 'pro') {
+        setUserMode(savedMode);
+        setHasPickedUserMode(true);
+      } else {
+        setHasPickedUserMode(false);
+      }
+
       const savedPins = localStorage.getItem(PINNED_STORAGE_KEY);
       if (savedPins) {
         const parsed = JSON.parse(savedPins) as string[];
@@ -487,6 +499,34 @@ export default function HomePage() {
     [currentData, handleSearch, upsertDailySnapshot]
   );
 
+  const handleSelectUserMode = useCallback(
+    (mode: UserMode) => {
+      setUserMode(mode);
+      setHasPickedUserMode(true);
+      setIsModeSelectorOpen(false);
+      try {
+        localStorage.setItem('land_insight_user_mode', mode);
+      } catch {
+        // 무시
+      }
+      if (mode === 'personal') {
+        if (propertyType === 'factory_warehouse' || propertyType === 'data_center') {
+          setPropertyType('apt_large');
+        }
+        if (chapter4Tab === 'massing') {
+          setChapter4Tab('map');
+        }
+      }
+    },
+    [propertyType, chapter4Tab]
+  );
+
+  const handlePromoFinish = useCallback(() => {
+    if (!hasPickedUserMode) {
+      setIsModeSelectorOpen(true);
+    }
+  }, [hasPickedUserMode]);
+
   const handleResetSimulation = useCallback(() => {
     const baseData = currentData ?? ANSEONG_WONGOK_SAMPLE;
     setTargetPrice84(baseData.priceBenchmark.defaultTargetPrice84);
@@ -601,6 +641,8 @@ export default function HomePage() {
               onOpenApiKeys={() => setIsApiKeysOpen(true)}
               apiKeyAlertCount={apiKeySummary?.alertCount || 0}
               showAdminTools={isAdminMode}
+              userMode={userMode}
+              onOpenModeSelector={() => setIsModeSelectorOpen(true)}
             />
 
             {/* ①-0 API 키 만료 1개월 전 사전 알림 배너 (관리자 전용 모드 ?admin=1 에서만 표시) */}
@@ -640,17 +682,25 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* ①-1 7대 부동산 유형 선택 바 (모바일 첫 화면 압축을 위해 초슬림 칩 바 적용) */}
+            {/* ①-1 부동산 유형 선택 바 (개인 모드는 기업용 공장·데이터센터 제외) */}
             <div className="rounded-2xl border border-slate-200/80 bg-white px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)] space-y-1.5">
               <div className="hidden sm:flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-slate-500 shrink-0">유형</span>
-                <span className="text-[11px] text-emerald-700 font-semibold truncate">
+                <span
+                  className={`text-[11px] font-semibold truncate ${
+                    userMode === 'personal' ? 'text-sky-700' : 'text-emerald-700'
+                  }`}
+                >
                   {getPropertyTypeMeta(propertyType).description}
                 </span>
               </div>
               <div className="relative">
                 <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pr-6">
-                  {PROPERTY_TYPES.map((pt) => {
+                  {PROPERTY_TYPES.filter(
+                    (pt) =>
+                      userMode !== 'personal' ||
+                      (pt.id !== 'factory_warehouse' && pt.id !== 'data_center')
+                  ).map((pt) => {
                     const active = propertyType === pt.id;
                     return (
                       <button
@@ -671,7 +721,9 @@ export default function HomePage() {
                         }}
                         className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
                           active
-                            ? 'border-emerald-600 bg-emerald-600 text-white font-extrabold shadow-sm'
+                            ? userMode === 'personal'
+                              ? 'border-sky-600 bg-sky-600 text-white font-extrabold shadow-sm'
+                              : 'border-emerald-600 bg-emerald-600 text-white font-extrabold shadow-sm'
                             : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
                         } disabled:opacity-50`}
                       >
@@ -792,9 +844,12 @@ export default function HomePage() {
                   },
                   {
                     id: 4 as const,
-                    title: '지도 · 예상수익',
-                    mobileTitle: '지도·수익',
-                    sub: '위성지도 · 건축 · 수익',
+                    title: userMode === 'personal' ? '지도 · 시뮬' : '지도 · 예상수익',
+                    mobileTitle: userMode === 'personal' ? '지도·시뮬' : '지도·수익',
+                    sub:
+                      userMode === 'personal'
+                        ? '위성지도 · 점수조절'
+                        : '위성지도 · 건축 · 수익',
                     icon: Building2,
                     badgeCount: 0,
                   },
@@ -810,6 +865,7 @@ export default function HomePage() {
                   const Icon = ch.icon;
                   const active = activeChapter === ch.id;
                   const isTabDisabled = !currentData && ch.id >= 2 && ch.id <= 4;
+                  const isPersonal = userMode === 'personal';
                   return (
                     <button
                       key={ch.id}
@@ -817,7 +873,9 @@ export default function HomePage() {
                       onClick={() => handleSelectChapter(ch.id)}
                       className={`relative flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 rounded-xl px-1 py-2 sm:px-2.5 sm:py-2.5 text-center sm:text-left transition ${
                         active
-                          ? 'bg-emerald-600 text-white shadow-sm'
+                          ? isPersonal
+                            ? 'bg-sky-600 text-white shadow-sm'
+                            : 'bg-emerald-600 text-white shadow-sm'
                           : isTabDisabled
                           ? 'bg-slate-50/60 text-slate-400 opacity-60'
                           : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -830,6 +888,8 @@ export default function HomePage() {
                               ? 'text-white'
                               : isTabDisabled
                               ? 'text-slate-300'
+                              : isPersonal
+                              ? 'text-sky-600'
                               : 'text-emerald-600'
                           }`}
                         />
@@ -837,7 +897,11 @@ export default function HomePage() {
                           <span
                             className={`absolute -top-1.5 -right-2 min-w-[14px] h-[14px] px-1 rounded-full text-[9px] font-extrabold flex items-center justify-center tabular-nums ${
                               active
-                                ? 'bg-white text-emerald-700'
+                                ? isPersonal
+                                  ? 'bg-white text-sky-700'
+                                  : 'bg-white text-emerald-700'
+                                : isPersonal
+                                ? 'bg-sky-600 text-white'
                                 : 'bg-emerald-600 text-white'
                             }`}
                           >
@@ -854,7 +918,11 @@ export default function HomePage() {
                         </span>
                         <span
                           className={`hidden sm:block text-[10px] truncate ${
-                            active ? 'text-emerald-100 font-semibold' : 'text-slate-500'
+                            active
+                              ? isPersonal
+                                ? 'text-sky-100 font-semibold'
+                                : 'text-emerald-100 font-semibold'
+                              : 'text-slate-500'
                           }`}
                         >
                           {ch.sub}
@@ -875,11 +943,14 @@ export default function HomePage() {
                 weightedBreakdown={simulation.weightedBreakdown}
                 isSimulated={isSimulated}
                 onResetSimulation={handleResetSimulation}
+                userMode={userMode}
               />
             )}
 
             {/* 2장: 상세 분석 탭 (공고·인프라·용도지역 / 시장·실거래·경쟁권 / 심리·전략) */}
-            {activeChapter === 2 && currentData && <DetailTabs data={currentData} />}
+            {activeChapter === 2 && currentData && (
+              <DetailTabs data={currentData} userMode={userMode} />
+            )}
 
             {/* 3장: 과거 10년 · 미래 10년 예측 시계열 + 누적 변화 차트 */}
             {activeChapter === 3 && currentData && (
@@ -889,16 +960,24 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* 4장: 모바일 스크롤 피로 해소를 위해 지도·가설계·시뮬레이터 3개 서브탭으로 분리 */}
+            {/* 4장: 개인 모드는 위성·지적도 / 시뮬레이터 2단, 기업 모드는 건축·예상수익 포함 3단 */}
             {activeChapter === 4 && currentData && (
               <div className="space-y-3">
-                <div className="grid grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm">
-                  {(
-                    [
-                      { key: 'map', label: '위성·지적도' },
-                      { key: 'massing', label: '건축·예상수익' },
-                      { key: 'sim', label: '시뮬레이터' },
-                    ] as const
+                <div
+                  className={`grid gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm ${
+                    userMode === 'personal' ? 'grid-cols-2' : 'grid-cols-3'
+                  }`}
+                >
+                  {(userMode === 'personal'
+                    ? ([
+                        { key: 'map', label: '위성·지적도' },
+                        { key: 'sim', label: '시뮬레이터' },
+                      ] as const)
+                    : ([
+                        { key: 'map', label: '위성·지적도' },
+                        { key: 'massing', label: '건축·예상수익' },
+                        { key: 'sim', label: '시뮬레이터' },
+                      ] as const)
                   ).map((sub) => (
                     <button
                       key={sub.key}
@@ -906,7 +985,9 @@ export default function HomePage() {
                       onClick={() => setChapter4Tab(sub.key)}
                       className={`min-h-[42px] rounded-xl px-2 py-1.5 text-xs sm:text-sm font-bold transition ${
                         chapter4Tab === sub.key
-                          ? 'bg-emerald-600 text-white shadow-sm'
+                          ? userMode === 'personal'
+                            ? 'bg-sky-600 text-white shadow-sm'
+                            : 'bg-emerald-600 text-white shadow-sm'
                           : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                       }`}
                     >
@@ -919,13 +1000,13 @@ export default function HomePage() {
                   <DiscoMapExplorer
                     data={currentData}
                     onSelectLotForAnalysis={(lotAddr) => {
-                      setChapter4Tab('massing');
+                      setChapter4Tab(userMode === 'personal' ? 'map' : 'massing');
                       handleSearch(currentData.region, false, lotAddr, undefined, propertyType, false, true);
                     }}
                   />
                 )}
 
-                {chapter4Tab === 'massing' &&
+                {userMode !== 'personal' && chapter4Tab === 'massing' &&
                   (currentData.lotAddress && currentData.lotAddress.trim() ? (
                     <MassingPlanner data={currentData} />
                   ) : (
@@ -1181,7 +1262,15 @@ export default function HomePage() {
       />
 
       {/* 사용키 인증 후 메인 화면 진입 시 1~5번 로테이션 광고 영상 재생 */}
-      <PromoSplashModal />
+      <PromoSplashModal onFinish={handlePromoFinish} />
+
+      {/* 광고 종료 후 최초 진입 또는 상단 스위치 클릭 시 개인용 / 기업·개발자용 모드 선택 */}
+      <ModeSelectorModal
+        isOpen={isModeSelectorOpen}
+        currentMode={userMode}
+        onSelectMode={handleSelectUserMode}
+        onClose={hasPickedUserMode ? () => setIsModeSelectorOpen(false) : undefined}
+      />
 
       {navNotice && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[1500] w-[calc(100%-2rem)] max-w-md rounded-2xl border border-amber-300 bg-amber-50/95 px-4 py-3 text-xs font-bold text-amber-950 shadow-xl backdrop-blur-md text-center print:hidden">

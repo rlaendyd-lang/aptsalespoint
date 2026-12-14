@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { getScoreGradeInfo } from '@/lib/scoring';
 import { RegionAnalysisResult } from '@/types/analysis';
+import type { UserMode } from '@/components/ModeSelectorModal';
 
 interface ScoreOverviewCardProps {
   data: RegionAnalysisResult;
@@ -29,6 +30,7 @@ interface ScoreOverviewCardProps {
   };
   isSimulated: boolean;
   onResetSimulation: () => void;
+  userMode?: UserMode;
 }
 
 /**
@@ -41,7 +43,9 @@ export default function ScoreOverviewCard({
   weightedBreakdown,
   isSimulated,
   onResetSimulation,
+  userMode = 'pro',
 }: ScoreOverviewCardProps) {
+  const isPersonal = userMode === 'personal';
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
   const [isPositiveOpen, setIsPositiveOpen] = useState(false);
@@ -396,10 +400,14 @@ export default function ScoreOverviewCard({
               <span>상세 주소(지번)를 입력해야 아래 기능이 열립니다</span>
             </div>
             <p className="text-[11px] text-amber-800/90 leading-relaxed">
-              • 땅별 땅값·규제·토지이음 바로 확인 · 반경 2km 혐오시설 거리 실측 · 3D 건물 배치 · 예상 수익 · 대출 이자 계산
+              {isPersonal
+                ? '• 내 집·땅 위치 기준 땅값·규제·토지이음 확인 · 반경 2km 혐오시설 거리 실측 · 내 연봉 대출 한도 계산'
+                : '• 땅별 땅값·규제·토지이음 바로 확인 · 반경 2km 혐오시설 거리 실측 · 3D 건물 배치 · 예상 수익 · 대출 이자 계산'}
             </p>
             <p className="text-[10px] font-bold text-amber-700">
-              ※ 위 검색창 [상세 지번] 또는 [4장 지도·수익]에서 지번을 입력·터치해 주세요.
+              {isPersonal
+                ? '※ 위 검색창 [상세 지번] 또는 [4장 지도·시뮬]에서 지번을 입력·터치해 주세요.'
+                : '※ 위 검색창 [상세 지번] 또는 [4장 지도·수익]에서 지번을 입력·터치해 주세요.'}
             </p>
           </div>
         )}

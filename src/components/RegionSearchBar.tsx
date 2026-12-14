@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Building2,
   ChevronDown,
   ChevronUp,
   Compass,
+  Home,
   KeyRound,
   PlayCircle,
   RefreshCw,
@@ -14,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { searchKoreaRegions } from '@/data/koreaRegions';
+import type { UserMode } from '@/components/ModeSelectorModal';
 
 interface RegionSearchBarProps {
   currentRegion: string;
@@ -32,6 +35,8 @@ interface RegionSearchBarProps {
   onOpenApiKeys?: () => void;
   apiKeyAlertCount?: number;
   showAdminTools?: boolean;
+  userMode?: UserMode;
+  onOpenModeSelector?: () => void;
 }
 
 /**
@@ -54,7 +59,10 @@ export default function RegionSearchBar({
   onOpenApiKeys,
   apiKeyAlertCount = 0,
   showAdminTools = false,
+  userMode = 'pro',
+  onOpenModeSelector,
 }: RegionSearchBarProps) {
+  const isPersonal = userMode === 'personal';
   const [query, setQuery] = useState(isSampleData ? '' : currentRegion);
   const [lotAddress, setLotAddress] = useState(currentLotAddress);
   const [isLotOpen, setIsLotOpen] = useState(Boolean(currentLotAddress));
@@ -139,6 +147,30 @@ export default function RegionSearchBar({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {onOpenModeSelector && (
+            <button
+              type="button"
+              onClick={onOpenModeSelector}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-extrabold active:scale-95 transition ${
+                isPersonal
+                  ? 'border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100'
+                  : 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+              }`}
+              title="개인용 / 기업·개발자용 모드 전환"
+            >
+              {isPersonal ? (
+                <>
+                  <Home className="h-3 w-3 shrink-0" />
+                  <span>개인용</span>
+                </>
+              ) : (
+                <>
+                  <Building2 className="h-3 w-3 shrink-0" />
+                  <span>기업용</span>
+                </>
+              )}
+            </button>
+          )}
           {showAdminTools && onOpenApiKeys && (
             <button
               type="button"
@@ -253,7 +285,11 @@ export default function RegionSearchBar({
           <button
             type="submit"
             disabled={isLoading || !query.trim()}
-            className="h-[46px] shrink-0 rounded-xl bg-emerald-600 px-4 sm:px-5 text-sm font-extrabold text-white transition hover:bg-emerald-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 shadow-sm"
+            className={`h-[46px] shrink-0 rounded-xl px-4 sm:px-5 text-sm font-extrabold text-white transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 shadow-sm ${
+              isPersonal
+                ? 'bg-sky-600 hover:bg-sky-500'
+                : 'bg-emerald-600 hover:bg-emerald-500'
+            }`}
           >
             분석
           </button>

@@ -57,19 +57,26 @@ function getTodayDateKey(): string {
  * 사용키 인증 후 메인 화면 진입 시 1~5번 광고 영상을 매번 로테이션으로 1편씩 재생하는 팝업입니다.
  * 재생 중에는 공식 로고 워터마크를 띄우고, 종료 2.2초 전부터는 선명한 공식 로고 엔드카드로 자연스럽게 덮어 브랜드 완성도를 높입니다.
  */
-export default function PromoSplashModal() {
+interface PromoSplashModalProps {
+  onFinish?: () => void;
+}
+
+export default function PromoSplashModal({ onFinish }: PromoSplashModalProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [videoIndex, setVideoIndex] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [showEndCard, setShowEndCard] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const onFinishRef = useRef(onFinish);
+  onFinishRef.current = onFinish;
 
   // 앱(메인 화면) 최초 마운트 시 '오늘 하루 보지 않기' 여부 확인 후 로테이션 영상 번호 결정 및 팝업 표시
   useEffect(() => {
     try {
       const hiddenDate = localStorage.getItem(PROMO_HIDE_TODAY_KEY);
       if (hiddenDate === getTodayDateKey()) {
+        onFinishRef.current?.();
         return;
       }
     } catch {
@@ -170,6 +177,7 @@ export default function PromoSplashModal() {
       videoRef.current.pause();
     }
     setIsOpen(false);
+    onFinishRef.current?.();
   };
 
   const handleHideToday = () => {
