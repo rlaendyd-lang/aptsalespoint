@@ -1,4 +1,8 @@
-import { PropertyType } from '@/types/analysis';
+import {
+  PersonalAssetType,
+  PropertyType,
+  TransactionType,
+} from '@/types/analysis';
 
 export interface PropertyTypeMeta {
   id: PropertyType;
@@ -238,4 +242,145 @@ export function getPersonalLifestyleMeta(
   return (
     PERSONAL_LIFESTYLES.find((p) => p.id === id) || PERSONAL_LIFESTYLES[0]
   );
+}
+
+export interface TransactionTypeMeta {
+  id: TransactionType;
+  label: string;
+  commercialLabel?: string;
+  shortDesc: string;
+}
+
+export const TRANSACTION_TYPES: TransactionTypeMeta[] = [
+  {
+    id: 'presale',
+    label: '분양·청약',
+    shortDesc: '신규 분양가·청약·특공·사업예고',
+  },
+  {
+    id: 'purchase',
+    label: '매매·매입',
+    shortDesc: '급매·실거래·대출·수익률·등기',
+  },
+  {
+    id: 'rent',
+    label: '전월세',
+    commercialLabel: '임대·월세',
+    shortDesc: '보증금 안전·HUG·월세 부담',
+  },
+];
+
+export interface PersonalAssetMeta {
+  id: PersonalAssetType;
+  emoji: string;
+  label: string;
+  mappedPropertyType: PropertyType;
+  allowedTransactions: TransactionType[];
+  subtitle: string;
+  /** 유형별 4대 핵심 점수표 라벨 (30/30/20/20 매핑) */
+  scoreLabels: {
+    location: string;
+    priceSupply: string;
+    policyDev: string;
+    sentiment: string;
+  };
+  /** 첫 화면 Hero 관심사 칩 */
+  focusChips: string[];
+}
+
+export const PERSONAL_ASSETS: PersonalAssetMeta[] = [
+  {
+    id: 'apt',
+    emoji: '🏢',
+    label: '아파트',
+    mappedPropertyType: 'apt_large',
+    allowedTransactions: ['presale', 'purchase', 'rent'],
+    subtitle: '청약·특공·학군·실거주·전세안전',
+    scoreLabels: {
+      location: '생활·교통·학군',
+      priceSupply: '시세·분양가·입주',
+      policyDev: '대출·규제·교통호재',
+      sentiment: '환금성·거래활력',
+    },
+    focusChips: ['생애최초 내집', '신혼·육아', '초품아·학군', '역세권·직주근접'],
+  },
+  {
+    id: 'officetel',
+    emoji: '🏙️',
+    label: '오피스텔',
+    mappedPropertyType: 'officetel',
+    allowedTransactions: ['presale', 'purchase', 'rent'],
+    subtitle: '분양·매입·월세수익률·역전세 방어',
+    scoreLabels: {
+      location: '역세권·직주근접',
+      priceSupply: '수익률·전세가율',
+      policyDev: '세제(주택수)·공급',
+      sentiment: '임차수요·환금성',
+    },
+    focusChips: ['월세수익(4.5%+)', '공실·공급과잉 체크', '초역세권 직주근접', '전세안전(HUG)'],
+  },
+  {
+    id: 'villa',
+    emoji: '🏡',
+    label: '빌라·다세대',
+    mappedPropertyType: 'villa',
+    allowedTransactions: ['presale', 'purchase', 'rent'],
+    subtitle: '분양·매입·HUG 126%·모아타운',
+    scoreLabels: {
+      location: '역세권·주차·생활',
+      priceSupply: 'HUG 126%·실거래',
+      policyDev: '정비·위반건축물',
+      sentiment: '경매하방·환금성',
+    },
+    focusChips: ['깡통전세 방어', '신축 분양가 적정', '모아타운·재개발', '주차·엘베'],
+  },
+  {
+    id: 'commercial',
+    emoji: '🏪',
+    label: '상가',
+    mappedPropertyType: 'commercial',
+    allowedTransactions: ['presale', 'purchase', 'rent'],
+    subtitle: '상가 분양·매입·임대수익·공실위험',
+    scoreLabels: {
+      location: '배후세대·유동인구',
+      priceSupply: '분양가·캡레이트·공실',
+      policyDev: '대출(RTI)·업종제한',
+      sentiment: '상권활력·경매하방',
+    },
+    focusChips: ['고분양가 주의', '임대수익률(5%+)', '항아리상권 배후', '공실위험 체크'],
+  },
+  {
+    id: 'house',
+    emoji: '🏠',
+    label: '단독·다가구',
+    mappedPropertyType: 'house',
+    allowedTransactions: ['presale', 'purchase', 'rent'],
+    subtitle: '매입·타운하우스 분양·다가구 선순위',
+    scoreLabels: {
+      location: '입지·도로접도',
+      priceSupply: '대지가치·수익률',
+      policyDev: '증축여력·선순위',
+      sentiment: '유지보수·환금성',
+    },
+    focusChips: ['전원·타운하우스', '다가구 월세수익', '선순위 보증금 체크', '층간소음 없음'],
+  },
+  {
+    id: 'land',
+    emoji: '🗺️',
+    label: '토지',
+    mappedPropertyType: 'land',
+    allowedTransactions: ['purchase'],
+    subtitle: '개인 토지 매입·맹지/규제·공시지가 비교',
+    scoreLabels: {
+      location: '도로접도(맹지체크)',
+      priceSupply: '공시지가 대비 급매',
+      policyDev: '용도지역·건축가능',
+      sentiment: '장기호재·환금성',
+    },
+    focusChips: ['맹지·도로확인', '내 집 짓기(대지)', '농지·임야 주의', '공시지가 급매'],
+  },
+];
+
+export function getPersonalAssetMeta(id?: PersonalAssetType): PersonalAssetMeta {
+  return PERSONAL_ASSETS.find((a) => a.id === id) || PERSONAL_ASSETS[0];
 }

@@ -18,6 +18,18 @@ export type PropertyType =
   | 'officetel'
   | 'commercial';
 
+/** 개인용 거래 방식: 분양·청약 / 기존 매물 매입 / 전월세 */
+export type TransactionType = 'presale' | 'purchase' | 'rent';
+
+/** 개인용 6대 부동산 대상 */
+export type PersonalAssetType =
+  | 'apt'
+  | 'officetel'
+  | 'villa'
+  | 'commercial'
+  | 'house'
+  | 'land';
+
 export interface CategoryScore {
   /** 항목별 획득 점수 */
   score: number;

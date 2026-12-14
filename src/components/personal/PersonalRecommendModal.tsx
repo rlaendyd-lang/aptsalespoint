@@ -10,20 +10,27 @@ import {
   X,
 } from 'lucide-react';
 import {
-  getPersonalLifestyleMeta,
-  PERSONAL_LIFESTYLES,
-  PersonalLifestyleId,
+  getPersonalAssetMeta,
+  PERSONAL_ASSETS,
+  TRANSACTION_TYPES,
 } from '@/lib/propertyTypes';
 import { parseEncryptedResponse } from '@/lib/payloadCipher';
 import { getScoreGradeInfo } from '@/lib/scoring';
-import { PropertyType, RecommendedSite } from '@/types/analysis';
+import {
+  PersonalAssetType,
+  PropertyType,
+  RecommendedSite,
+  TransactionType,
+} from '@/types/analysis';
 
 interface PersonalRecommendModalProps {
   isOpen: boolean;
-  lifestyleId: PersonalLifestyleId;
+  assetType: PersonalAssetType;
+  transactionType: TransactionType;
   subscriptionFocusHint?: string | null;
   budgetManwon?: number;
-  onSelectLifestyle: (id: PersonalLifestyleId) => void;
+  onSelectAssetType: (id: PersonalAssetType) => void;
+  onSelectTransactionType: (tx: TransactionType) => void;
   onClose: () => void;
   onSelectRegion: (
     region: string,
@@ -54,12 +61,39 @@ const AREA_SCOPES = [
   '전국',
 ];
 
-const PERSONAL_CONDITIONS = [
-  '우수 학군·예체능·AI교육 + 저평가 주거지',
-  '신설 교통망(GTX·전철) 호재 + 출퇴근 편리',
-  '향후 3년 신축 공급 부족(집값 방어) 지역',
-  '전세가율 안정·보증금 안심 실거주 유망지',
-];
+const CONDITIONS_BY_ASSET: Record<PersonalAssetType, string[]> = {
+  apt: [
+    '우수 학군·예체능·AI교육 + 저평가 주거지',
+    '신설 교통망(GTX·전철) 호재 + 출퇴근 편리',
+    '향후 3년 신축 공급 부족(집값 방어) 지역',
+    '전세가율 안정·보증금 안심 실거주 유망지',
+  ],
+  officetel: [
+    '초역세권 직주근접·월세 수익률 5%+ 유망지',
+    '공급과잉 적은 오피스텔 실수요 탄탄 지역',
+    '전세가율 안정·HUG 보증보험 안전 지역',
+  ],
+  villa: [
+    '도보 5분 역세권·HUG 126% 전세안전 지역',
+    '모아타운·재개발 노후도 기대 신축/구축',
+    '전세가율 70% 이하 깡통전세 안전 가성비 지역',
+  ],
+  commercial: [
+    '배후 3,000세대+ 항아리상권·공실 적은 상가',
+    '역세권 코너 유동인구·임대수익률 5%+ 지역',
+    '신도시·교통망 개통 수혜 상권 저평가 구역',
+  ],
+  house: [
+    '대학가·역세권 월세수익 다가구·단독 유망지',
+    '대지지분 높고 조용한 주거·타운하우스 입지',
+    '향후 정비사업·도로 개통 가치 상승 지역',
+  ],
+  land: [
+    '맹지 아닌 도로 접도·계획관리/주거지 급매',
+    '공시지가 대비 저평가(3배 이하) 전원·신축 부지',
+    '광역철도·IC 신설 인접 장기 보유 유망 토지',
+  ],
+};
 
 /**
  * 일반 개인용 모드 전용: 내 상황·조건 맞춤 살기 좋은 동네 TOP 5 추천 모달
@@ -75,15 +109,19 @@ function formatBudgetLabel(manwon: number): string {
 
 export default function PersonalRecommendModal({
   isOpen,
-  lifestyleId,
+  assetType,
+  transactionType,
   subscriptionFocusHint,
   budgetManwon,
-  onSelectLifestyle,
+  onSelectAssetType,
+  onSelectTransactionType,
   onClose,
   onSelectRegion,
 }: PersonalRecommendModalProps) {
+  const assetMeta = getPersonalAssetMeta(assetType);
+  const conditionsList = CONDITIONS_BY_ASSET[assetType] || CONDITIONS_BY_ASSET.apt;
   const [areaScope, setAreaScope] = useState(AREA_SCOPES[0]);
-  const [condition, setCondition] = useState(PERSONAL_CONDITIONS[0]);
+  const [condition, setCondition] = useState(conditionsList[0]);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [sites, setSites] = useState<RecommendedSite[]>([]);
@@ -91,7 +129,9 @@ export default function PersonalRecommendModal({
 
   if (!isOpen) return null;
 
-  const activeLifestyle = getPersonalLifestyleMeta(lifestyleId);
+  const activeCondition = conditionsList.includes(condition)
+    ? condition
+    : conditionsList[0];
 
   const handleFind = async (excludePrev = false) => {
     setIsLoading(true);
@@ -105,6 +145,9 @@ export default function PersonalRecommendModal({
       setExcludedRegions([]);
     }
 
+    const txLabel =
+      TRANSACTION_TYPES.find((t) => t.id === transactionType)?.label || '매매';
+
     try {
       const res = await fetch('/api/recommend-sites', {
         method: 'POST',
@@ -112,9 +155,9 @@ export default function PersonalRecommendModal({
         body: JSON.stringify({
           areaScope,
           focus: subscriptionFocusHint
-            ? `${condition} (${subscriptionFocusHint})`
-            : condition,
-          propertyType: activeLifestyle.mappedPropertyType,
+            ? `[${assetMeta.label} · ${txLabel}] ${activeCondition} (${subscriptionFocusHint})`
+            : `[${assetMeta.label} · ${txLabel}] ${activeCondition}`,
+          propertyType: assetMeta.mappedPropertyType,
           userMode: 'personal',
           budgetManwon: budgetManwon || undefined,
           excludeRegions: nextExcluded,
@@ -179,24 +222,50 @@ export default function PersonalRecommendModal({
         <div className="rounded-2xl border border-sky-100 bg-sky-50/40 p-4 space-y-4">
           <div className="space-y-1.5">
             <span className="block text-xs font-extrabold text-slate-800">
-              1. 나의 주거 상황
+              1. 찾으시는 부동산 유형 · 거래 방식
             </span>
             <div className="flex flex-wrap gap-1.5">
-              {PERSONAL_LIFESTYLES.map((item) => (
+              {PERSONAL_ASSETS.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => {
-                    onSelectLifestyle(item.id);
+                    onSelectAssetType(item.id);
+                    if (!item.allowedTransactions.includes(transactionType)) {
+                      onSelectTransactionType(item.allowedTransactions[0]);
+                    }
                     setSites([]);
                   }}
                   className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
-                    lifestyleId === item.id
+                    assetType === item.id
                       ? 'border-2 border-sky-600 bg-white text-sky-700 shadow-sm'
                       : 'border border-slate-200 bg-white text-slate-700 hover:border-sky-300'
                   }`}
                 >
-                  {item.emoji} {item.shortLabel}
+                  {item.emoji} {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {TRANSACTION_TYPES.filter((tx) =>
+                assetMeta.allowedTransactions.includes(tx.id)
+              ).map((tx) => (
+                <button
+                  key={tx.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectTransactionType(tx.id);
+                    setSites([]);
+                  }}
+                  className={`rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
+                    transactionType === tx.id
+                      ? 'bg-sky-600 text-white shadow-sm'
+                      : 'border border-slate-200 bg-white text-slate-600 hover:border-sky-300'
+                  }`}
+                >
+                  {assetType === 'commercial' && tx.id === 'rent'
+                    ? tx.commercialLabel
+                    : tx.label}
                 </button>
               ))}
             </div>
@@ -229,13 +298,13 @@ export default function PersonalRecommendModal({
               3. 가장 중요하게 보는 기준
             </span>
             <div className="flex flex-wrap gap-1.5">
-              {PERSONAL_CONDITIONS.map((cond) => (
+              {conditionsList.map((cond) => (
                 <button
                   key={cond}
                   type="button"
                   onClick={() => setCondition(cond)}
                   className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
-                    condition === cond
+                    activeCondition === cond
                       ? 'border-2 border-sky-600 bg-white text-sky-700 shadow-sm'
                       : 'border border-slate-200 bg-white text-slate-700 hover:border-sky-300'
                   }`}
@@ -345,7 +414,7 @@ export default function PersonalRecommendModal({
                             catalyst: site.scoreJumpReason,
                             targetScore10Y: site.futureScore10Y,
                           },
-                          activeLifestyle.mappedPropertyType,
+                          assetMeta.mappedPropertyType,
                           site.representativeLot
                         );
                         onClose();

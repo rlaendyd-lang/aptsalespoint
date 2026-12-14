@@ -1,0 +1,411 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { Calculator, CheckCircle2, Info, Landmark } from 'lucide-react';
+import {
+  PersonalAssetType,
+  RegionAnalysisResult,
+  TransactionType,
+} from '@/types/analysis';
+
+interface PersonalYieldCalculatorCardProps {
+  data: RegionAnalysisResult;
+  assetType: PersonalAssetType;
+  transactionType: TransactionType;
+  cashManwon: number;
+}
+
+function formatMoney(manwon: number): string {
+  const rounded = Math.round(manwon);
+  const sign = rounded < 0 ? '-' : '';
+  const abs = Math.abs(rounded);
+  const eok = Math.floor(abs / 10000);
+  const rem = abs % 10000;
+  if (eok > 0 && rem > 0) return `${sign}${eok}억 ${rem.toLocaleString('ko-KR')}만`;
+  if (eok > 0) return `${sign}${eok}억`;
+  return `${sign}${rem.toLocaleString('ko-KR')}만`;
+}
+
+/**
+ * 개인용 오피스텔·상가·단독·토지 전용:
+ * 임대수익률(캡레이트)·대출이자·공실 버팀력 또는 토지 취득세·공시지가 괴리율 실시간 계산기
+ */
+export default function PersonalYieldCalculatorCard({
+  data,
+  assetType,
+  transactionType,
+  cashManwon,
+}: PersonalYieldCalculatorCardProps) {
+  const defaultPrice =
+    assetType === 'commercial'
+      ? 55000
+      : assetType === 'land'
+      ? Math.max(20000, (data.officialData?.landAvgPerPyeongManwon ?? 300) * 100)
+      : assetType === 'house'
+      ? 65000
+      : 28000;
+
+  const [purchasePrice, setPurchasePrice] = useState<number>(defaultPrice);
+  const [deposit, setDeposit] = useState<number>(
+    assetType === 'commercial' ? 4000 : 2000
+  );
+  const [monthlyRent, setMonthlyRent] = useState<number>(
+    assetType === 'commercial' ? 240 : 105
+  );
+  const [ltvPercent, setLtvPercent] = useState<number>(
+    assetType === 'land' ? 50 : 60
+  );
+  const [interestRate, setInterestRate] = useState<number>(4.5);
+  const [isFarmland, setIsFarmland] = useState<boolean>(false);
+
+  // 수익형(오피스텔·상가·단독) 계산
+  const yieldCalc = useMemo(() => {
+    const loanAmount = Math.round((purchasePrice * ltvPercent) / 100);
+    const acqTaxRate = assetType === 'commercial' ? 0.046 : 0.046;
+    const acqTax = Math.round(purchasePrice * acqTaxRate);
+    const actualCashNeeded = Math.max(1000, purchasePrice - loanAmount - deposit + acqTax);
+    const annualRent = monthlyRent * 12;
+    const grossYield = Number(((annualRent / purchasePrice) * 100).toFixed(2));
+    const monthlyInterest = Math.round((loanAmount * (interestRate / 100)) / 12);
+    const monthlyNetCash = monthlyRent - monthlyInterest;
+    const netYield = Number(
+      (((monthlyNetCash * 12) / actualCashNeeded) * 100).toFixed(2)
+    );
+    const vacancy3MonthCost = monthlyInterest * 3;
+    const rtiRatio =
+      monthlyInterest > 0 ? Number((monthlyRent / monthlyInterest).toFixed(2)) : 9.9;
+
+    return {
+      loanAmount,
+      acqTax,
+      actualCashNeeded,
+      grossYield,
+      monthlyInterest,
+      monthlyNetCash,
+      netYield,
+      vacancy3MonthCost,
+      rtiRatio,
+      isCashEnough: cashManwon >= actualCashNeeded,
+    };
+  }, [purchasePrice, ltvPercent, assetType, deposit, monthlyRent, interestRate, cashManwon]);
+
+  // 토지 매입 계산
+  const landCalc = useMemo(() => {
+    const loanAmount = Math.round((purchasePrice * ltvPercent) / 100);
+    const acqTaxRate = isFarmland ? 0.034 : 0.046;
+    const acqTax = Math.round(purchasePrice * acqTaxRate);
+    const requiredCash = purchasePrice - loanAmount + acqTax;
+    const monthlyInterest = Math.round((loanAmount * (interestRate / 100)) / 12);
+    const officialPerPyeong = data.officialData?.vworldLandInfo?.officialLandPricePerPyeongManwon;
+    const marketPerPyeong = data.officialData?.landAvgPerPyeongManwon;
+    const ratio =
+      officialPerPyeong && marketPerPyeong
+        ? Number((marketPerPyeong / officialPerPyeong).toFixed(1))
+        : null;
+
+    return {
+      loanAmount,
+      acqTax,
+      requiredCash,
+      monthlyInterest,
+      ratio,
+      isCashEnough: cashManwon >= requiredCash,
+    };
+  }, [purchasePrice, ltvPercent, isFarmland, interestRate, data.officialData, cashManwon]);
+
+  if (assetType === 'land') {
+    return (
+      <section className="rounded-3xl border border-sky-200/80 bg-white p-4 sm:p-6 shadow-[0_6px_24px_rgba(2,132,199,0.06)] space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Landmark className="h-5 w-5 text-sky-600" />
+            <div>
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                개인 토지 매입 · 취득세 · 대출 계산기
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                농지/일반 지목별 취득세와 토지담보대출(LTV)을 바로 계산합니다
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsFarmland((v) => !v)}
+            className={`rounded-full border px-3 py-1 text-[11px] font-extrabold transition ${
+              isFarmland
+                ? 'border-sky-600 bg-sky-600 text-white'
+                : 'border-slate-200 bg-slate-50 text-slate-600'
+            }`}
+          >
+            {isFarmland ? '지목: 농지 (취득세 3.4%)' : '지목: 대지·임야 (취득세 4.6%)'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+          <div className="space-y-1">
+            <div className="flex justify-between text-xs font-bold text-slate-700">
+              <span>토지 매입가</span>
+              <span className="text-sky-700 font-extrabold tabular-nums">
+                {formatMoney(purchasePrice)}원
+              </span>
+            </div>
+            <input
+              type="range"
+              min={5000}
+              max={150000}
+              step={1000}
+              value={purchasePrice}
+              onChange={(e) => setPurchasePrice(Number(e.target.value))}
+              className="w-full range-sky"
+            />
+          </div>
+          <div className="space-y-1">
+            <div className="flex justify-between text-xs font-bold text-slate-700">
+              <span>토지 대출 (LTV)</span>
+              <span className="text-sky-700 font-extrabold tabular-nums">{ltvPercent}%</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={60}
+              step={5}
+              value={ltvPercent}
+              onChange={(e) => setLtvPercent(Number(e.target.value))}
+              className="w-full range-sky"
+            />
+          </div>
+          <div className="space-y-1">
+            <div className="flex justify-between text-xs font-bold text-slate-700">
+              <span>예상 대출금리</span>
+              <span className="text-sky-700 font-extrabold tabular-nums">
+                연 {interestRate.toFixed(1)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={3.2}
+              max={6.5}
+              step={0.1}
+              value={interestRate}
+              onChange={(e) => setInterestRate(Number(e.target.value))}
+              className="w-full range-sky"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+          <div className="rounded-2xl border border-sky-100 bg-sky-50/60 p-3">
+            <span className="block text-[10px] font-bold text-slate-500">예상 토지대출</span>
+            <span className="text-sm font-black text-sky-700 tabular-nums">
+              {formatMoney(landCalc.loanAmount)}원
+            </span>
+          </div>
+          <div className="rounded-2xl border border-sky-100 bg-sky-50/60 p-3">
+            <span className="block text-[10px] font-bold text-slate-500">예상 취득세</span>
+            <span className="text-sm font-black text-slate-900 tabular-nums">
+              {formatMoney(landCalc.acqTax)}원
+            </span>
+          </div>
+          <div className="rounded-2xl border border-sky-100 bg-sky-50/60 p-3">
+            <span className="block text-[10px] font-bold text-slate-500">실제 필요 현금</span>
+            <span className="text-sm font-black text-indigo-700 tabular-nums">
+              {formatMoney(landCalc.requiredCash)}원
+            </span>
+          </div>
+          <div className="rounded-2xl border border-sky-100 bg-sky-50/60 p-3">
+            <span className="block text-[10px] font-bold text-slate-500">월 이자 부담</span>
+            <span className="text-sm font-black text-slate-900 tabular-nums">
+              월 {landCalc.monthlyInterest.toLocaleString('ko-KR')}만
+            </span>
+          </div>
+        </div>
+
+        <div
+          className={`rounded-2xl border p-3.5 space-y-1 ${
+            landCalc.isCashEnough
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              : 'border-amber-200 bg-amber-50 text-amber-900'
+          }`}
+        >
+          <p className="text-xs sm:text-sm font-extrabold flex items-center gap-1.5">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            {landCalc.isCashEnough
+              ? `보유 현금(${formatMoney(cashManwon)}원)으로 취득세 포함 매입 가능해요`
+              : `보유 현금보다 약 ${formatMoney(landCalc.requiredCash - cashManwon)}원 부족해요`}
+          </p>
+          <p className="text-xs opacity-90">
+            {landCalc.ratio
+              ? `이 지역 평균 토지 실거래가는 공시지가 대비 약 ${landCalc.ratio}배 수준입니다. 맹지(도로 미접촉) 및 농지취득자격 여부를 꼭 함께 확인하세요.`
+              : '토지는 환금성이 낮으므로 4m 이상 도로 접도 여부와 건축 가능 용도지역을 확인한 뒤 매입하세요.'}
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="rounded-3xl border border-sky-200/80 bg-white p-4 sm:p-6 shadow-[0_6px_24px_rgba(2,132,199,0.06)] space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Calculator className="h-5 w-5 text-sky-600" />
+          <div>
+            <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+              {assetType === 'commercial'
+                ? '상가 임대수익률 · 대출이자(RTI) · 공실 계산기'
+                : assetType === 'officetel'
+                ? '오피스텔 임대수익률 · 실투자금 계산기'
+                : '단독·다가구 월세수익 · 대출 계산기'}
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              {transactionType === 'presale'
+                ? '분양가와 예상 월세를 넣어 고분양가 여부와 실제 수익률을 검증하세요'
+                : '매입가와 보증금·월세를 조절해 세후 순수익률과 공실 버팀력을 확인하세요'}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+        <div className="space-y-1">
+          <div className="flex justify-between text-xs font-bold text-slate-700">
+            <span>{transactionType === 'presale' ? '분양가' : '매입가'}</span>
+            <span className="text-sky-700 font-extrabold tabular-nums">
+              {formatMoney(purchasePrice)}원
+            </span>
+          </div>
+          <input
+            type="range"
+            min={10000}
+            max={200000}
+            step={1000}
+            value={purchasePrice}
+            onChange={(e) => setPurchasePrice(Number(e.target.value))}
+            className="w-full range-sky"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex justify-between text-xs font-bold text-slate-700">
+            <span>예상 보증금</span>
+            <span className="text-sky-700 font-extrabold tabular-nums">
+              {formatMoney(deposit)}원
+            </span>
+          </div>
+          <input
+            type="range"
+            min={500}
+            max={30000}
+            step={500}
+            value={deposit}
+            onChange={(e) => setDeposit(Number(e.target.value))}
+            className="w-full range-sky"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex justify-between text-xs font-bold text-slate-700">
+            <span>예상 월세</span>
+            <span className="text-sky-700 font-extrabold tabular-nums">
+              월 {monthlyRent.toLocaleString('ko-KR')}만
+            </span>
+          </div>
+          <input
+            type="range"
+            min={40}
+            max={800}
+            step={10}
+            value={monthlyRent}
+            onChange={(e) => setMonthlyRent(Number(e.target.value))}
+            className="w-full range-sky"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex justify-between text-xs font-bold text-slate-700">
+            <span>대출(LTV {ltvPercent}%) / 금리</span>
+            <span className="text-sky-700 font-extrabold tabular-nums">
+              {interestRate.toFixed(1)}%
+            </span>
+          </div>
+          <div className="flex gap-2">
+            <input
+              type="range"
+              min={0}
+              max={70}
+              step={5}
+              value={ltvPercent}
+              onChange={(e) => setLtvPercent(Number(e.target.value))}
+              className="w-1/2 range-sky"
+            />
+            <input
+              type="range"
+              min={3.0}
+              max={6.5}
+              step={0.1}
+              value={interestRate}
+              onChange={(e) => setInterestRate(Number(e.target.value))}
+              className="w-1/2 range-sky"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+        <div className="rounded-2xl border border-sky-100 bg-sky-50/60 p-3">
+          <span className="block text-[10px] font-bold text-slate-500">총 임대수익률</span>
+          <span className="text-base font-black text-sky-700 tabular-nums">
+            연 {yieldCalc.grossYield}%
+          </span>
+        </div>
+        <div className="rounded-2xl border border-sky-100 bg-sky-50/60 p-3">
+          <span className="block text-[10px] font-bold text-slate-500">이자 차감 순수익률</span>
+          <span
+            className={`text-base font-black tabular-nums ${
+              yieldCalc.netYield >= 4.5 ? 'text-emerald-700' : 'text-amber-700'
+            }`}
+          >
+            연 {yieldCalc.netYield}%
+          </span>
+        </div>
+        <div className="rounded-2xl border border-sky-100 bg-sky-50/60 p-3">
+          <span className="block text-[10px] font-bold text-slate-500">매달 남는 돈(세전)</span>
+          <span className="text-base font-black text-slate-900 tabular-nums">
+            월 {yieldCalc.monthlyNetCash.toLocaleString('ko-KR')}만
+          </span>
+        </div>
+        <div className="rounded-2xl border border-sky-100 bg-sky-50/60 p-3">
+          <span className="block text-[10px] font-bold text-slate-500">실제 필요 현금</span>
+          <span className="text-base font-black text-indigo-700 tabular-nums">
+            {formatMoney(yieldCalc.actualCashNeeded)}원
+          </span>
+        </div>
+      </div>
+
+      <div
+        className={`rounded-2xl border p-3.5 space-y-1 ${
+          yieldCalc.netYield >= 4.5 && yieldCalc.rtiRatio >= 1.5
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            : 'border-amber-200 bg-amber-50 text-amber-900'
+        }`}
+      >
+        <p className="text-xs sm:text-sm font-extrabold flex items-center gap-1.5">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          {yieldCalc.netYield >= 4.5
+            ? `레버리지 순수익률 연 ${yieldCalc.netYield}%로 양호한 수익 구간입니다`
+            : `이자 차감 순수익률이 연 ${yieldCalc.netYield}%로 낮아 분양·매입가 네고가 필요합니다`}
+        </p>
+        <p className="text-xs opacity-90">
+          예상 대출 {formatMoney(yieldCalc.loanAmount)}원(월 이자 {yieldCalc.monthlyInterest}만 원) ·
+          공실 3개월 버팀 비용 약 {yieldCalc.vacancy3MonthCost.toLocaleString('ko-KR')}만 원
+          {assetType === 'commercial' ? ` · 임대업 이자상환비율(RTI) ${yieldCalc.rtiRatio}배` : ''}
+        </p>
+      </div>
+
+      <p className="flex items-center gap-1 text-[11px] text-slate-500">
+        <Info className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+        취득세 4.6%(약 {formatMoney(yieldCalc.acqTax)}원) 포함 기준이며, 관리비·부가세·공실 기간을 보수적으로 감안하세요.
+      </p>
+    </section>
+  );
+}

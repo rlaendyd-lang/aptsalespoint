@@ -4,7 +4,7 @@ import { RegionAnalysisResult } from '@/types/analysis';
  * 현재 보수적 정밀 채점 엔진 버전
  * - 채점 기준 개편 시 이 버전을 올리면 구버전 캐시·관심저장함 데이터도 자동으로 재보정/재분석됩니다.
  */
-export const SCORING_MODEL_VERSION = '2026-12-conservative-v3';
+export const SCORING_MODEL_VERSION = '2026-12-conservative-v4';
 
 /**
  * 과거 10년 실데이터(청약홈 56,614건·13,728개 주택형 백테스트 통계) 기반 초정밀 보수적 점수 보정 모듈.
@@ -89,6 +89,7 @@ export interface ScoreConfidenceResult {
  */
 export function evaluateScoreConfidence(data: RegionAnalysisResult): ScoreConfidenceResult {
   const off = data.officialData;
+  const pType = data.propertyType || 'apt_large';
   const hasRealTrade =
     (off?.aptTradeCount ?? 0) > 0 || (off?.landAvgPerPyeongManwon ?? 0) > 0;
   const hasVworld =
@@ -105,8 +106,18 @@ export function evaluateScoreConfidence(data: RegionAnalysisResult): ScoreConfid
     Boolean(data.schoolCapacity) &&
     (typeof data.schoolCapacity?.academyAccessScore === 'number' ||
       Boolean(data.schoolCapacity?.note));
+  const hasLandOrPriceRatio =
+    typeof off?.vworldLandInfo?.officialLandPricePerPyeongManwon === 'number' ||
+    typeof off?.jeonseRatioPercent === 'number' ||
+    typeof off?.futureIndicators?.populationChangePercent === 'number';
 
-  const checks = [hasRealTrade, hasVworld, hasFutureOrSub, hasAuction, hasSchool];
+  // 상가·오피스텔·빌라·단독·토지는 학군 대신 해당 유형 실측 지표(전세가율/공시지가/인구)로 5대 축 검증
+  const fifthCheck =
+    pType === 'apt_large' || pType === 'apt_small'
+      ? hasSchool
+      : hasLandOrPriceRatio || hasSchool;
+
+  const checks = [hasRealTrade, hasVworld, hasFutureOrSub, hasAuction, fifthCheck];
   const measuredCount = checks.filter(Boolean).length;
   const confidencePercent = Math.min(98, Math.round(40 + measuredCount * 11.5));
 
@@ -173,7 +184,15 @@ export function recalibrateRegionAnalysis(data: RegionAnalysisResult): RegionAna
   const pType = data.propertyType || 'apt_large';
   const isMetro = /서울|경기|인천/.test(data.region || '');
   const courtWarnThreshold =
-    pType === 'villa' || pType === 'officetel' ? 75 : isMetro ? 80 : 68;
+    pType === 'villa' || pType === 'officetel'
+      ? 75
+      : pType === 'commercial'
+      ? 65
+      : pType === 'house' || pType === 'land'
+      ? 60
+      : isMetro
+      ? 80
+      : 68;
   const courtLow = typeof courtRate === 'number' && courtRate > 0 && courtRate < courtWarnThreshold;
 
   const hasNegativeWarning = unsoldIncreasing || oversupply || minBidLow || courtLow;

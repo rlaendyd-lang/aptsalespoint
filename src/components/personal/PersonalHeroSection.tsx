@@ -3,11 +3,16 @@
 import { useMemo } from 'react';
 import { ArrowRight, Compass, HeartHandshake, MapPin, ShieldCheck, Wallet } from 'lucide-react';
 import {
+  getPersonalAssetMeta,
   PERSONAL_LIFESTYLES,
   PersonalLifestyleId,
+  TRANSACTION_TYPES,
 } from '@/lib/propertyTypes';
+import { PersonalAssetType, TransactionType } from '@/types/analysis';
 
 interface PersonalHeroSectionProps {
+  assetType: PersonalAssetType;
+  transactionType: TransactionType;
   lifestyleId: PersonalLifestyleId;
   onSelectLifestyle: (id: PersonalLifestyleId) => void;
   annualIncomeManwon: number;
@@ -38,6 +43,8 @@ function formatKoreanMoney(manwon: number): string {
  * - 시행사 용어(지번·사업성·개발후보지)를 완전히 배제하고 내 상황·예산·맞춤 동네 찾기로 구성합니다.
  */
 export default function PersonalHeroSection({
+  assetType,
+  transactionType,
   lifestyleId,
   onSelectLifestyle,
   annualIncomeManwon,
@@ -47,6 +54,13 @@ export default function PersonalHeroSection({
   onOpenRecommend,
   onQuickSearch,
 }: PersonalHeroSectionProps) {
+  const assetMeta = getPersonalAssetMeta(assetType);
+  const txMeta =
+    TRANSACTION_TYPES.find((t) => t.id === transactionType) || TRANSACTION_TYPES[0];
+  const txLabel =
+    assetType === 'commercial' && transactionType === 'rent'
+      ? txMeta.commercialLabel || '임대·월세'
+      : txMeta.label;
   const estimatedBudget = useMemo(() => {
     // 연봉 기준 보수적 주담대 한도(DSR 40%, 30년 만기, 금리 4.0% 가정 약 5.2배) + 보유 현금
     const maxLoan = Math.round(annualIncomeManwon * 5.2);
@@ -63,13 +77,23 @@ export default function PersonalHeroSection({
         <div className="space-y-2 max-w-xl">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-3 py-1 text-[11px] font-extrabold text-sky-700">
             <HeartHandshake className="h-3.5 w-3.5" />
-            내 집 마련 · 전월세 안전 · 학군 실거주 가이드
+            {assetMeta.emoji} {assetMeta.label} · {txLabel} 맞춤 가이드
           </span>
           <h2 className="text-xl sm:text-2xl font-black text-slate-900 leading-snug">
-            어느 동네로 이사·내집마련을 알아보세요?
+            {assetType === 'apt'
+              ? '어느 동네로 이사·내집마련을 알아보세요?'
+              : assetType === 'commercial'
+              ? '어느 상권의 상가 분양·매입을 알아보세요?'
+              : assetType === 'land'
+              ? '어느 지역의 토지 매입을 알아보세요?'
+              : `어느 동네의 ${assetMeta.label} ${txLabel}을 알아보세요?`}
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            어려운 건축·분양 용어 대신 <strong className="text-sky-700">전세 안전·실거래 시세·내 대출 한도·학군·5~10년 뒤 변화</strong>까지 한눈에 확인하세요.
+            {assetType === 'commercial'
+              ? '고분양가 거품·공실 위험·임대수익률(캡레이트)·대출(RTI)까지 꼼꼼히 따져드립니다.'
+              : assetType === 'land'
+              ? '맹지·개발제한(그린벨트)·농지/임야 전용·공시지가 대비 급매 여부까지 바로 확인하세요.'
+              : '전세 안전·실거래 시세·내 대출/수익률·5~10년 뒤 변화까지 한눈에 확인하세요.'}
           </p>
         </div>
 
@@ -80,37 +104,55 @@ export default function PersonalHeroSection({
         />
       </div>
 
-      {/* 1. 내 상황 선택 (개인 전용 6대 라이프스타일) */}
-      <div className="space-y-2">
-        <span className="block text-xs font-extrabold text-slate-800">
-          1. 지금 나의 주거 상황은 무엇인가요?
-        </span>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {PERSONAL_LIFESTYLES.map((item) => {
-            const active = lifestyleId === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSelectLifestyle(item.id)}
-                className={`text-left rounded-2xl border p-3 transition active:scale-[0.99] ${
-                  active
-                    ? 'border-2 border-sky-600 bg-white shadow-sm ring-2 ring-sky-500/15'
-                    : 'border-slate-200 bg-white/80 hover:border-sky-300'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-slate-900">
-                  <span>{item.emoji}</span>
-                  <span className="truncate">{item.shortLabel}</span>
-                </div>
-                <p className="mt-0.5 text-[11px] text-slate-500 line-clamp-1">
-                  {item.subtitle}
-                </p>
-              </button>
-            );
-          })}
+      {/* 1. 선택 유형별 상황/관심사 */}
+      {assetType === 'apt' ? (
+        <div className="space-y-2">
+          <span className="block text-xs font-extrabold text-slate-800">
+            1. 지금 나의 주거 상황은 무엇인가요?
+          </span>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {PERSONAL_LIFESTYLES.map((item) => {
+              const active = lifestyleId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectLifestyle(item.id)}
+                  className={`text-left rounded-2xl border p-3 transition active:scale-[0.99] ${
+                    active
+                      ? 'border-2 border-sky-600 bg-white shadow-sm ring-2 ring-sky-500/15'
+                      : 'border-slate-200 bg-white/80 hover:border-sky-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-slate-900">
+                    <span>{item.emoji}</span>
+                    <span className="truncate">{item.shortLabel}</span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-slate-500 line-clamp-1">
+                    {item.subtitle}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="space-y-2">
+          <span className="block text-xs font-extrabold text-slate-800">
+            1. {assetMeta.label}({txLabel}) 핵심 점검 포인트
+          </span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {assetMeta.focusChips.map((chip) => (
+              <div
+                key={chip}
+                className="rounded-2xl border border-sky-200 bg-white/90 px-3 py-2.5 text-xs font-extrabold text-sky-900 shadow-sm"
+              >
+                ✓ {chip}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 2. 내 예산 빠른 계산 바 */}
       <div className="rounded-2xl border border-sky-200/80 bg-white p-4 space-y-3">
@@ -171,7 +213,9 @@ export default function PersonalHeroSection({
           className="w-full min-h-[52px] inline-flex items-center justify-center gap-2 rounded-2xl bg-sky-600 px-5 py-3 text-sm sm:text-base font-extrabold text-white shadow-md hover:bg-sky-500 active:scale-[0.99] transition"
         >
           <Compass className="h-5 w-5" />
-          <span>내 상황·예산 맞춤 살기 좋은 동네 TOP 5 찾기</span>
+          <span>
+            내 예산·조건 맞춤 {assetMeta.label} 유망 동네 TOP 5 찾기
+          </span>
           <ArrowRight className="h-4 w-4" />
         </button>
 

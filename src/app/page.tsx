@@ -32,6 +32,7 @@ import ModeSelectorModal, { type UserMode } from '@/components/ModeSelectorModal
 import MonitoringReportModal from '@/components/MonitoringReportModal';
 import MyManagementTab from '@/components/MyManagementTab';
 import PersonalLifestyleCard from '@/components/PersonalLifestyleCard';
+import PersonalAssetScorecard from '@/components/personal/PersonalAssetScorecard';
 import PersonalBudgetLoanCard from '@/components/personal/PersonalBudgetLoanCard';
 import PersonalHeroSection from '@/components/personal/PersonalHeroSection';
 import PersonalPresaleRadarCard from '@/components/personal/PersonalPresaleRadarCard';
@@ -39,6 +40,7 @@ import PersonalRecommendModal from '@/components/personal/PersonalRecommendModal
 import PersonalSafetyCard from '@/components/personal/PersonalSafetyCard';
 import PersonalSubscriptionCard from '@/components/personal/PersonalSubscriptionCard';
 import PersonalSunlightViewer from '@/components/personal/PersonalSunlightViewer';
+import PersonalYieldCalculatorCard from '@/components/personal/PersonalYieldCalculatorCard';
 import PromoSplashModal from '@/components/PromoSplashModal';
 import RecommendSitesModal from '@/components/RecommendSitesModal';
 import RegionSearchBar from '@/components/RegionSearchBar';
@@ -55,11 +57,13 @@ import { buildBaselineDailySnapshots, createTodaySnapshot } from '@/lib/reportGe
 import { generateRegionReportPdfFile } from '@/lib/pdfReportGenerator';
 import { recalibrateRegionAnalysis, SCORING_MODEL_VERSION } from '@/lib/precisionScoring';
 import {
+  getPersonalAssetMeta,
   getPersonalLifestyleMeta,
   getPropertyTypeMeta,
-  PERSONAL_LIFESTYLES,
+  PERSONAL_ASSETS,
   PersonalLifestyleId,
   PROPERTY_TYPES,
+  TRANSACTION_TYPES,
 } from '@/lib/propertyTypes';
 import {
   DEFAULT_PROJECT_OPTIONS,
@@ -75,9 +79,11 @@ import {
 import {
   DailySnapshot,
   HistoryPoint,
+  PersonalAssetType,
   ProjectOptionConfig,
   PropertyType,
   RegionAnalysisResult,
+  TransactionType,
   WeightConfig,
 } from '@/types/analysis';
 
@@ -125,6 +131,8 @@ export default function HomePage() {
   const [activeChapter, setActiveChapter] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
   const [chapter4Tab, setChapter4Tab] = useState<'map' | 'massing' | 'sim'>('map');
   const [userMode, setUserMode] = useState<UserMode>('pro');
+  const [assetType, setAssetType] = useState<PersonalAssetType>('apt');
+  const [transactionType, setTransactionType] = useState<TransactionType>('presale');
   const [lifestyleId, setLifestyleId] = useState<PersonalLifestyleId>('first_home');
   const [annualIncomeManwon, setAnnualIncomeManwon] = useState<number>(7500);
   const [cashManwon, setCashManwon] = useState<number>(20000);
@@ -707,88 +715,128 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* ①-1 유형 선택 바 (개인 모드: 6대 라이프스타일 / 기업 모드: 9대 부동산 유형) */}
+            {/* ①-1 유형 선택 바 (개인 모드: 거래방식 × 6대 부동산 / 기업 모드: 9대 부동산 유형) */}
+            {userMode === 'personal' ? (
+              <div className="rounded-2xl border border-sky-200/80 bg-white px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_4px_16px_rgba(2,132,199,0.06)] space-y-2">
+                {/* 1행: 거래 방식 (분양·청약 / 매매·매입 / 전월세) */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex rounded-xl bg-slate-100 p-0.5 gap-0.5">
+                    {TRANSACTION_TYPES.map((tx) => {
+                      const allowed =
+                        getPersonalAssetMeta(assetType).allowedTransactions.includes(tx.id);
+                      const active = transactionType === tx.id;
+                      const label =
+                        assetType === 'commercial' && tx.id === 'rent'
+                          ? tx.commercialLabel || tx.label
+                          : tx.label;
+                      return (
+                        <button
+                          key={tx.id}
+                          type="button"
+                          disabled={!allowed || isLoading}
+                          onClick={() => setTransactionType(tx.id)}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                            active
+                              ? 'bg-sky-600 text-white shadow-sm'
+                              : !allowed
+                              ? 'text-slate-300 cursor-not-allowed'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="hidden sm:inline text-[11px] font-semibold text-sky-700 truncate">
+                    {getPersonalAssetMeta(assetType).subtitle}
+                  </span>
+                </div>
+
+                {/* 2행: 6대 부동산 유형 (아파트 / 오피스텔 / 빌라 / 상가 / 단독 / 토지) */}
+                <div className="relative">
+                  <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pr-6">
+                    {PERSONAL_ASSETS.map((asset) => {
+                      const active = assetType === asset.id;
+                      return (
+                        <button
+                          key={asset.id}
+                          type="button"
+                          disabled={isLoading}
+                          onClick={() => {
+                            setAssetType(asset.id);
+                            setPropertyType(asset.mappedPropertyType);
+                            if (!asset.allowedTransactions.includes(transactionType)) {
+                              setTransactionType(asset.allowedTransactions[0]);
+                            }
+                            if (currentData) {
+                              handleSearch(
+                                currentData.region,
+                                false,
+                                currentData.lotAddress || '',
+                                undefined,
+                                asset.mappedPropertyType
+                              );
+                            }
+                          }}
+                          className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
+                            active
+                              ? 'border-sky-600 bg-sky-600 text-white font-extrabold shadow-sm'
+                              : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-sky-300'
+                          } disabled:opacity-50`}
+                        >
+                          {asset.emoji} {asset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-white to-transparent" />
+                </div>
+              </div>
+            ) : (
             <div className="rounded-2xl border border-slate-200/80 bg-white px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)] space-y-1.5">
               <div className="hidden sm:flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-slate-500 shrink-0">
-                  {userMode === 'personal' ? '내 상황' : '유형'}
-                </span>
-                <span
-                  className={`text-[11px] font-semibold truncate ${
-                    userMode === 'personal' ? 'text-sky-700' : 'text-emerald-700'
-                  }`}
-                >
-                  {userMode === 'personal'
-                    ? `${getPersonalLifestyleMeta(lifestyleId).subtitle} · ${getPersonalLifestyleMeta(lifestyleId).loanHint}`
-                    : getPropertyTypeMeta(propertyType).description}
+                <span className="text-[11px] font-bold text-slate-500 shrink-0">유형</span>
+                <span className="text-[11px] font-semibold truncate text-emerald-700">
+                  {getPropertyTypeMeta(propertyType).description}
                 </span>
               </div>
               <div className="relative">
                 <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pr-6">
-                  {userMode === 'personal'
-                    ? PERSONAL_LIFESTYLES.map((ls) => {
-                        const active = lifestyleId === ls.id;
-                        return (
-                          <button
-                            key={ls.id}
-                            type="button"
-                            disabled={isLoading}
-                            onClick={() => {
-                              setLifestyleId(ls.id);
-                              setPropertyType(ls.mappedPropertyType);
-                              if (currentData) {
-                                handleSearch(
-                                  currentData.region,
-                                  false,
-                                  '',
-                                  undefined,
-                                  ls.mappedPropertyType
-                                );
-                              }
-                            }}
-                            className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
-                              active
-                                ? 'border-sky-600 bg-sky-600 text-white font-extrabold shadow-sm'
-                                : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-sky-300'
-                            } disabled:opacity-50`}
-                          >
-                            {ls.emoji} {ls.shortLabel}
-                          </button>
-                        );
-                      })
-                    : PROPERTY_TYPES.map((pt) => {
-                        const active = propertyType === pt.id;
-                        return (
-                          <button
-                            key={pt.id}
-                            type="button"
-                            disabled={isLoading}
-                            onClick={() => {
-                              setPropertyType(pt.id);
-                              if (currentData) {
-                                handleSearch(
-                                  currentData.region,
-                                  false,
-                                  currentData.lotAddress || '',
-                                  undefined,
-                                  pt.id
-                                );
-                              }
-                            }}
-                            className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
-                              active
-                                ? 'border-emerald-600 bg-emerald-600 text-white font-extrabold shadow-sm'
-                                : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
-                            } disabled:opacity-50`}
-                          >
-                            {pt.shortLabel}
-                          </button>
-                        );
-                      })}
+                  {PROPERTY_TYPES.map((pt) => {
+                    const active = propertyType === pt.id;
+                    return (
+                      <button
+                        key={pt.id}
+                        type="button"
+                        disabled={isLoading}
+                        onClick={() => {
+                          setPropertyType(pt.id);
+                          if (currentData) {
+                            handleSearch(
+                              currentData.region,
+                              false,
+                              currentData.lotAddress || '',
+                              undefined,
+                              pt.id
+                            );
+                          }
+                        }}
+                        className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
+                          active
+                            ? 'border-emerald-600 bg-emerald-600 text-white font-extrabold shadow-sm'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
+                        } disabled:opacity-50`}
+                      >
+                        {pt.shortLabel}
+                      </button>
+                    );
+                  })}
                 </div>
                 <div className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-white to-transparent" />
               </div>
             </div>
+            )}
 
         {/* 에러 알림 배너 + 재시도 버튼 */}
         {errorMessage && (
@@ -839,25 +887,57 @@ export default function HomePage() {
                 },
                 {
                   id: 2 as const,
-                  title: '학군·생활',
-                  mobileTitle: '학군·생활',
-                  sub: '학교 · 편의',
+                  title: assetType === 'commercial' || assetType === 'land' ? '입지·상권' : '학군·생활',
+                  mobileTitle: assetType === 'commercial' || assetType === 'land' ? '입지·상권' : '학군·생활',
+                  sub: assetType === 'commercial' || assetType === 'land' ? '유동 · 규제' : '학교 · 편의',
                   icon: FileText,
                   badgeCount: 0,
                 },
                 {
                   id: 3 as const,
-                  title: '집값·대출',
-                  mobileTitle: '집값·대출',
-                  sub: '시세 · 한도',
+                  title:
+                    assetType === 'officetel' ||
+                    assetType === 'commercial' ||
+                    assetType === 'house' ||
+                    assetType === 'land'
+                      ? '수익·대출'
+                      : '집값·대출',
+                  mobileTitle:
+                    assetType === 'officetel' ||
+                    assetType === 'commercial' ||
+                    assetType === 'house' ||
+                    assetType === 'land'
+                      ? '수익·대출'
+                      : '집값·대출',
+                  sub:
+                    assetType === 'land'
+                      ? '취득세 · 급매'
+                      : assetType === 'commercial' || assetType === 'officetel'
+                      ? '수익률 · RTI'
+                      : '시세 · 한도',
                   icon: Building2,
                   badgeCount: 0,
                 },
                 {
                   id: 6 as const,
-                  title: '청약·특공',
-                  mobileTitle: '청약·특공',
-                  sub: '가점 · 줍줍',
+                  title:
+                    transactionType === 'presale'
+                      ? '청약·분양'
+                      : transactionType === 'purchase'
+                      ? '매물·체크'
+                      : '전세·안전',
+                  mobileTitle:
+                    transactionType === 'presale'
+                      ? '청약·분양'
+                      : transactionType === 'purchase'
+                      ? '매물·체크'
+                      : '전세·안전',
+                  sub:
+                    transactionType === 'presale'
+                      ? '가점 · 줍줍'
+                      : transactionType === 'purchase'
+                      ? '등기 · 급매'
+                      : '보증 · 깡통',
                   icon: Compass,
                   badgeCount: 0,
                 },
@@ -942,6 +1022,8 @@ export default function HomePage() {
         ) : !currentData && activeChapter !== 5 && activeChapter !== 6 ? (
           userMode === 'personal' ? (
             <PersonalHeroSection
+              assetType={assetType}
+              transactionType={transactionType}
               lifestyleId={lifestyleId}
               onSelectLifestyle={(id) => {
                 setLifestyleId(id);
@@ -953,7 +1035,7 @@ export default function HomePage() {
               onChangeCash={setCashManwon}
               onOpenRecommend={() => setIsRecommendOpen(true)}
               onQuickSearch={(region) => {
-                const mapped = getPersonalLifestyleMeta(lifestyleId).mappedPropertyType;
+                const mapped = getPersonalAssetMeta(assetType).mappedPropertyType;
                 setPropertyType(mapped);
                 handleSearch(region, false, '', undefined, mapped);
               }}
@@ -1121,11 +1203,20 @@ export default function HomePage() {
                 />
                 {userMode === 'personal' && (
                   <>
-                    <PersonalSafetyCard data={currentData} />
-                    <PersonalLifestyleCard
+                    <PersonalAssetScorecard
                       data={currentData}
-                      initialPriority={getPersonalLifestyleMeta(lifestyleId).priorityKey}
+                      assetType={assetType}
+                      transactionType={transactionType}
                     />
+                    {(assetType === 'apt' || assetType === 'villa') && (
+                      <PersonalSafetyCard data={currentData} />
+                    )}
+                    {assetType === 'apt' && (
+                      <PersonalLifestyleCard
+                        data={currentData}
+                        initialPriority={getPersonalLifestyleMeta(lifestyleId).priorityKey}
+                      />
+                    )}
                   </>
                 )}
               </div>
@@ -1140,13 +1231,25 @@ export default function HomePage() {
             {activeChapter === 3 && currentData && (
               userMode === 'personal' ? (
                 <div className="space-y-3">
-                  <PersonalBudgetLoanCard
-                    data={currentData}
-                    annualIncomeManwon={annualIncomeManwon}
-                    cashManwon={cashManwon}
-                    onChangeIncome={setAnnualIncomeManwon}
-                    onChangeCash={setCashManwon}
-                  />
+                  {assetType === 'officetel' ||
+                  assetType === 'commercial' ||
+                  assetType === 'house' ||
+                  assetType === 'land' ? (
+                    <PersonalYieldCalculatorCard
+                      data={currentData}
+                      assetType={assetType}
+                      transactionType={transactionType}
+                      cashManwon={cashManwon}
+                    />
+                  ) : (
+                    <PersonalBudgetLoanCard
+                      data={currentData}
+                      annualIncomeManwon={annualIncomeManwon}
+                      cashManwon={cashManwon}
+                      onChangeIncome={setAnnualIncomeManwon}
+                      onChangeCash={setCashManwon}
+                    />
+                  )}
                   <InteractiveSimulator
                     data={currentData}
                     simulatedTotal={simulation.totalScore}
@@ -1314,29 +1417,40 @@ export default function HomePage() {
               )
             )}
 
-            {/* 6장: 개인용 전용 독립 '청약·특공' 탭 (동네 검색 전/후 모두 바로 사용 가능) */}
+            {/* 6장: 개인용 독립 '청약·분양 / 매물·체크 / 전세·안전' 탭 */}
             {userMode === 'personal' && activeChapter === 6 && (
               <div className="space-y-4">
-                <PersonalSubscriptionCard
-                  data={currentData}
-                  profile={subscriptionProfile}
-                  onChangeProfile={setSubscriptionProfile}
-                  onOpenRecommendWithSubscription={(summaryText) => {
-                    setSubscriptionFocusHint(summaryText);
-                    setIsRecommendOpen(true);
-                  }}
-                />
-                <PersonalPresaleRadarCard
-                  currentRegion={currentData?.region}
-                  profile={subscriptionProfile}
-                  annualIncomeManwon={annualIncomeManwon}
-                  cashManwon={cashManwon}
-                  onSelectRegionForAnalysis={(region) => {
-                    const mapped = getPersonalLifestyleMeta(lifestyleId).mappedPropertyType;
-                    setPropertyType(mapped);
-                    handleSearch(region, false, '', undefined, mapped);
-                  }}
-                />
+                {assetType === 'apt' && transactionType === 'presale' && (
+                  <PersonalSubscriptionCard
+                    data={currentData}
+                    profile={subscriptionProfile}
+                    onChangeProfile={setSubscriptionProfile}
+                    onOpenRecommendWithSubscription={(summaryText) => {
+                      setSubscriptionFocusHint(summaryText);
+                      setIsRecommendOpen(true);
+                    }}
+                  />
+                )}
+                {currentData && (
+                  <PersonalAssetScorecard
+                    data={currentData}
+                    assetType={assetType}
+                    transactionType={transactionType}
+                  />
+                )}
+                {transactionType !== 'rent' && (
+                  <PersonalPresaleRadarCard
+                    currentRegion={currentData?.region}
+                    profile={subscriptionProfile}
+                    annualIncomeManwon={annualIncomeManwon}
+                    cashManwon={cashManwon}
+                    onSelectRegionForAnalysis={(region) => {
+                      const mapped = getPersonalAssetMeta(assetType).mappedPropertyType;
+                      setPropertyType(mapped);
+                      handleSearch(region, false, '', undefined, mapped);
+                    }}
+                  />
+                )}
               </div>
             )}
 
@@ -1492,13 +1606,15 @@ export default function HomePage() {
       {userMode === 'personal' ? (
         <PersonalRecommendModal
           isOpen={isRecommendOpen}
-          lifestyleId={lifestyleId}
+          assetType={assetType}
+          transactionType={transactionType}
           subscriptionFocusHint={subscriptionFocusHint}
           budgetManwon={cashManwon + Math.round(annualIncomeManwon * 5.2)}
-          onSelectLifestyle={(id) => {
-            setLifestyleId(id);
-            setPropertyType(getPersonalLifestyleMeta(id).mappedPropertyType);
+          onSelectAssetType={(id) => {
+            setAssetType(id);
+            setPropertyType(getPersonalAssetMeta(id).mappedPropertyType);
           }}
+          onSelectTransactionType={(tx) => setTransactionType(tx)}
           onClose={() => {
             setIsRecommendOpen(false);
             setSubscriptionFocusHint(null);

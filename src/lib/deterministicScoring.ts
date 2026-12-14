@@ -107,7 +107,12 @@ export function evaluateNearbyInfrastructureDelta(
         `[공장·물류 교통] 브이월드 실측 ${icFacility.name} ${icFacility.distanceMeters}m (물류 IC 3km 이내 +2점)`
       );
     }
-  } else if (propertyType === 'apt_small' || propertyType === 'villa') {
+  } else if (
+    propertyType === 'apt_small' ||
+    propertyType === 'villa' ||
+    propertyType === 'officetel' ||
+    propertyType === 'commercial'
+  ) {
     if (transit && transit.distanceMeters <= 500) {
       locDelta += 2;
       notes.push(
