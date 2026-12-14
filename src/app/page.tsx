@@ -31,6 +31,7 @@ import MassingPlanner from '@/components/MassingPlanner';
 import ModeSelectorModal, { type UserMode } from '@/components/ModeSelectorModal';
 import MonitoringReportModal from '@/components/MonitoringReportModal';
 import MyManagementTab from '@/components/MyManagementTab';
+import PersonalLifestyleCard from '@/components/PersonalLifestyleCard';
 import PromoSplashModal from '@/components/PromoSplashModal';
 import RecommendSitesModal from '@/components/RecommendSitesModal';
 import RegionSearchBar from '@/components/RegionSearchBar';
@@ -934,17 +935,20 @@ export default function HomePage() {
               </div>
             </nav>
 
-            {/* 1장: 종합 분양성 점수 카드 */}
+            {/* 1장: 종합 분양성 점수 카드 + 개인 모드 전용 세밀 생활·교육 점수판 */}
             {activeChapter === 1 && currentData && (
-              <ScoreOverviewCard
-                data={currentData}
-                simulatedTotal={isSimulated ? simulation.totalScore : simulationBase.scores.totalScore}
-                adjustedPriceSupplyScore={simulation.adjustedPriceSupplyScore}
-                weightedBreakdown={simulation.weightedBreakdown}
-                isSimulated={isSimulated}
-                onResetSimulation={handleResetSimulation}
-                userMode={userMode}
-              />
+              <div className="space-y-3">
+                <ScoreOverviewCard
+                  data={currentData}
+                  simulatedTotal={isSimulated ? simulation.totalScore : simulationBase.scores.totalScore}
+                  adjustedPriceSupplyScore={simulation.adjustedPriceSupplyScore}
+                  weightedBreakdown={simulation.weightedBreakdown}
+                  isSimulated={isSimulated}
+                  onResetSimulation={handleResetSimulation}
+                  userMode={userMode}
+                />
+                {userMode === 'personal' && <PersonalLifestyleCard data={currentData} />}
+              </div>
             )}
 
             {/* 2장: 상세 분석 탭 (공고·인프라·용도지역 / 시장·실거래·경쟁권 / 심리·전략) */}
@@ -955,7 +959,7 @@ export default function HomePage() {
             {/* 3장: 과거 10년 · 미래 10년 예측 시계열 + 누적 변화 차트 */}
             {activeChapter === 3 && currentData && (
               <div className="space-y-3">
-                <TimelineAndForecast data={currentData} />
+                <TimelineAndForecast data={currentData} userMode={userMode} />
                 <HistoryTrendChart region={currentData.region} history={currentHistory} />
               </div>
             )}

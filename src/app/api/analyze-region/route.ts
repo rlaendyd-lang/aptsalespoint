@@ -453,9 +453,17 @@ ${histPromptBlock}
 [행정구역 경계 밖 실질 경쟁 생활권 비교(crossBorderCompetitors) 필수 작성]
 - 수요자는 행정구역이 아니라 생활권으로 움직입니다. "${region}" 반경 5~10km 내에 행정구역(타 시/군/구)이 다르더라도 실제로 수요가 겹쳐 경쟁하는 신도시·택지·신축 단지 2~3곳(예: 안성 원곡면 -> 평택 브레인시티·고덕, 용인 이동읍 -> 화성 동탄2 등)의 84㎡ 가격과 거리, 경쟁력 우위/열위를 작성하고 priceSupply 점수에 반영하세요.
 
-[초등학교 신설·배정 및 중·고교 학군 진단(schoolCapacity) 필수 작성]
+[초등학교 신설·배정 및 중·고교 학군·학원가·미래교육/AI 진단(schoolCapacity) 필수 작성]
 - 대상지 인근 초등학교 배정 여건, 과밀 학급 여부, 학교용지 확보 가능성을 status('양호' | '과밀·협의필요' | '신설추진')와 note에 작성하세요.
-- 또한 중·고교 학군 프리미엄·특목/자사고 진학 여건(secondarySchoolPremium)과 인근 학원가 접근성 점수(academyAccessScore, 0~10 정수)도 함께 평가하세요.
+- 또한 중·고교 학군 프리미엄·특목/자사고 진학 여건(secondarySchoolPremium)과 인근 학원가 접근성 점수(academyAccessScore, 0~10 정수)를 평가하세요.
+- 개인 실거주·학부모가 기존 부동산 앱에서 볼 수 없는 세밀한 정보로 아래 항목을 Google Search로 확인해 반드시 작성하세요:
+  * academicScore(0~100): 입시·국영수 학원 밀집도와 수준 점수
+  * artsSportsScore(0~100): 피아노·미술·태권도·수영 등 예체능 및 초등 특기적성 학원 분포 점수
+  * aiCodingScore(0~100): 코딩·로봇·AI·SW 미래교육 학원 및 디지털 교육 인프라 점수
+  * majorAcademyClusters: 실제 이 동네에서 학원들이 많이 모여 있는 대표 거리/상권명
+  * artsSportsNote: 예체능·초등 학원이 주로 어느 역/단지 상가/생활권 쪽에 몰려 있는지 쉬운 한국어 1문장
+  * futureEduPolicyOutlook: 향후 5~10년 교육정책(고교학점제·학령인구 변화·AI 교육 도입 등)이 이 동네 매력도에 미칠 영향 1~2문장
+  * aiWorkLifeImpact: AI 발전·유연근무·첨단산업 배후가 이 동네의 미래 5~10년 주거 수요에 미칠 영향 1~2문장
 
 [미분양 할인분양 및 주변 신축 실거주 비교(tab3Strategy) 필수 작성]
 - 인근 미분양 단지의 계약금 완화·중도금 무이자·잔금유예 등 할인분양 여부(unsoldDiscountStatus: '할인없음' | '일부혜택' | '적극할인', unsoldDiscountNote)와 주변 기축·신축 대비 실거주 환경 비교(nearbyLivingComparison)를 작성하세요.

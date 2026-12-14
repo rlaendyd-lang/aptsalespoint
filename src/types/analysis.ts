@@ -154,6 +154,20 @@ export interface SchoolCapacityInfo {
   secondarySchoolPremium?: string;
   /** 학원가 접근성 점수 (0~10점) */
   academyAccessScore?: number;
+  /** 입시·교과(국영수) 학원 밀집·수준 점수 (0~100점) */
+  academicScore?: number;
+  /** 예체능(음악·미술·체육·수영) & 영유아 특기적성 학원 점수 (0~100점) */
+  artsSportsScore?: number;
+  /** 코딩·로봇·AI·미래교육 인프라 점수 (0~100점) */
+  aiCodingScore?: number;
+  /** 실제 지역 대표 학원가·특화 상권 위치 */
+  majorAcademyClusters?: string;
+  /** 예체능·특기적성 학원이 어느 쪽에 모여 있는지 쉬운 1줄 설명 */
+  artsSportsNote?: string;
+  /** 향후 5~10년 교육정책(고교학점제·학령인구·AI교육) 변화 전망 */
+  futureEduPolicyOutlook?: string;
+  /** AI 발전·재택/유연근무·첨단산업 배후가 이 동네 주거 수요에 미치는 영향 */
+  aiWorkLifeImpact?: string;
 }
 
 /** 시뮬레이터 사업 조건 설정 (분양가 상한제 · 세대수 · 브랜드) */

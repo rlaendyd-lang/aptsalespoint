@@ -24,15 +24,20 @@ import {
   predictScoreForTargetDate,
 } from '@/lib/timelineForecast';
 import { RegionAnalysisResult } from '@/types/analysis';
+import type { UserMode } from '@/components/ModeSelectorModal';
 
 interface TimelineAndForecastProps {
   data: RegionAnalysisResult;
+  userMode?: UserMode;
 }
 
 /**
  * 상업용 라이트 테마: 3D 일러스트 + 5년/10년 목표 점수 요약 + 20년 궤적 차트 + 연도별 상세 이력 아코디언
  */
-export default function TimelineAndForecast({ data }: TimelineAndForecastProps) {
+export default function TimelineAndForecast({
+  data,
+  userMode = 'pro',
+}: TimelineAndForecastProps) {
   const now = useMemo(() => new Date(), []);
   const defaultTargetYear = now.getFullYear() + 2;
   const defaultTargetMonth = now.getMonth() + 1;
@@ -352,6 +357,24 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
           </div>
         )}
       </div>
+
+      {userMode === 'personal' && (
+        <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-3.5 space-y-1.5">
+          <p className="text-xs font-extrabold text-sky-900">
+            🎓 미래 교육정책 · 🤖 AI 시대 변화가 이 동네 미래 점수에 미치는 영향
+          </p>
+          <p className="text-xs text-slate-700 leading-relaxed">
+            • <strong className="text-sky-800">교육정책:</strong>{' '}
+            {data.schoolCapacity?.futureEduPolicyOutlook ||
+              '고교학점제와 AI 디지털 교육 전환에 따라 학원가·학교 인프라가 안정된 핵심 주거지로의 선호가 높아집니다.'}
+          </p>
+          <p className="text-xs text-slate-700 leading-relaxed">
+            • <strong className="text-sky-800">AI·일자리 변화:</strong>{' '}
+            {data.schoolCapacity?.aiWorkLifeImpact ||
+              'AI·유연근무 확산으로 생활·교통·교육 환경이 우수한 지역의 장기 실거주 가치가 더욱 두드러집니다.'}
+          </p>
+        </div>
+      )}
     </section>
   );
 }

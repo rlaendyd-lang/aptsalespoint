@@ -337,6 +337,34 @@ export const REGION_ANALYSIS_JSON_SCHEMA = {
           type: 'number',
           description: '인근 학원가 접근성 점수 (0~10 정수)',
         },
+        academicScore: {
+          type: 'number',
+          description: '입시·교과(국영수) 학원 밀집도 및 수준 점수 (0~100 정수)',
+        },
+        artsSportsScore: {
+          type: 'number',
+          description: '예체능(피아노·미술·태권도·수영 등) 및 초등 특기적성 학원 분포 점수 (0~100 정수)',
+        },
+        aiCodingScore: {
+          type: 'number',
+          description: '코딩·로봇·AI·미래교육 특화 학원 및 디지털 교육 인프라 점수 (0~100 정수)',
+        },
+        majorAcademyClusters: {
+          type: 'string',
+          description: '이 동네에서 학원들이 가장 많이 몰려 있는 실제 위치/상권명 (예: 대치 은마사거리, 개포동 학원가 등)',
+        },
+        artsSportsNote: {
+          type: 'string',
+          description: '예체능(음악·미술·체육) 학원이 주로 어느 역세권/단지 상가/생활권 쪽에 모여 있는지 쉬운 한국어 1문장',
+        },
+        futureEduPolicyOutlook: {
+          type: 'string',
+          description: '향후 5~10년 교육정책 변화(고교학점제·학령인구 감소·AI 교육 도입·학교 신설/통합)가 이 동네에 미칠 영향 1~2문장',
+        },
+        aiWorkLifeImpact: {
+          type: 'string',
+          description: 'AI 산업 발전과 유연근무 확산이 이 동네의 미래 5~10년 실거주·일자리 수요에 미칠 영향 1~2문장',
+        },
       },
     },
     courtAuction: {
