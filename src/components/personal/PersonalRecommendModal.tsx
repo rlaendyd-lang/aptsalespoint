@@ -146,8 +146,11 @@ export default function PersonalRecommendModal({
       setExcludedRegions([]);
     }
 
+    const txMeta = TRANSACTION_TYPES.find((t) => t.id === transactionType);
     const txLabel =
-      TRANSACTION_TYPES.find((t) => t.id === transactionType)?.label || '매매';
+      assetType === 'commercial' && transactionType === 'rent'
+        ? txMeta?.commercialLabel || '임대·월세'
+        : txMeta?.label || '매매';
 
     try {
       const res = await fetch('/api/recommend-sites', {
@@ -179,11 +182,30 @@ export default function PersonalRecommendModal({
     }
   };
 
+  const modalTitle =
+    assetType === 'commercial'
+      ? '내 조건 맞춤 유망 상권 TOP 5'
+      : assetType === 'land'
+      ? '내 조건 맞춤 유망 토지·부지 TOP 5'
+      : '내 조건 맞춤 살기 좋은 동네 TOP 5';
+  const findButtonLabel =
+    assetType === 'commercial'
+      ? '맞춤 유망 상권 5곳 찾기'
+      : assetType === 'land'
+      ? '맞춤 유망 토지 5곳 찾기'
+      : '맞춤 살기 좋은 동네 5곳 찾기';
+  const resultCtaLabel =
+    assetType === 'commercial'
+      ? '이 상권 실거래·공실·수익률 검증'
+      : assetType === 'land'
+      ? '이 지역 공시지가·규제·공매 검증'
+      : '이 동네 실데이터·학군·전세안전 검증';
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="내 조건 맞춤 살기 좋은 동네 TOP 5"
+      aria-label={modalTitle}
       className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
     >
       <div className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-sky-200 bg-white p-5 sm:p-6 shadow-2xl space-y-5">
@@ -195,7 +217,7 @@ export default function PersonalRecommendModal({
               실측 데이터 · 보수적 채점 기반
             </span>
             <h2 className="text-lg sm:text-xl font-black text-slate-900">
-              내 조건 맞춤 살기 좋은 동네 TOP 5
+              {modalTitle}
             </h2>
             {typeof budgetManwon === 'number' && budgetManwon > 0 && (
               <p className="text-[11px] font-bold text-sky-700">
@@ -237,7 +259,7 @@ export default function PersonalRecommendModal({
                     }
                     setSites([]);
                   }}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                  className={`text-left rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                     assetType === item.id
                       ? 'border-2 border-sky-600 bg-white text-sky-700 shadow-sm'
                       : 'border border-slate-200 bg-white text-slate-700 hover:border-sky-300'
@@ -282,7 +304,7 @@ export default function PersonalRecommendModal({
                   key={area}
                   type="button"
                   onClick={() => setAreaScope(area)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                  className={`text-left rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                     areaScope === area
                       ? 'border-2 border-sky-600 bg-white text-sky-700 shadow-sm'
                       : 'border border-slate-200 bg-white text-slate-700 hover:border-sky-300'
@@ -304,7 +326,7 @@ export default function PersonalRecommendModal({
                   key={cond}
                   type="button"
                   onClick={() => setCondition(cond)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                  className={`text-left rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                     activeCondition === cond
                       ? 'border-2 border-sky-600 bg-white text-sky-700 shadow-sm'
                       : 'border border-slate-200 bg-white text-slate-700 hover:border-sky-300'
@@ -324,7 +346,7 @@ export default function PersonalRecommendModal({
           >
             <Sparkles className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
             <span>
-              {isLoading ? '실측 데이터 기반으로 찾는 중...' : '맞춤 살기 좋은 동네 5곳 찾기'}
+              {isLoading ? '실측 데이터 기반으로 찾는 중...' : findButtonLabel}
             </span>
           </button>
         </div>
@@ -424,7 +446,7 @@ export default function PersonalRecommendModal({
                       className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-sky-500 transition"
                     >
                       <Search className="h-3.5 w-3.5" />
-                      이 동네 상세 점수·학군·전세안전 보기
+                      {resultCtaLabel}
                     </button>
                   </div>
                 </div>

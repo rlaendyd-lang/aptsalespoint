@@ -10,19 +10,20 @@ interface PersonalSunlightViewerProps {
 }
 
 const TIME_SLOTS = [
-  { id: 'morning', label: '오전 9시', desc: '동향·남동향 거실에 아침 햇살이 깊게 들어오는 시간입니다.', tone: 'amber' as const },
-  { id: 'noon', label: '정오 12시', desc: '남향 기준 가장 햇빛이 잘 들며 겨울철 난방비 절감 효과가 큽니다.', tone: 'sky' as const },
-  { id: 'afternoon', label: '오후 4시', desc: '서향·남서향 집이 따뜻하고 채광이 오래 유지되는 시간대입니다.', tone: 'emerald' as const },
+  { id: 'morning', label: '오전 9시', desc: '동향·남동향 거실에 아침 햇살이 깊게 들어오는 시간입니다.' },
+  { id: 'noon', label: '정오 12시', desc: '남향 기준 가장 햇빛이 잘 들며 겨울철 난방비 절감 효과가 큽니다.' },
+  { id: 'afternoon', label: '오후 4시', desc: '서향·남서향 집이 따뜻하고 채광이 오래 유지되는 시간대입니다.' },
 ];
 
 /**
- * 일반 개인용 모드 전용: 3D 건물 에셋 기반 우리 집 햇빛(채광) 방향 미리보기
+ * 일반 개인용 모드 전용: 3D 건물 에셋 기반 햇빛(채광) 방향 미리보기
  */
 export default function PersonalSunlightViewer({
   propertyType = 'apt_large',
 }: PersonalSunlightViewerProps) {
   const [slotIdx, setSlotIdx] = useState(1);
   const current = TIME_SLOTS[slotIdx];
+  const isLandOrCommercial = propertyType === 'land' || propertyType === 'commercial';
   const modelPath =
     propertyType === 'officetel' || propertyType === 'commercial'
       ? '/models/officetel.glb'
@@ -35,7 +36,9 @@ export default function PersonalSunlightViewer({
           <Sun className="h-5 w-5 text-amber-500" />
           <div>
             <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-              우리 집 3D 햇빛 · 향(방향) 미리보기
+              {isLandOrCommercial
+                ? '부지 · 상권 3D 일조 · 채광 방향 보기'
+                : '우리 집 3D 햇빛 · 향(방향) 미리보기'}
             </h3>
             <p className="text-[11px] text-slate-500">
               건물을 돌려보며 시간대별 채광 방향을 가볍게 확인하세요

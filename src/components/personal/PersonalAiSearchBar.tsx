@@ -69,9 +69,9 @@ function getTxLabel(tx: TransactionType): string {
 }
 
 const EXAMPLE_QUERIES = [
-  '5명 우리 가족 예산 8억 정도로 서울인데 지하철역 가깝고 초중고 도보권 동네',
+  '가족 5명, 예산 8억 정도로 서울 역세권·초중고 도보권 동네',
   '신혼부부 4억대 전세로 출퇴근 편하고 전세사기 안전한 동네',
-  '월세 수요 꾸준한 역세권 소형 상가나 오피스텔 괜찮은 곳',
+  '월세 수요 꾸준한 역세권 소형 상가나 오피스텔 유망 상권',
 ];
 
 export default function PersonalAiSearchBar({
@@ -333,7 +333,7 @@ export default function PersonalAiSearchBar({
                 ? '듣고 있어요... 원하는 조건을 편하게 말씀해 주세요'
                 : history.length > 0
                   ? '이어서 추가 조건을 말하거나 적어주세요 (예: 거기서 학원가 더 좋은 곳으로 / 예산 1억 낮춰서)'
-                  : '예: 5명 우리 가족 예산 8억 서울인데 역세권이고 초중고 도보권 동네 추천해줘'
+                  : '예: 가족 5명, 예산 8억 서울 역세권·초중고 도보권 동네 추천해줘'
             }
             className="w-full bg-transparent text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
           />
@@ -370,7 +370,7 @@ export default function PersonalAiSearchBar({
                 setQuery(example);
                 void runAiSearch(example, []);
               }}
-              className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 transition text-left"
+              className="rounded-2xl border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 transition text-left"
             >
               “{example}”
             </button>
@@ -412,7 +412,7 @@ export default function PersonalAiSearchBar({
                           <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
                             {getTxLabel(item.transactionType)}
                           </span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200 px-2 py-0.5 text-[10px] font-bold text-sky-700">
                             <ShieldCheck className="h-3 w-3" />
                             실측 {item.verifiedCount}/4종
                           </span>
@@ -436,15 +436,15 @@ export default function PersonalAiSearchBar({
                     </div>
 
                     {item.dataEvidence && item.dataEvidence.length > 0 && (
-                      <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-2.5 py-1.5 space-y-1">
-                        <div className="text-[10px] font-extrabold text-emerald-800">
+                      <div className="rounded-xl border border-sky-200/80 bg-sky-50/50 px-2.5 py-1.5 space-y-1">
+                        <div className="text-[10px] font-extrabold text-sky-800">
                           공적 데이터(과거·실거래·미래지표) 실측 근거
                         </div>
                         <div className="flex flex-wrap gap-1">
                           {item.dataEvidence.map((ev, evIdx) => (
                             <span
                               key={`${ev}-${evIdx}`}
-                              className="rounded-md bg-white border border-emerald-200 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800"
+                              className="rounded-md bg-white border border-sky-200 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800"
                             >
                               {ev}
                             </span>

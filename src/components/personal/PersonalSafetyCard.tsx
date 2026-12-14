@@ -13,6 +13,7 @@ interface PersonalSafetyCardProps {
 export default function PersonalSafetyCard({ data }: PersonalSafetyCardProps) {
   const courtRate = data.officialData?.courtAuction?.avgWinningRatePercent;
   const onbid = data.officialData?.onbidAuction;
+  const jeonseRatio = data.officialData?.jeonseRatioPercent;
   const unsoldCount = data.officialData?.futureIndicators?.unsoldHousingCount;
   const supplyStatus = data.officialData?.futureIndicators?.supplyPressureStatus;
   const pType = data.propertyType || 'apt_large';
@@ -48,34 +49,55 @@ export default function PersonalSafetyCard({ data }: PersonalSafetyCardProps) {
           badge: `주의 · 공매 최저가율 ${onbid.avgMinBidRatePercent}%`,
           desc: '주변 공매 유찰·할인이 관찰되므로 전세가율 70% 이하 매물을 권장합니다.',
         }
-      : {
+      : onbid?.sampleCount && onbid.avgMinBidRatePercent > 0
+      ? {
           tone: 'emerald',
-          badge: '안정 · 특이 경매 급락 없음',
-          desc: '최근 동네 내 급격한 경매·공매 투매 신호가 감지되지 않았습니다.',
+          badge: `안정 · 공매 최저가율 ${onbid.avgMinBidRatePercent}%`,
+          desc: '주변 공매 물건의 최저가율이 급락 수준은 아니며 하방 지지력이 유지되고 있습니다.',
+        }
+      : {
+          tone: 'amber',
+          badge: '공적 경매 사례 미수집 · 확인 권장',
+          desc: '이 동네 최근 경매·공매 낙찰 실측 사례가 적어 계약 전 등기부등본 선순위 채권을 꼭 확인하세요.',
         };
 
-  // 2. 전세보증보험(HUG) 가입 여건
+  // 2. 전세보증보험(HUG) 가입 여건 (실측 전세가율 우선 반영)
   const hugSignal: {
     tone: 'emerald' | 'amber' | 'rose';
     badge: string;
     desc: string;
-  } = isVillaOrOffi
-    ? {
-        tone: 'amber',
-        badge: '가입 필수 확인',
-        desc: '빌라·오피스텔은 공시가 126% 이내 전세가인지 계약 전 HUG 보증보험 가능 여부를 반드시 확인하세요.',
-      }
-    : auctionSignal.tone === 'rose'
-    ? {
-        tone: 'amber',
-        badge: '보증보험 가입 권장',
-        desc: '하방 변동성에 대비해 전세 계약 시 전세보증금 반환보증 가입이 안전합니다.',
-      }
-    : {
-        tone: 'emerald',
-        badge: '가입 여건 양호',
-        desc: '일반 아파트·주거단지 중심으로 시세 파악이 명확해 전세보증보험 가입이 수월한 편입니다.',
-      };
+  } =
+    typeof jeonseRatio === 'number' && jeonseRatio > 0
+      ? jeonseRatio >= 80
+        ? {
+            tone: 'rose',
+            badge: `주의 · 실측 전세가율 ${jeonseRatio}%`,
+            desc: '전세가율 80% 이상 고위험 구간입니다. HUG 공시가 126% 이내인지 반드시 검증하세요.',
+          }
+        : jeonseRatio >= 72
+        ? {
+            tone: 'amber',
+            badge: `확인 필요 · 전세가율 ${jeonseRatio}%`,
+            desc: isVillaOrOffi
+              ? '빌라·오피스텔은 공시가 126% 이내 전세가인지 HUG 보증보험 가능 여부를 반드시 확인하세요.'
+              : '보통 수준입니다. 계약 전 선순위 근저당 확인 및 전세보증보험 가입을 권장합니다.',
+          }
+        : {
+            tone: 'emerald',
+            badge: `양호 · 실측 전세가율 ${jeonseRatio}%`,
+            desc: '전세가율이 안정 구간으로 HUG 전세보증금 반환보증 가입 여건이 양호합니다.',
+          }
+      : isVillaOrOffi
+      ? {
+          tone: 'amber',
+          badge: '가입 필수 확인',
+          desc: '빌라·오피스텔은 공시가 126% 이내 전세가인지 계약 전 HUG 보증보험 가능 여부를 반드시 확인하세요.',
+        }
+      : {
+          tone: 'amber',
+          badge: '보증보험 가입 권장',
+          desc: '전세가율 실측 표본이 부족하므로 계약 전 전세보증금 반환보증 가입 가능 여부를 확인하세요.',
+        };
 
   // 3. 향후 입주물량·역전세 & 급매 신호
   const supplySignal: {
@@ -96,10 +118,16 @@ export default function PersonalSafetyCard({ data }: PersonalSafetyCardProps) {
           badge: '공급 부족 · 가격 방어',
           desc: '향후 3년간 새 집 입주가 적어 집값 방어에 유리하지만, 전셋값은 소폭 오를 수 있습니다.',
         }
-      : {
+      : supplyStatus === '적정공급'
+      ? {
           tone: 'emerald',
           badge: '수급 적정',
           desc: '단기 입주 폭탄이나 극심한 미분양 적체 없이 실거주 수급이 안정적입니다.',
+        }
+      : {
+          tone: 'amber',
+          badge: '입주·미분양 지표 집계 중',
+          desc: '해당 시군구의 건축HUB·미분양 선행지표가 충분히 확인되지 않아 입주물량을 별도 확인하세요.',
         };
 
   const items = [

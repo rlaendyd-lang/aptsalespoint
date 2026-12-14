@@ -243,7 +243,11 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
 
     // 후보 동네들에 대해 실제 공적 데이터(과거 청약홈 이력·국토부 실거래가·브이월드·미래 선행지표·시장 펄스) 병렬 실측 검증
     const verifiedRecommendations: PersonalAiRecommendation[] = await Promise.all(
-      rawResult.recommendations.slice(0, 4).map(async (item) => {
+      rawResult.recommendations.slice(0, 4).map(async (rawItem) => {
+        const item = {
+          ...rawItem,
+          transactionType: rawItem.assetType === 'land' ? ('purchase' as const) : rawItem.transactionType,
+        };
         const mappedPropertyType = getPersonalAssetMeta(item.assetType).mappedPropertyType;
         const histRecord = findHistoricalRegionStats(item.region);
         const histAdj = histRecord ? getHistoricalScoreAdjustment(histRecord) : null;
@@ -370,7 +374,7 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
           netMeasuredDelta: dataDelta + futureDelta,
         });
 
-        // 국토부 84㎡ 실거래 환산 시세가 있으면 참고 문구에 병기
+        // 국토부 실거래 시세가 있으면 참고 문구에 병기 (아파트 84㎡ + 비아파트 토지/상가 평당가)
         let refinedPriceRange = item.priceRange;
         if (
           official?.aptTradeAvg84 &&
@@ -379,6 +383,14 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
         ) {
           const est84Eok = (official.aptTradeAvg84 / 10000).toFixed(1);
           refinedPriceRange = `${item.priceRange} (국토부 84㎡ 평균 약 ${est84Eok}억)`;
+        } else if (
+          official?.landAvgPerPyeongManwon &&
+          (item.assetType === 'land' || item.assetType === 'commercial') &&
+          !/실거래/.test(item.priceRange)
+        ) {
+          refinedPriceRange = `${item.priceRange} (실거래 평당 ${official.landAvgPerPyeongManwon.toLocaleString(
+            'ko-KR'
+          )}만)`;
         }
 
         return {

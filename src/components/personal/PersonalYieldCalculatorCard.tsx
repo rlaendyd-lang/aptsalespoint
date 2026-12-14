@@ -61,7 +61,7 @@ export default function PersonalYieldCalculatorCard({
   // 수익형(오피스텔·상가·단독) 계산
   const yieldCalc = useMemo(() => {
     const loanAmount = Math.round((purchasePrice * ltvPercent) / 100);
-    const acqTaxRate = assetType === 'commercial' ? 0.046 : 0.046;
+    const acqTaxRate = assetType === 'house' ? 0.011 : 0.046;
     const acqTax = Math.round(purchasePrice * acqTaxRate);
     const actualCashNeeded = Math.max(1000, purchasePrice - loanAmount - deposit + acqTax);
     const annualRent = monthlyRent * 12;
@@ -153,7 +153,7 @@ export default function PersonalYieldCalculatorCard({
             <input
               type="range"
               min={5000}
-              max={150000}
+              max={Math.max(300000, Math.round(defaultPrice * 2))}
               step={1000}
               value={purchasePrice}
               onChange={(e) => setPurchasePrice(Number(e.target.value))}
@@ -392,7 +392,7 @@ export default function PersonalYieldCalculatorCard({
         <p className="text-xs sm:text-sm font-extrabold flex items-center gap-1.5">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           {yieldCalc.netYield >= 4.5
-            ? `레버리지 순수익률 연 ${yieldCalc.netYield}%로 양호한 수익 구간입니다`
+            ? `대출 포함 실투자 순수익률 연 ${yieldCalc.netYield}%로 양호한 수익 구간입니다`
             : `이자 차감 순수익률이 연 ${yieldCalc.netYield}%로 낮아 분양·매입가 네고가 필요합니다`}
         </p>
         <p className="text-xs opacity-90">

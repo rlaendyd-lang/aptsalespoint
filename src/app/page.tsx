@@ -948,20 +948,32 @@ export default function HomePage() {
                 {
                   id: 6 as const,
                   title:
-                    transactionType === 'presale'
-                      ? '청약·분양'
+                    assetType === 'commercial' && transactionType === 'rent'
+                      ? '임대·체크'
+                      : transactionType === 'presale'
+                      ? assetType === 'apt'
+                        ? '청약·분양'
+                        : '분양·체크'
                       : transactionType === 'purchase'
                       ? '공매·체크'
                       : '전세·안전',
                   mobileTitle:
-                    transactionType === 'presale'
-                      ? '청약·분양'
+                    assetType === 'commercial' && transactionType === 'rent'
+                      ? '임대·체크'
+                      : transactionType === 'presale'
+                      ? assetType === 'apt'
+                        ? '청약·분양'
+                        : '분양·체크'
                       : transactionType === 'purchase'
                       ? '공매·체크'
                       : '전세·안전',
                   sub:
-                    transactionType === 'presale'
-                      ? '가점 · 줍줍'
+                    assetType === 'commercial' && transactionType === 'rent'
+                      ? '상가법 · 권리금'
+                      : transactionType === 'presale'
+                      ? assetType === 'apt'
+                        ? '가점 · 줍줍'
+                        : '분양가 · 계약'
                       : transactionType === 'purchase'
                       ? '공매 · 등기'
                       : '보증 · 깡통',
@@ -1284,6 +1296,8 @@ export default function HomePage() {
                   ) : (
                     <PersonalBudgetLoanCard
                       data={currentData}
+                      assetType={assetType === 'villa' ? 'villa' : 'apt'}
+                      transactionType={transactionType}
                       annualIncomeManwon={annualIncomeManwon}
                       cashManwon={cashManwon}
                       onChangeIncome={setAnnualIncomeManwon}
@@ -1292,6 +1306,7 @@ export default function HomePage() {
                   )}
                   <InteractiveSimulator
                     data={currentData}
+                    userMode={userMode}
                     simulatedTotal={simulation.totalScore}
                     targetPrice84={targetPrice84}
                     priceGapPercent={simulation.priceGapPercent}
@@ -1536,6 +1551,12 @@ export default function HomePage() {
                   type="button"
                   disabled={activeChapter === 1}
                   onClick={() => {
+                    if (userMode === 'personal') {
+                      const order = [1, 2, 3, 6, 4, 5] as const;
+                      const idx = order.indexOf(activeChapter as (typeof order)[number]);
+                      handleSelectChapter(idx > 0 ? order[idx - 1] : 1);
+                      return;
+                    }
                     handleSelectChapter(Math.max(1, activeChapter - 1) as 1 | 2 | 3 | 4 | 5);
                   }}
                   className="min-h-[48px] flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-extrabold text-slate-700 hover:border-slate-300 shadow-sm disabled:opacity-35"
@@ -1544,16 +1565,38 @@ export default function HomePage() {
                   이전 장
                 </button>
 
-                {activeChapter < 5 ? (
+                {activeChapter !== 5 ? (
                   <button
                     type="button"
                     onClick={() => {
+                      if (userMode === 'personal') {
+                        const order = [1, 2, 3, 6, 4, 5] as const;
+                        const idx = order.indexOf(activeChapter as (typeof order)[number]);
+                        handleSelectChapter(
+                          idx >= 0 && idx < order.length - 1 ? order[idx + 1] : 5
+                        );
+                        return;
+                      }
                       handleSelectChapter(Math.min(5, activeChapter + 1) as 1 | 2 | 3 | 4 | 5);
                     }}
-                    className="col-span-2 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-500 shadow-sm"
+                    className={`col-span-2 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold text-white shadow-sm ${
+                      userMode === 'personal'
+                        ? 'bg-sky-600 hover:bg-sky-500'
+                        : 'bg-emerald-600 hover:bg-emerald-500'
+                    }`}
                   >
                     <span>
-                      {activeChapter === 1
+                      {userMode === 'personal'
+                        ? activeChapter === 1
+                          ? `다음 · ${simulation.totalScore}점 학군·생활 근거 보기`
+                          : activeChapter === 2
+                          ? '다음 · 집값·대출 한도 계산하기'
+                          : activeChapter === 3
+                          ? '다음 · 청약·공매·안전 체크 보기'
+                          : activeChapter === 6
+                          ? '다음 · 지도·미래·3D 햇빛 보기'
+                          : '다음 · 찜한동네·비교 보기'
+                        : activeChapter === 1
                         ? `2장 · ${simulation.totalScore}점 상세 근거 보기`
                         : activeChapter === 2
                         ? '3장 · 5년·10년 전망 보기'

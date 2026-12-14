@@ -106,7 +106,7 @@ function getChecklistItems(
     return [
       {
         id: 'com-buy-tenant',
-        title: '기존 임차인 임대차계약 승계 및 명도·갱신권(10년) 확인',
+        title: '기존 세입자 이사(명도)·갱신권(10년) 확인',
         detail: '잔여 계약기간과 임대료 인상 제한(연 5% 상한)을 확인한 뒤 수익률을 산정하세요.',
         critical: true,
       },
@@ -139,7 +139,7 @@ function getChecklistItems(
       },
       {
         id: 'rent-special',
-        title: '계약 특약: "잔금 익일까지 근저당 미설정 · 보증보험 불가 시 무효"',
+        title: '계약 특약: "잔금 다음 날까지 근저당 미설정 · 보증보험 불가 시 무효"',
         detail: '대항력 발생 전 집주인의 추가 대출을 막는 필수 안전 특약을 꼭 넣으세요.',
       },
     ];
@@ -205,7 +205,13 @@ export default function PersonalDealChecklistCard({
             계약 전 반드시 확인할 {assetMeta.label}({txLabel}) 핵심 체크리스트
           </h3>
           <p className="text-xs text-slate-500">
-            사기·맹지·깡통전세·고분양가 물림을 막기 위한 필수 확인 항목입니다.
+            {assetType === 'land'
+              ? '맹지·지분쪼개기·개발제한 구역 물림을 막기 위한 필수 확인 항목입니다.'
+              : assetType === 'commercial'
+              ? '고분양가·공실·권리금·상가임대차 분쟁을 막기 위한 필수 확인 항목입니다.'
+              : transactionType === 'rent'
+              ? '깡통전세·위반건축물·선순위 근저당 피해를 막기 위한 필수 확인 항목입니다.'
+              : '사기·위반건축물·고분양가 물림을 막기 위한 필수 확인 항목입니다.'}
           </p>
         </div>
 

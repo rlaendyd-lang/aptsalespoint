@@ -649,7 +649,7 @@ export default function DiscoMapExplorer({
             <span>옵션</span>
             {(data.officialData?.onbidAuction?.sampleItems?.length ?? 0) > 0 && showAuctionPins && (
               <span className="rounded-full bg-orange-500 px-1.5 text-[10px] font-extrabold text-white tabular-nums">
-                {data.officialData?.onbidAuction?.sampleItems?.length}
+                공매 {data.officialData?.onbidAuction?.sampleItems?.length}
               </span>
             )}
           </button>

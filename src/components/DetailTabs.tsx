@@ -215,7 +215,9 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
                 onClick={() => setActiveTab(tab.key)}
                 className={`min-h-[42px] flex items-center justify-center gap-1 rounded-xl py-2 px-1.5 text-xs sm:text-sm font-bold whitespace-nowrap transition ${
                   active
-                    ? 'bg-emerald-600 text-white shadow-sm'
+                    ? isPersonal
+                      ? 'bg-sky-600 text-white shadow-sm'
+                      : 'bg-emerald-600 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
@@ -1086,8 +1088,8 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
           </AccordionCard>
 
           <AccordionCard
-            title="AI 사업성 · 분양 전략 제언"
-            badge="분양가·타이밍"
+            title={isPersonal ? 'AI 실거주 · 가격 전략 요약' : 'AI 사업성 · 분양 전략 제언'}
+            badge={isPersonal ? '적정가·타이밍' : '분양가·타이밍'}
             badgeTone="amber"
             icon={<Lightbulb className="h-4 w-4 text-amber-600 shrink-0" />}
           >
@@ -1155,18 +1157,24 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
                 <div className="space-y-3 text-xs">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <label className="block space-y-1">
-                      <span className="font-bold text-slate-700">차주 연소득 (만 원)</span>
+                      <span className="font-bold text-slate-700">
+                        {isPersonal ? '내 연소득 (만 원)' : '차주 연소득 (만 원)'}
+                      </span>
                       <input
                         type="number"
                         min={1000}
                         step={500}
                         value={dsrIncomeManwon}
                         onChange={(e) => setDsrIncomeManwon(Math.max(0, Number(e.target.value) || 0))}
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-bold text-slate-900 tabular-nums focus:border-emerald-500 focus:outline-none"
+                        className={`w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-bold text-slate-900 tabular-nums focus:outline-none ${
+                          isPersonal ? 'focus:border-sky-500' : 'focus:border-emerald-500'
+                        }`}
                       />
                     </label>
                     <label className="block space-y-1">
-                      <span className="font-bold text-slate-700">기존 대출 연 원리금 (만 원)</span>
+                      <span className="font-bold text-slate-700">
+                        {isPersonal ? '기존 대출 연간 상환액 (만 원)' : '기존 대출 연 원리금 (만 원)'}
+                      </span>
                       <input
                         type="number"
                         min={0}
@@ -1175,7 +1183,9 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
                         onChange={(e) =>
                           setDsrExistingDebtManwon(Math.max(0, Number(e.target.value) || 0))
                         }
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-bold text-slate-900 tabular-nums focus:border-emerald-500 focus:outline-none"
+                        className={`w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-bold text-slate-900 tabular-nums focus:outline-none ${
+                          isPersonal ? 'focus:border-sky-500' : 'focus:border-emerald-500'
+                        }`}
                       />
                     </label>
                   </div>

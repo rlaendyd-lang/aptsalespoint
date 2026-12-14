@@ -11,6 +11,7 @@ import {
 
 interface InteractiveSimulatorProps {
   data: RegionAnalysisResult;
+  userMode?: 'personal' | 'pro';
   simulatedTotal?: number;
   targetPrice84: number;
   priceGapPercent: number;
@@ -249,6 +250,7 @@ function formatTypePrice(
  */
 export default function InteractiveSimulator({
   data,
+  userMode = 'pro',
   simulatedTotal,
   targetPrice84,
   priceGapPercent,
@@ -259,6 +261,7 @@ export default function InteractiveSimulator({
   onChangeProjectOptions,
   onReset,
 }: InteractiveSimulatorProps) {
+  const isPersonal = userMode === 'personal';
   const propertyType: PropertyType = data.propertyType || 'apt_large';
   const profile = getSimulatorTypeProfile(propertyType);
 
@@ -324,25 +327,25 @@ export default function InteractiveSimulator({
       key: 'locationInfra',
       label: profile.weightLabels.locationInfra,
       defaultVal: DEFAULT_WEIGHTS.locationInfra,
-      accent: 'accent-emerald-600',
+      accent: isPersonal ? 'accent-sky-600' : 'accent-emerald-600',
     },
     {
       key: 'priceSupply',
       label: profile.weightLabels.priceSupply,
       defaultVal: DEFAULT_WEIGHTS.priceSupply,
-      accent: 'accent-emerald-600',
+      accent: isPersonal ? 'accent-sky-600' : 'accent-emerald-600',
     },
     {
       key: 'policyDev',
       label: profile.weightLabels.policyDev,
       defaultVal: DEFAULT_WEIGHTS.policyDev,
-      accent: 'accent-emerald-600',
+      accent: isPersonal ? 'accent-sky-600' : 'accent-emerald-600',
     },
     {
       key: 'sentimentMomentum',
       label: profile.weightLabels.sentimentMomentum,
       defaultVal: DEFAULT_WEIGHTS.sentimentMomentum,
-      accent: 'accent-emerald-600',
+      accent: isPersonal ? 'accent-sky-600' : 'accent-emerald-600',
     },
   ];
 
@@ -354,7 +357,9 @@ export default function InteractiveSimulator({
             <Sliders className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-extrabold text-slate-900">{profile.title}</h3>
+            <h3 className="text-sm font-extrabold text-slate-900">
+              {isPersonal ? '내 기준 가중치 · 적정 가격 시뮬레이터' : profile.title}
+            </h3>
             <p className="text-[11px] text-slate-500">
               슬라이더 조정 시 종합 점수와 등급이 실시간 변동됩니다
             </p>
@@ -372,7 +377,13 @@ export default function InteractiveSimulator({
       </div>
 
       {/* 실시간 시뮬레이션 예상 점수 뱃지 바 */}
-      <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5">
+      <div
+        className={`flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 ${
+          isPersonal
+            ? 'border-sky-200 bg-sky-50/70'
+            : 'border-emerald-200 bg-emerald-50/70'
+        }`}
+      >
         <span className="text-xs font-bold text-slate-800">실시간 예상 점수</span>
         <div className="flex items-center gap-2">
           <span className={`text-lg font-black tabular-nums ${liveGrade.colorClass}`}>

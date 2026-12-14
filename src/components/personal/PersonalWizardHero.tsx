@@ -111,8 +111,14 @@ function getStep2Options(assetType: PersonalAssetType): Step2Option[] {
     {
       tx: 'presale',
       emoji: '🏗️',
-      title: `새 ${getPersonalAssetMeta(assetType).label} 분양받기`,
-      desc: '분양가 적정성·공급과잉·예상 수익성 체크',
+      title:
+        assetType === 'house'
+          ? '신축 단독·타운하우스 분양·매입'
+          : `새 ${getPersonalAssetMeta(assetType).label} 분양받기`,
+      desc:
+        assetType === 'house'
+          ? '택지·전원주택 분양가 적정성·도로접도 체크'
+          : '분양가 적정성·공급과잉·예상 수익성 체크',
     },
     {
       tx: 'purchase',
@@ -284,6 +290,9 @@ export default function PersonalWizardHero({
       {step === 3 && (
         <div className="space-y-4">
           <div className="space-y-1">
+            <span className="block text-xs font-extrabold text-sky-700">
+              질문 3 / 3 · 예산 설정 & 데이터 검증 시작
+            </span>
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1 rounded-full bg-sky-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
                 <CheckCircle2 className="h-3 w-3" />

@@ -6,6 +6,8 @@ import { RegionAnalysisResult } from '@/types/analysis';
 
 interface PersonalBudgetLoanCardProps {
   data: RegionAnalysisResult;
+  assetType?: 'apt' | 'villa';
+  transactionType?: 'presale' | 'purchase' | 'rent';
   annualIncomeManwon: number;
   cashManwon: number;
   onChangeIncome: (val: number) => void;
@@ -26,6 +28,8 @@ function formatMoney(manwon: number): string {
  */
 export default function PersonalBudgetLoanCard({
   data,
+  assetType = 'apt',
+  transactionType = 'purchase',
   annualIncomeManwon,
   cashManwon,
   onChangeIncome,
@@ -40,6 +44,7 @@ export default function PersonalBudgetLoanCard({
     data.priceBenchmark?.nearbyOldAvg84 ||
     data.priceBenchmark?.defaultTargetPrice84 ||
     50000;
+  const realJeonseRatio = data.officialData?.jeonseRatioPercent;
 
   const calc = useMemo(() => {
     // 스트레스 DSR 40% 기준 연간 원리금 한도 (특례 시 금리 소폭 우대/DSR 유연 가정)
@@ -64,24 +69,48 @@ export default function PersonalBudgetLoanCard({
 
     const gap = totalPower - nearbyMedian84;
     const smallAptEstimate = Math.round(nearbyMedian84 * 0.72);
-    const jeonseEstimate = Math.round(nearbyMedian84 * 0.58);
+    const jeonseRatioUsed =
+      typeof realJeonseRatio === 'number' && realJeonseRatio > 0
+        ? realJeonseRatio / 100
+        : 0.58;
+    const jeonseEstimate = Math.round(nearbyMedian84 * jeonseRatioUsed);
+    const unitName = assetType === 'villa' ? '빌라·다세대' : '84㎡(34평)';
 
     let verdict: {
       tone: 'emerald' | 'amber' | 'rose';
       title: string;
       detail: string;
     };
-    if (gap >= 0) {
+    if (transactionType === 'rent') {
+      const jeonseGap = cashManwon + Math.min(30000, Math.round(annualIncomeManwon * 4)) - jeonseEstimate;
+      verdict =
+        jeonseGap >= 0
+          ? {
+              tone: 'emerald',
+              title: `현재 예산으로 이 동네 전세(약 ${formatMoney(jeonseEstimate)}원대) 가능해요`,
+              detail: `보유 현금과 전세자금대출 여력을 합하면 동네 예상 전세가(실측 전세가율 ${Math.round(
+                jeonseRatioUsed * 100
+              )}% 기준)에 충분히 진입할 수 있습니다.`,
+            }
+          : {
+              tone: 'amber',
+              title: `전세 보증금 약 ${formatMoney(Math.abs(jeonseGap))}원 부족 — 보증부 월세·소형 추천`,
+              detail: `무리한 대출보다는 반전세(보증부 월세) 또는 인접 동네 실거래 전세가를 함께 비교해 보세요.`,
+            };
+    } else if (gap >= 0) {
       verdict = {
         tone: 'emerald',
-        title: '현재 예산으로 이 동네 84㎡(34평) 매수 가능해요',
-        detail: `예상 가용 자금(${formatMoney(totalPower)}원)이 동네 평균 시세(${formatMoney(nearbyMedian84)}원)보다 약 ${formatMoney(gap)}원 여유 있습니다.`,
+        title: `현재 예산으로 이 동네 ${unitName} 매수 가능해요`,
+        detail: `예상 가용 자금(${formatMoney(totalPower)}원)이 동네 평균 실거래(${formatMoney(nearbyMedian84)}원)보다 약 ${formatMoney(gap)}원 여유 있습니다.`,
       };
     } else if (totalPower >= smallAptEstimate) {
       verdict = {
         tone: 'amber',
-        title: '59㎡(25평) 또는 소형 평형 매수를 추천해요',
-        detail: `34평 기준으로는 약 ${formatMoney(Math.abs(gap))}원 부족하지만, 25평대(약 ${formatMoney(smallAptEstimate)}원)는 충분히 노려볼 수 있습니다.`,
+        title:
+          assetType === 'villa'
+            ? '소형 빌라·신축 외곽 타입 매수를 추천해요'
+            : '59㎡(25평) 또는 소형 평형 매수를 추천해요',
+        detail: `대표 평형 기준으로는 약 ${formatMoney(Math.abs(gap))}원 부족하지만, 소형 평형(약 ${formatMoney(smallAptEstimate)}원)은 충분히 노려볼 수 있습니다.`,
       };
     } else {
       verdict = {

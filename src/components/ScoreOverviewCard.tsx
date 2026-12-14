@@ -420,7 +420,7 @@ export default function ScoreOverviewCard({
             </p>
             <p className="text-[10px] font-bold text-amber-700">
               {isPersonal
-                ? '※ 위 검색창 [상세 지번] 또는 [4장 지도·시뮬]에서 지번을 입력·터치해 주세요.'
+                ? '※ [지도·미래] 탭에서 원하는 땅을 터치하면 지번·공시지가가 자동 조회됩니다.'
                 : '※ 위 검색창 [상세 지번] 또는 [4장 지도·수익]에서 지번을 입력·터치해 주세요.'}
             </p>
           </div>
