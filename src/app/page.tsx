@@ -570,7 +570,7 @@ export default function HomePage() {
   );
 
   return (
-    <main className="min-h-screen bg-[#F4F6FA] text-slate-900 overflow-x-hidden pt-[env(safe-area-inset-top)] pb-8 sm:pb-10">
+    <main className="min-h-screen bg-[#F4F6FA] text-slate-900 overflow-x-clip pt-[env(safe-area-inset-top)] pb-8 sm:pb-10">
       <div className="mx-auto max-w-3xl px-3 py-3 sm:p-4 space-y-3 sm:space-y-4">
         {/* ① 상단 지역 검색 & 즐겨찾기 바 */}
             <RegionSearchBar
