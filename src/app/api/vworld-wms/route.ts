@@ -41,10 +41,10 @@ export async function GET(request: NextRequest) {
   const params = new URLSearchParams({
     SERVICE: 'WMS',
     REQUEST: 'GetMap',
-    VERSION: '1.3.0',
+    VERSION: '1.1.1',
     LAYERS: layers,
-    STYLES: layers,
-    CRS: srs,
+    STYLES: '',
+    SRS: srs,
     BBOX: bbox,
     WIDTH: /^\d+$/.test(width) ? width : '256',
     HEIGHT: /^\d+$/.test(height) ? height : '256',
@@ -64,7 +64,13 @@ export async function GET(request: NextRequest) {
       return new NextResponse('WMS fetch failed', { status: res.status });
     }
 
+    const contentType = res.headers.get('content-type') || '';
     const buf = await res.arrayBuffer();
+    if (!contentType.toLowerCase().includes('image/')) {
+      // 브이월드 WMS가 HTTP 200으로 XML ServiceException을 반환한 경우 이미지로 오인하지 않도록 차단
+      return new NextResponse('WMS returned non-image response', { status: 502 });
+    }
+
     return new NextResponse(buf, {
       status: 200,
       headers: {

@@ -201,29 +201,22 @@ async function queryOnbidV2(
 }
 
 /** 온비드 물건명/주소 문자열을 브이월드 지오코더로 위·경도 변환합니다. */
-async function geocodeOnbidParcel(
-  query: string
+async function geocodeSingleAddress(
+  vwKey: string,
+  addr: string,
+  type: 'PARCEL' | 'ROAD'
 ): Promise<{ lat: number; lng: number } | null> {
-  const vwKey = process.env.VWORLD_API_KEY?.trim();
-  if (!vwKey || vwKey.includes('your_') || !query.trim()) return null;
-
-  // 물건명에서 기본 주소 토큰만 정제 (괄호나 면적 표기 등 제거)
-  const cleanAddr = query
-    .replace(/\([^)]*\)/g, '')
-    .replace(/외\s*\d+필지.*$/g, '')
-    .trim();
-  if (!cleanAddr) return null;
-
+  if (!addr.trim()) return null;
   const params = new URLSearchParams({
     service: 'address',
     request: 'getCoord',
     version: '2.0',
     crs: 'epsg:4326',
-    address: cleanAddr,
+    address: addr.trim(),
     refine: 'true',
     simple: 'false',
     format: 'json',
-    type: 'PARCEL',
+    type,
     key: vwKey,
   });
 
@@ -249,6 +242,40 @@ async function geocodeOnbidParcel(
   } catch {
     return null;
   }
+}
+
+async function geocodeOnbidParcel(
+  query: string,
+  fallbackAddress?: string
+): Promise<{ lat: number; lng: number } | null> {
+  const vwKey = process.env.VWORLD_API_KEY?.trim();
+  if (!vwKey || vwKey.includes('your_')) return null;
+
+  // 물건명에서 대괄호·소괄호·면적·지목·필지 수 등 불필요 문구를 제거하고 지번 주소까지만 정제
+  const stripped = query
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/외\s*\d+필지.*$/g, ' ')
+    .replace(/\d+(?:,\d+)*(?:\.\d+)?\s*(?:㎡|m2|평|세대|호|층)/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const addrMatch = stripped.match(
+    /^([가-힣0-9\s]+?(?:동|읍|면|리|가|로|길)\s*(?:산\s*)?\d+(?:-\d+)?)/
+  );
+  const cleanAddr = (addrMatch ? addrMatch[1] : stripped).trim();
+
+  if (cleanAddr) {
+    const parcelCoord = await geocodeSingleAddress(vwKey, cleanAddr, 'PARCEL');
+    if (parcelCoord) return parcelCoord;
+    const roadCoord = await geocodeSingleAddress(vwKey, cleanAddr, 'ROAD');
+    if (roadCoord) return roadCoord;
+  }
+
+  if (fallbackAddress && fallbackAddress.trim() && fallbackAddress.trim() !== cleanAddr) {
+    return await geocodeSingleAddress(vwKey, fallbackAddress.trim(), 'PARCEL');
+  }
+  return null;
 }
 
 /**
@@ -379,7 +406,7 @@ export async function fetchOnbidAuctionBenchmark(
   });
   const topItems = sorted.slice(0, 12);
   const coords = await Promise.all(
-    topItems.map((item) => geocodeOnbidParcel(item.name || item.address))
+    topItems.map((item) => geocodeOnbidParcel(item.name || item.address, item.address))
   );
 
   const sampleItems: OnbidAuctionSampleItem[] = topItems.map((item, idx) => {

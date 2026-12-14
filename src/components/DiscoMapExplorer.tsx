@@ -55,6 +55,7 @@ export default function DiscoMapExplorer({
   const auctionLayerRef = useRef<LType.LayerGroup | null>(null);
 
   const [mapMode, setMapMode] = useState<'satellite' | 'base'>('satellite');
+  const [mapReady, setMapReady] = useState(false);
   const [showCadastral, setShowCadastral] = useState(true);
   const [showZoning, setShowZoning] = useState(false);
   const [showAuctionPins, setShowAuctionPins] = useState(true);
@@ -135,18 +136,23 @@ export default function DiscoMapExplorer({
         layers: 'lp_pa_cbnd_bubun,lp_pa_cbnd_bonbun',
         format: 'image/png',
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.88,
         maxZoom: 19,
+        zIndex: 450,
       });
 
       const zoning = L.tileLayer.wms('/api/vworld-wms', {
         layers: 'lt_c_uq111',
         format: 'image/png',
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.48,
         maxZoom: 19,
+        zIndex: 400,
       });
 
+      satellite.setZIndex(100);
+      base.setZIndex(100);
+      hybrid.setZIndex(200);
       satellite.addTo(map);
       hybrid.addTo(map);
       cadastral.addTo(map);
@@ -166,6 +172,7 @@ export default function DiscoMapExplorer({
       highlightLayerRef.current = highlightLayer;
       auctionLayerRef.current = auctionLayer;
       mapInstanceRef.current = map;
+      if (isMounted) setMapReady(true);
 
       // 지도 클릭 시 해당 좌표의 실제 필지·공시지가·용도지역 조회
       map.on('click', async (ev: LType.LeafletMouseEvent) => {
@@ -257,13 +264,13 @@ export default function DiscoMapExplorer({
         }).addTo(highlight);
       }
     }
-  }, [centerLat, centerLng, data.region, vworldInfo]);
+  }, [mapReady, centerLat, centerLng, data.region, vworldInfo]);
 
   // 지도 모드(위성/일반) 및 지적도·용도지역 오버레이 토글
   useEffect(() => {
     const map = mapInstanceRef.current;
     const layers = baseLayersRef.current;
-    if (!map || !layers) return;
+    if (!map || !layers || !mapReady) return;
 
     if (mapMode === 'satellite') {
       if (!map.hasLayer(layers.satellite)) layers.satellite.addTo(map);
@@ -277,23 +284,28 @@ export default function DiscoMapExplorer({
 
     if (showCadastral) {
       if (!map.hasLayer(layers.cadastral)) layers.cadastral.addTo(map);
+      layers.cadastral.bringToFront();
     } else if (map.hasLayer(layers.cadastral)) {
       map.removeLayer(layers.cadastral);
     }
 
     if (showZoning) {
       if (!map.hasLayer(layers.zoning)) layers.zoning.addTo(map);
+      layers.zoning.bringToFront();
+      if (showCadastral && map.hasLayer(layers.cadastral)) {
+        layers.cadastral.bringToFront();
+      }
     } else if (map.hasLayer(layers.zoning)) {
       map.removeLayer(layers.zoning);
     }
-  }, [mapMode, showCadastral, showZoning]);
+  }, [mapReady, mapMode, showCadastral, showZoning]);
 
   // 지도 위 주변 온비드 공매 물건 핀(마커) 렌더링
   useEffect(() => {
     const map = mapInstanceRef.current;
     const L = leafletRef.current;
     const auctionLayer = auctionLayerRef.current;
-    if (!map || !L || !auctionLayer) return;
+    if (!map || !L || !auctionLayer || !mapReady) return;
 
     auctionLayer.clearLayers();
     if (!showAuctionPins) return;
@@ -319,7 +331,7 @@ export default function DiscoMapExplorer({
       );
       marker.addTo(auctionLayer);
     }
-  }, [data.officialData?.onbidAuction?.sampleItems, showAuctionPins]);
+  }, [mapReady, data.officialData?.onbidAuction?.sampleItems, showAuctionPins]);
 
   return (
     <section className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_6px_24px_rgba(15,23,42,0.06)] space-y-3.5">
