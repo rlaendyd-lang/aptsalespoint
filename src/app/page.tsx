@@ -32,6 +32,7 @@ import ModeSelectorModal, { type UserMode } from '@/components/ModeSelectorModal
 import MonitoringReportModal from '@/components/MonitoringReportModal';
 import MyManagementTab from '@/components/MyManagementTab';
 import PersonalLifestyleCard from '@/components/PersonalLifestyleCard';
+import PersonalAiSearchBar from '@/components/personal/PersonalAiSearchBar';
 import PersonalAssetScorecard from '@/components/personal/PersonalAssetScorecard';
 import PersonalBudgetLoanCard from '@/components/personal/PersonalBudgetLoanCard';
 import PersonalDealChecklistCard from '@/components/personal/PersonalDealChecklistCard';
@@ -679,6 +680,28 @@ export default function HomePage() {
               personalAssetLabel={`${getPersonalAssetMeta(assetType).emoji} ${getPersonalAssetMeta(assetType).label}`}
               onOpenModeSelector={() => setIsModeSelectorOpen(true)}
             />
+
+            {/* 개인용 AI 말로·글로 맞춤 동네 찾기 (연속 추가 검색 지원) */}
+            {userMode === 'personal' && (
+              <PersonalAiSearchBar
+                assetType={assetType}
+                transactionType={transactionType}
+                annualIncomeManwon={annualIncomeManwon}
+                cashManwon={cashManwon}
+                onSelectRegion={(region, recAsset, recTx) => {
+                  const nextAsset = recAsset || assetType;
+                  if (recAsset) {
+                    setAssetType(recAsset);
+                  }
+                  if (recTx) {
+                    setTransactionType(recTx);
+                  }
+                  const mapped = getPersonalAssetMeta(nextAsset).mappedPropertyType;
+                  setPropertyType(mapped);
+                  handleSearch(region, false, '', undefined, mapped);
+                }}
+              />
+            )}
 
             {/* ①-0 API 키 만료 1개월 전 사전 알림 배너 (관리자 전용 모드 ?admin=1 에서만 표시) */}
             {isAdminMode && apiKeySummary && apiKeySummary.alertCount > 0 && (
