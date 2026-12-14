@@ -35,12 +35,12 @@ import PersonalLifestyleCard from '@/components/PersonalLifestyleCard';
 import PersonalAssetScorecard from '@/components/personal/PersonalAssetScorecard';
 import PersonalBudgetLoanCard from '@/components/personal/PersonalBudgetLoanCard';
 import PersonalDealChecklistCard from '@/components/personal/PersonalDealChecklistCard';
-import PersonalHeroSection from '@/components/personal/PersonalHeroSection';
 import PersonalPresaleRadarCard from '@/components/personal/PersonalPresaleRadarCard';
 import PersonalRecommendModal from '@/components/personal/PersonalRecommendModal';
 import PersonalSafetyCard from '@/components/personal/PersonalSafetyCard';
 import PersonalSubscriptionCard from '@/components/personal/PersonalSubscriptionCard';
 import PersonalSunlightViewer from '@/components/personal/PersonalSunlightViewer';
+import PersonalWizardHero from '@/components/personal/PersonalWizardHero';
 import PersonalYieldCalculatorCard from '@/components/personal/PersonalYieldCalculatorCard';
 import PromoSplashModal from '@/components/PromoSplashModal';
 import RecommendSitesModal from '@/components/RecommendSitesModal';
@@ -716,8 +716,9 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* ①-1 유형 선택 바 (개인 모드: 거래방식 × 6대 부동산 / 기업 모드: 9대 부동산 유형) */}
+            {/* ①-1 유형 선택 바 (개인 모드: 분석 결과나 체크 탭 진입 시에만 노출하여 첫 화면 20고개 위저드에 집중) */}
             {userMode === 'personal' ? (
+              (Boolean(currentData) || activeChapter !== 1) && (
               <div className="rounded-2xl border border-sky-200/80 bg-white px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_4px_16px_rgba(2,132,199,0.06)] space-y-2">
                 {/* 1행: 거래 방식 (분양·청약 / 매매·매입 / 전월세) */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -794,6 +795,7 @@ export default function HomePage() {
                   <div className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-white to-transparent" />
                 </div>
               </div>
+              )
             ) : (
             <div className="rounded-2xl border border-slate-200/80 bg-white px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)] space-y-1.5">
               <div className="hidden sm:flex items-center justify-between gap-2">
@@ -870,8 +872,8 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* 개인 모드 전용: 검색 전에도 항상 보이는 6대 독립 탭 (청약·특공 탭 포함) */}
-        {userMode === 'personal' && !isLoading && (
+        {/* 개인 모드 전용: 동네 분석 후 또는 별도 메뉴(6장/5장) 진입 시에만 6대 탭 노출 (첫 화면 위저드 집중) */}
+        {userMode === 'personal' && !isLoading && (Boolean(currentData) || activeChapter !== 1) && (
           <nav
             aria-label="개인용 분석 메뉴 이동"
             className="sticky top-2 z-30 rounded-2xl border border-sky-200/90 bg-white/95 backdrop-blur-md p-1 sm:p-1.5 shadow-[0_6px_24px_rgba(2,132,199,0.08)]"
@@ -1022,23 +1024,33 @@ export default function HomePage() {
           <DashboardSkeleton stepIndex={loadingStep} />
         ) : !currentData && activeChapter !== 5 && activeChapter !== 6 ? (
           userMode === 'personal' ? (
-            <PersonalHeroSection
+            <PersonalWizardHero
               assetType={assetType}
               transactionType={transactionType}
-              lifestyleId={lifestyleId}
-              onSelectLifestyle={(id) => {
-                setLifestyleId(id);
-                setPropertyType(getPersonalLifestyleMeta(id).mappedPropertyType);
-              }}
               annualIncomeManwon={annualIncomeManwon}
               cashManwon={cashManwon}
+              onSelectAssetType={(id) => {
+                setAssetType(id);
+                setPropertyType(getPersonalAssetMeta(id).mappedPropertyType);
+              }}
+              onSelectTransactionType={(tx) => setTransactionType(tx)}
               onChangeIncome={setAnnualIncomeManwon}
               onChangeCash={setCashManwon}
               onOpenRecommend={() => setIsRecommendOpen(true)}
+              onOpenSpecialTab={() => handleSelectChapter(6)}
               onQuickSearch={(region) => {
                 const mapped = getPersonalAssetMeta(assetType).mappedPropertyType;
                 setPropertyType(mapped);
                 handleSearch(region, false, '', undefined, mapped);
+              }}
+              onFocusSearchBar={() => {
+                if (typeof window !== 'undefined') {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  const input = document.querySelector<HTMLInputElement>(
+                    'input[placeholder*="동네 이름"]'
+                  );
+                  input?.focus();
+                }
               }}
             />
           ) : (
