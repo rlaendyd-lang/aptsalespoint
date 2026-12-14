@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+export const preferredRegion = 'icn1';
+
 const ALLOWED_LAYERS: Record<string, { ext: 'png' | 'jpeg'; contentType: string }> = {
   Base: { ext: 'png', contentType: 'image/png' },
   Satellite: { ext: 'jpeg', contentType: 'image/jpeg' },

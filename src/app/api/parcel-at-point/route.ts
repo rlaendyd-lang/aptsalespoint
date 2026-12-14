@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+export const preferredRegion = 'icn1';
+
 const DEFAULT_DOMAIN = 'https://aptsalespoint-fa.vercel.app';
 
 export interface BuildingRegistryInfo {
@@ -171,6 +173,7 @@ export async function GET(request: NextRequest) {
     service: 'data',
     request: 'GetFeature',
     data: 'LP_PA_CBND_BUBUN',
+    crs: 'EPSG:4326',
     key: apiKey,
     domain,
     format: 'json',
@@ -182,6 +185,7 @@ export async function GET(request: NextRequest) {
     service: 'data',
     request: 'GetFeature',
     data: 'LT_C_UQ111',
+    crs: 'EPSG:4326',
     key: apiKey,
     domain,
     format: 'json',
@@ -226,7 +230,12 @@ export async function GET(request: NextRequest) {
     const pnu = String(props.pnu || '');
     const jibun = String(props.jibun || '');
     const addr = String(props.addr || jibun || '');
-    const jimok = jibun.trim().slice(-1) || '';
+    // 지목 속성 우선 사용 및 지번 끝 숫자가 지목('지목: 4')으로 오표기되는 현상 방지
+    const rawJimok = String(props.jimok || '').trim();
+    const tailChar = jibun.trim().slice(-1);
+    const jimok =
+      rawJimok ||
+      (/^[대전답과목임광염공장학철도제천구유양수체사종묘잡]$/.test(tailChar) ? tailChar : '');
 
     const jigaRaw = Number(props.jiga || 0);
     const officialPricePerSqm =

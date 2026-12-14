@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+export const preferredRegion = 'icn1';
+
 const ALLOWED_WMS_LAYERS = new Set([
   'lp_pa_cbnd_bubun',
   'lp_pa_cbnd_bonbun',
