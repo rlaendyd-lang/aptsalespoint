@@ -866,10 +866,10 @@ export default function RecommendSitesModal({
                       setSites([]);
                       setExcludedRegions([]);
                     }}
-                    className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs sm:text-sm font-bold transition ${
+                    className={`min-h-[40px] rounded-xl px-3 py-1.5 text-xs sm:text-sm transition ${
                       selectedPropertyType === pt.id
-                        ? 'border-amber-400 bg-amber-500 text-slate-950 font-extrabold'
-                        : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-400'
+                        ? 'border-2 border-emerald-600 bg-white text-emerald-700 font-extrabold ring-2 ring-emerald-500/15 shadow-sm'
+                        : 'border border-slate-200 bg-slate-50/80 text-slate-700 font-semibold hover:border-emerald-300 hover:text-slate-900'
                     }`}
                   >
                     {pt.shortLabel}
@@ -888,10 +888,10 @@ export default function RecommendSitesModal({
                     key={area}
                     type="button"
                     onClick={() => setAreaScope(area)}
-                    className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-sm font-semibold transition ${
+                    className={`min-h-[44px] rounded-xl px-3.5 py-2 text-sm transition ${
                       areaScope === area
-                        ? 'border-emerald-400 bg-emerald-500 text-slate-950 font-extrabold'
-                        : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-400'
+                        ? 'border-2 border-emerald-600 bg-white text-emerald-700 font-extrabold ring-2 ring-emerald-500/15 shadow-sm'
+                        : 'border border-slate-200 bg-slate-50/80 text-slate-700 font-semibold hover:border-emerald-300 hover:text-slate-900'
                     }`}
                   >
                     {area}
@@ -910,10 +910,10 @@ export default function RecommendSitesModal({
                     key={item}
                     type="button"
                     onClick={() => setFocus(item)}
-                    className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-sm font-semibold transition ${
+                    className={`min-h-[44px] rounded-xl px-3.5 py-2 text-sm transition ${
                       focus === item
-                        ? 'border-sky-400 bg-sky-500 text-slate-950 font-extrabold'
-                        : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-400'
+                        ? 'border-2 border-emerald-600 bg-white text-emerald-700 font-extrabold ring-2 ring-emerald-500/15 shadow-sm'
+                        : 'border border-slate-200 bg-slate-50/80 text-slate-700 font-semibold hover:border-emerald-300 hover:text-slate-900'
                     }`}
                   >
                     {item}
