@@ -21,6 +21,7 @@ import { PropertyType, RecommendedSite } from '@/types/analysis';
 interface PersonalRecommendModalProps {
   isOpen: boolean;
   lifestyleId: PersonalLifestyleId;
+  subscriptionFocusHint?: string | null;
   onSelectLifestyle: (id: PersonalLifestyleId) => void;
   onClose: () => void;
   onSelectRegion: (
@@ -62,6 +63,7 @@ const PERSONAL_CONDITIONS = [
 export default function PersonalRecommendModal({
   isOpen,
   lifestyleId,
+  subscriptionFocusHint,
   onSelectLifestyle,
   onClose,
   onSelectRegion,
@@ -95,7 +97,9 @@ export default function PersonalRecommendModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           areaScope,
-          focus: condition,
+          focus: subscriptionFocusHint
+            ? `${condition} (${subscriptionFocusHint})`
+            : condition,
           propertyType: activeLifestyle.mappedPropertyType,
           excludeRegions: nextExcluded,
         }),
@@ -133,6 +137,11 @@ export default function PersonalRecommendModal({
             <h2 className="text-lg sm:text-xl font-black text-slate-900">
               내 조건 맞춤 살기 좋은 동네 TOP 5
             </h2>
+            {subscriptionFocusHint && (
+              <p className="text-[11px] font-bold text-sky-700">
+                🎯 반영된 청약 조건: {subscriptionFocusHint}
+              </p>
+            )}
           </div>
 
           <button

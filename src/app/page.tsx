@@ -36,6 +36,7 @@ import PersonalBudgetLoanCard from '@/components/personal/PersonalBudgetLoanCard
 import PersonalHeroSection from '@/components/personal/PersonalHeroSection';
 import PersonalRecommendModal from '@/components/personal/PersonalRecommendModal';
 import PersonalSafetyCard from '@/components/personal/PersonalSafetyCard';
+import PersonalSubscriptionCard from '@/components/personal/PersonalSubscriptionCard';
 import PersonalSunlightViewer from '@/components/personal/PersonalSunlightViewer';
 import PromoSplashModal from '@/components/PromoSplashModal';
 import RecommendSitesModal from '@/components/RecommendSitesModal';
@@ -66,6 +67,10 @@ import {
   simulateScores,
 } from '@/lib/scoring';
 import type { ApiKeyMonitorSummary } from '@/lib/apiKeyMonitor';
+import {
+  DEFAULT_SUBSCRIPTION_PROFILE,
+  type UserSubscriptionProfile,
+} from '@/lib/subscriptionEligibility';
 import {
   DailySnapshot,
   HistoryPoint,
@@ -122,6 +127,10 @@ export default function HomePage() {
   const [lifestyleId, setLifestyleId] = useState<PersonalLifestyleId>('first_home');
   const [annualIncomeManwon, setAnnualIncomeManwon] = useState<number>(7500);
   const [cashManwon, setCashManwon] = useState<number>(20000);
+  const [subscriptionProfile, setSubscriptionProfile] = useState<UserSubscriptionProfile>(
+    DEFAULT_SUBSCRIPTION_PROFILE
+  );
+  const [subscriptionFocusHint, setSubscriptionFocusHint] = useState<string | null>(null);
   const [hasPickedUserMode, setHasPickedUserMode] = useState<boolean>(true);
   const [isModeSelectorOpen, setIsModeSelectorOpen] = useState<boolean>(false);
   const [isSourcesOpen, setIsSourcesOpen] = useState<boolean>(false);
@@ -901,9 +910,9 @@ export default function HomePage() {
                       },
                       {
                         id: 3 as const,
-                        title: '집값·내대출',
-                        mobileTitle: '집값·대출',
-                        sub: '시세 · 한도 · 월상환액',
+                        title: '집값·대출·특공',
+                        mobileTitle: '대출·특공',
+                        sub: '대출한도 · 다자녀/특공진단',
                         icon: Building2,
                         badgeCount: 0,
                       },
@@ -1078,6 +1087,15 @@ export default function HomePage() {
                     cashManwon={cashManwon}
                     onChangeIncome={setAnnualIncomeManwon}
                     onChangeCash={setCashManwon}
+                  />
+                  <PersonalSubscriptionCard
+                    data={currentData}
+                    profile={subscriptionProfile}
+                    onChangeProfile={setSubscriptionProfile}
+                    onOpenRecommendWithSubscription={(summaryText) => {
+                      setSubscriptionFocusHint(summaryText);
+                      setIsRecommendOpen(true);
+                    }}
                   />
                   <InteractiveSimulator
                     data={currentData}
@@ -1399,11 +1417,15 @@ export default function HomePage() {
         <PersonalRecommendModal
           isOpen={isRecommendOpen}
           lifestyleId={lifestyleId}
+          subscriptionFocusHint={subscriptionFocusHint}
           onSelectLifestyle={(id) => {
             setLifestyleId(id);
             setPropertyType(getPersonalLifestyleMeta(id).mappedPropertyType);
           }}
-          onClose={() => setIsRecommendOpen(false)}
+          onClose={() => {
+            setIsRecommendOpen(false);
+            setSubscriptionFocusHint(null);
+          }}
           onSelectRegion={(region, futureOverride, selectedType, representativeLot) => {
             if (selectedType) setPropertyType(selectedType);
             handleSearch(
