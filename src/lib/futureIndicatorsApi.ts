@@ -29,8 +29,14 @@ export interface FutureLeadingIndicators {
   factorySampleEmployees?: number | null;
   /** KOSIS 전국 시·군·구 미분양 주택 수 */
   unsoldHousingCount?: number | null;
+  /** KOSIS 준공 후 미분양(악성 미분양) 수 */
+  afterCompletionUnsoldCount?: number | null;
+  /** 시·도 합계('계') 폴백 여부 */
+  unsoldIsSidoFallback?: boolean;
   /** KOSIS 미분양 추이 요약 */
   unsoldHousingNote?: string | null;
+  /** 한국부동산원 R-ONE 최신 매매수급지수 (100 초과 매수우위, 100 미만 매도우위) */
+  rebSupplyDemandIndex?: number | null;
 }
 
 /**
@@ -379,7 +385,10 @@ async function fetchKosisUnsoldHousing(regionName?: string): Promise<{
 /**
  * 한국부동산원 R-ONE 오픈API 연동 (REB_RONE_API_KEY 등록 시 수급동향 지표 조회)
  */
-async function fetchRebRoneNote(): Promise<string | null> {
+async function fetchRebRoneSupplyDemand(): Promise<{
+  index: number | null;
+  note: string;
+} | null> {
   const rebKey = process.env.REB_RONE_API_KEY?.trim();
   if (!rebKey || rebKey.includes('your_')) return null;
   try {
@@ -391,11 +400,24 @@ async function fetchRebRoneNote(): Promise<string | null> {
     const json = (await res.json()) as {
       SttsApiTblData?: Array<{
         head?: Array<{ RESULT?: { CODE?: string } }>;
+        row?: Array<{ DTA_VAL?: number | string; CLS_NM?: string }>;
       }>;
     };
     const code = json.SttsApiTblData?.[0]?.head?.[1]?.RESULT?.CODE;
     if (code !== 'INFO-000') return null;
-    return '한국부동산원 R-ONE 매매수급지수 API 실측 연동 완료';
+
+    const rows = json.SttsApiTblData?.[1]?.row || [];
+    const latestRow = rows[rows.length - 1];
+    const parsedVal = Number(latestRow?.DTA_VAL);
+    const index = Number.isFinite(parsedVal) && parsedVal > 0 ? Number(parsedVal.toFixed(1)) : null;
+
+    return {
+      index,
+      note:
+        index !== null
+          ? `한국부동산원 R-ONE 매매수급지수 (${index})`
+          : '한국부동산원 R-ONE 매매수급지수 API 실측 연동 완료',
+    };
   } catch {
     return null;
   }
@@ -426,7 +448,7 @@ export async function fetchFutureLeadingIndicators(
   const activeSources: string[] = [];
 
   const sigunguToken = (regionName || '').split(/\s+/)[1] || (regionName || '').split(/\s+/)[0] || '';
-  const [permit, popFlow, factorySample, kosisUnsold, rebNote] = await Promise.all([
+  const [permit, popFlow, factorySample, kosisUnsold, rebData] = await Promise.all([
     hasDataGoKr && lawdCd
       ? fetchBuildingPermitSummary(encodedKey, lawdCd, bjdongCd)
       : Promise.resolve(null),
@@ -435,7 +457,7 @@ export async function fetchFutureLeadingIndicators(
       ? fetchFactoryRegistrySample(encodedKey, sigunguToken)
       : Promise.resolve(null),
     fetchKosisUnsoldHousing(regionName),
-    fetchRebRoneNote(),
+    fetchRebRoneSupplyDemand(),
   ]);
 
   // 최근 3년 공동주택 인허가·착공 실적 기반 수급 압력 판정
@@ -453,8 +475,8 @@ export async function fetchFutureLeadingIndicators(
     }
   }
 
-  if (rebNote) {
-    activeSources.push(rebNote);
+  if (rebData) {
+    activeSources.push(rebData.note);
   }
 
   if (popFlow) {
@@ -489,7 +511,10 @@ export async function fetchFutureLeadingIndicators(
     factorySampleCount: factorySample?.count ?? null,
     factorySampleEmployees: factorySample?.totalEmployees ?? null,
     unsoldHousingCount: kosisUnsold?.count ?? null,
+    afterCompletionUnsoldCount: kosisUnsold?.afterCompletionCount ?? null,
+    unsoldIsSidoFallback: kosisUnsold?.isSidoFallback ?? false,
     unsoldHousingNote: kosisUnsold?.note ?? null,
+    rebSupplyDemandIndex: rebData?.index ?? null,
     activeSources,
   };
 }

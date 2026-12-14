@@ -426,12 +426,7 @@ ${scaleInstruction}`;
             futureLeadNotes.push(`행안부 인구감소(${futureIndicators.populationChangePercent}%)`);
           }
         }
-        if (futureIndicators?.factorySampleEmployees && futureIndicators.factorySampleEmployees >= 50) {
-          futureLeadDelta += 1;
-          confirmedPositiveCount += 1;
-          futureLeadNotes.push(`산단공 고용(${futureIndicators.factorySampleEmployees}명+)`);
-        }
-        if (futureIndicators?.unsoldHousingCount != null) {
+        if (futureIndicators?.unsoldHousingCount != null && !futureIndicators.unsoldIsSidoFallback) {
           if (futureIndicators.unsoldHousingCount >= 2000) {
             futureLeadDelta -= 2;
             hasNegativeWarning = true;
@@ -440,6 +435,26 @@ ${scaleInstruction}`;
             futureLeadDelta += 1;
             confirmedPositiveCount += 1;
             futureLeadNotes.push(`KOSIS 미분양 희소(${futureIndicators.unsoldHousingCount}호)`);
+          }
+        }
+        if (
+          futureIndicators?.afterCompletionUnsoldCount != null &&
+          !futureIndicators.unsoldIsSidoFallback &&
+          futureIndicators.afterCompletionUnsoldCount >= 500
+        ) {
+          futureLeadDelta -= 1;
+          hasNegativeWarning = true;
+          futureLeadNotes.push(`준공후 악성 미분양(${futureIndicators.afterCompletionUnsoldCount}호)`);
+        }
+        if (futureIndicators?.rebSupplyDemandIndex != null) {
+          if (futureIndicators.rebSupplyDemandIndex >= 102) {
+            futureLeadDelta += 1;
+            confirmedPositiveCount += 1;
+            futureLeadNotes.push(`R-ONE 매매수급지수(${futureIndicators.rebSupplyDemandIndex})`);
+          } else if (futureIndicators.rebSupplyDemandIndex < 85) {
+            futureLeadDelta -= 1;
+            hasNegativeWarning = true;
+            futureLeadNotes.push(`R-ONE 매매수급 위축(${futureIndicators.rebSupplyDemandIndex})`);
           }
         }
 
@@ -453,15 +468,15 @@ ${scaleInstruction}`;
           );
         }
 
-        // 브이월드 실측 선호·기피 인프라(11개 키워드, 거리 차등) 동일 기준 반영
+        // 브이월드 실측 선호·기피 인프라(14개 키워드, 거리 차등) 동일 기준 반영
         const infraEval = vworld?.nearbyMeasuredFacilities?.length
           ? evaluateNearbyInfrastructureDelta(
               vworld.nearbyMeasuredFacilities,
               propertyType
             )
-          : { locDelta: 0, notes: [] };
+          : { locDelta: 0, notes: [], hasUnmitigatedDirectNimby: false };
         if (infraEval.locDelta > 0) confirmedPositiveCount += 1;
-        if (infraEval.locDelta < 0) hasNegativeWarning = true;
+        if (infraEval.hasUnmitigatedDirectNimby) hasNegativeWarning = true;
         if (infraEval.locDelta !== 0 && infraEval.notes.length > 0) {
           futureLeadNotes.push(infraEval.notes[0]);
         }

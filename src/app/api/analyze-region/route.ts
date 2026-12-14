@@ -617,7 +617,10 @@ ${histPromptBlock}
         futureNotes.push(`행안부 인구감소(${futureIndicators.populationChangePercent}%)`);
       }
     }
-    if (futureIndicators?.unsoldHousingCount != null) {
+    if (
+      futureIndicators?.unsoldHousingCount != null &&
+      !futureIndicators.unsoldIsSidoFallback
+    ) {
       if (futureIndicators.unsoldHousingCount >= 2000) {
         futureDelta -= 2;
         hasNegativeWarning = true;
@@ -632,11 +635,62 @@ ${histPromptBlock}
         futureNotes.push('KOSIS 미분양 희소');
       }
     }
-    // 학군 과밀·협의필요 또는 부정 여론 압도 시 현재 점수 정합성 교차 검증
+    if (
+      futureIndicators?.afterCompletionUnsoldCount != null &&
+      !futureIndicators.unsoldIsSidoFallback &&
+      futureIndicators.afterCompletionUnsoldCount >= 500
+    ) {
+      futureDelta -= 1;
+      hasNegativeWarning = true;
+      sanitized.scores.sentimentMomentum.score = Math.max(
+        0,
+        sanitized.scores.sentimentMomentum.score - 1
+      );
+      futureNotes.push(
+        `준공 후 악성 미분양(${futureIndicators.afterCompletionUnsoldCount.toLocaleString('ko-KR')}호) 주의`
+      );
+    }
+    if (futureIndicators?.rebSupplyDemandIndex != null) {
+      if (futureIndicators.rebSupplyDemandIndex >= 102) {
+        futureDelta += 1;
+        confirmedPositiveCount += 1;
+        futureNotes.push(
+          `한국부동산원 매매수급지수 우위(${futureIndicators.rebSupplyDemandIndex.toFixed(1)})`
+        );
+      } else if (futureIndicators.rebSupplyDemandIndex < 85) {
+        futureDelta -= 1;
+        hasNegativeWarning = true;
+        futureNotes.push(
+          `한국부동산원 매매수급지수 위축(${futureIndicators.rebSupplyDemandIndex.toFixed(1)})`
+        );
+      }
+    }
+    // 학군 과밀·협의필요, 학원가 접근성, 미분양 할인 여부 및 부정 여론 압도 시 현재 점수 정합성 교차 검증
     if (sanitized.schoolCapacity?.status === '과밀·협의필요') {
+      hasNegativeWarning = true;
       sanitized.scores.locationInfra.score = Math.max(0, sanitized.scores.locationInfra.score - 1);
       deterministic.notes.push(
         `[학군·학교 수용력 주의] ${sanitized.schoolCapacity.note || '인근 학교 과밀·신설 협의 필요'} (입지 -1점)`
+      );
+    } else if (
+      (propertyType === 'apt_large' || propertyType === 'apt_small' || propertyType === 'villa') &&
+      typeof sanitized.schoolCapacity?.academyAccessScore === 'number' &&
+      sanitized.schoolCapacity.academyAccessScore >= 8
+    ) {
+      sanitized.scores.locationInfra.score = Math.min(25, sanitized.scores.locationInfra.score + 1);
+      confirmedPositiveCount += 1;
+      deterministic.notes.push(
+        `[중·고교 학군·학원가 우수] 학원가 접근성 ${sanitized.schoolCapacity.academyAccessScore}/10점 반영 (입지 +1점)`
+      );
+    }
+    if (sanitized.tab3Strategy?.unsoldDiscountStatus === '적극할인') {
+      hasNegativeWarning = true;
+      sanitized.scores.sentimentMomentum.score = Math.max(
+        0,
+        sanitized.scores.sentimentMomentum.score - 1
+      );
+      deterministic.notes.push(
+        '[미분양 할인 분양 포착] 계약금 완화·중도금 무이자 등 적극 할인 조건 확인으로 심리 -1점 보수 조정'
       );
     }
     if (
@@ -817,6 +871,15 @@ ${histPromptBlock}
       } else {
         deterministic.notes.push(
           `[법원 경매 리서치] 평균 낙찰가율 ${courtAuction.avgWinningRatePercent}% (권역·유형 기준 하방 경고 없음)`
+        );
+      }
+      const hasOverCostAuctionItem = courtAuction.items?.some(
+        (item) => typeof item.effectiveCostRatePercent === 'number' && item.effectiveCostRatePercent >= 100
+      );
+      if (hasOverCostAuctionItem) {
+        hasNegativeWarning = true;
+        deterministic.notes.push(
+          '[경매 실질부담률 경고] 선순위 인수금액·명도비용 포함 실질부담률 100% 이상 물건 포함 (미래 전망 보수 제한)'
         );
       }
     }

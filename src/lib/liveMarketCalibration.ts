@@ -216,23 +216,43 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
       modelMap.set(compKey, prev);
     }
 
-    // 시/도별 & 시/군/구별 최신 청약 온도 집계
+    // 시/도별 & 시/군/구별 최신 청약 온도 + 당첨자 가점 집계
     const sidoAgg = new Map<
       string,
-      { count: number; closedCount: number; rateSum: number }
+      { count: number; closedCount: number; rateSum: number; winScoreSum: number; winScoreN: number }
     >();
     const sigunguAgg = new Map<
       string,
-      { complexes: Set<string>; count: number; closedCount: number; rateSum: number }
+      {
+        complexes: Set<string>;
+        count: number;
+        closedCount: number;
+        rateSum: number;
+        winScoreSum: number;
+        winScoreN: number;
+      }
     >();
 
     for (const m of modelMap.values()) {
       if (m.supply <= 0 || m.sido === '기타') continue;
       const rate = m.req / m.supply;
-      const prev = sidoAgg.get(m.sido) || { count: 0, closedCount: 0, rateSum: 0 };
+      const winInfo = winnerScoreByHouse.get(m.pKey);
+      const avgWin = winInfo && winInfo.count > 0 ? winInfo.scoreSum / winInfo.count : null;
+
+      const prev = sidoAgg.get(m.sido) || {
+        count: 0,
+        closedCount: 0,
+        rateSum: 0,
+        winScoreSum: 0,
+        winScoreN: 0,
+      };
       prev.count++;
       if (rate >= 1.0) prev.closedCount++;
       prev.rateSum += Math.min(rate, 200);
+      if (avgWin !== null) {
+        prev.winScoreSum += avgWin;
+        prev.winScoreN++;
+      }
       sidoAgg.set(m.sido, prev);
 
       if (m.sigunguKey) {
@@ -241,11 +261,17 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
           count: 0,
           closedCount: 0,
           rateSum: 0,
+          winScoreSum: 0,
+          winScoreN: 0,
         };
         sgPrev.complexes.add(m.pKey);
         sgPrev.count++;
         if (rate >= 1.0) sgPrev.closedCount++;
         sgPrev.rateSum += Math.min(rate, 200);
+        if (avgWin !== null) {
+          sgPrev.winScoreSum += avgWin;
+          sgPrev.winScoreN++;
+        }
         sigunguAgg.set(m.sigunguKey, sgPrev);
       }
     }
@@ -258,11 +284,17 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
       const code = sgKey.split(':')[0];
       const closeRate = Math.round((v.closedCount / Math.max(1, v.count)) * 1000) / 10;
       const avgComp = Math.round((v.rateSum / Math.max(1, v.count)) * 10) / 10;
+      const meanWinScore = v.winScoreN > 0 ? v.winScoreSum / v.winScoreN : null;
       let adj = 0;
       if (closeRate >= 85 && avgComp >= 15) adj = 2;
       else if (closeRate >= 70) adj = 1;
       else if (closeRate < 45) adj = -2;
       else if (closeRate < 60) adj = -1;
+
+      if (meanWinScore !== null) {
+        if (meanWinScore >= 60) adj = Math.min(2, adj + 1);
+        else if (meanWinScore < 35) adj = Math.max(-3, adj - 1);
+      }
 
       sigunguPulse[code] = {
         sido: label || code,
@@ -277,15 +309,21 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
     for (const [sido, v] of sidoAgg.entries()) {
       const closeRate = Math.round((v.closedCount / Math.max(1, v.count)) * 1000) / 10;
       const avgComp = Math.round((v.rateSum / Math.max(1, v.count)) * 10) / 10;
+      const meanWinScore = v.winScoreN > 0 ? v.winScoreSum / v.winScoreN : null;
       const remndrCount =
         Array.from(remndrBySido.entries()).find(([k]) => sido.includes(k))?.[1] || 0;
 
-      // 최근 청약 온도 + 무순위(줍줍) 허수 필터링 보정 (-3 ~ +2점)
+      // 최근 청약 온도 + 당첨자 가점 + 무순위(줍줍) 허수 필터링 보정 (-3 ~ +2점)
       let adj = 0;
       if (closeRate >= 85 && avgComp >= 15) adj = 2;
       else if (closeRate >= 70) adj = 1;
       else if (closeRate < 45) adj = -2;
       else if (closeRate < 60) adj = -1;
+
+      if (meanWinScore !== null) {
+        if (meanWinScore >= 60) adj = Math.min(2, adj + 1);
+        else if (meanWinScore < 35) adj = Math.max(-3, adj - 1);
+      }
 
       if (remndrCount >= 5) {
         adj = Math.max(-3, adj - 1);
