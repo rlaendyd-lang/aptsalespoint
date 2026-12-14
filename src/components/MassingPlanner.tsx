@@ -237,6 +237,8 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
   const [selectedPnus, setSelectedPnus] = useState<string[]>([]);
   const [activeBundleRank, setActiveBundleRank] = useState<number | null>(null);
   const [isLoadingNearby, setIsLoadingNearby] = useState<boolean>(false);
+  const [massingViewMode, setMassingViewMode] = useState<'2d' | '2.5d'>('2.5d');
+  const [isStressDetailOpen, setIsStressDetailOpen] = useState<boolean>(false);
 
   // 사업수지 계산기 입력값 (유형별 현실 단가 자동 매핑)
   const defaultLandPerPyeong =
@@ -289,16 +291,26 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     () => getLoanProgramsForPropertyType(propertyType)[0]?.defaultLtvPercent ?? 70
   );
   const [rateType, setRateType] = useState<'fixed' | 'variable'>('fixed');
+  const target84Estimate =
+    data.priceBenchmark?.defaultTargetPrice84 || Math.round(salePerPyeong * 25.4);
   const rateEstimate = useMemo(
-    () => estimateLoanRate(activeProgram, rateType, data.scores.totalScore),
-    [activeProgram, rateType, data.scores.totalScore]
+    () =>
+      estimateLoanRate(activeProgram, rateType, data.scores.totalScore, {
+        region: data.region,
+        propertyPriceManwon: target84Estimate,
+      }),
+    [activeProgram, rateType, data.scores.totalScore, data.region, target84Estimate]
   );
   const [annualRatePercent, setAnnualRatePercent] = useState<number>(
     () =>
       estimateLoanRate(
         getLoanProgramsForPropertyType(propertyType)[0],
         'fixed',
-        data.scores.totalScore
+        data.scores.totalScore,
+        {
+          region: data.region,
+          propertyPriceManwon: data.priceBenchmark?.defaultTargetPrice84 || 45000,
+        }
       ).estimatedRatePercent
   );
   const [loanMonths, setLoanMonths] = useState<number>(
@@ -313,7 +325,10 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     setLtvPercent(firstProgram.defaultLtvPercent);
     setLoanMonths(firstProgram.defaultMonths);
     setAnnualRatePercent(
-      estimateLoanRate(firstProgram, rateType, data.scores.totalScore).estimatedRatePercent
+      estimateLoanRate(firstProgram, rateType, data.scores.totalScore, {
+        region: data.region,
+        propertyPriceManwon: data.priceBenchmark?.defaultTargetPrice84 || 45000,
+      }).estimatedRatePercent
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [propertyType, data.region, data.lotAddress, data.scores.totalScore]);
@@ -325,7 +340,10 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     setLtvPercent(nextProgram.defaultLtvPercent);
     setLoanMonths(nextProgram.defaultMonths);
     setAnnualRatePercent(
-      estimateLoanRate(nextProgram, rateType, data.scores.totalScore).estimatedRatePercent
+      estimateLoanRate(nextProgram, rateType, data.scores.totalScore, {
+        region: data.region,
+        propertyPriceManwon: target84Estimate,
+      }).estimatedRatePercent
     );
   };
 
@@ -455,6 +473,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     () =>
       buildMassingSimulation({
         propertyType,
+        regionName: data.region,
         landUseZones: vworld?.landUseZones || [],
         realPolygon: vworld?.parcelPolygonMeters,
         realPolygons: effectivePolygons,
@@ -473,8 +492,22 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         salePricePerFloorPyeongManwon: salePerPyeong,
         buildCostPerFloorPyeongManwon: buildCostPerPyeong,
         propertyType,
+        loanProgram: activeProgram,
+        ltvPercent,
+        annualRatePercent,
+        loanMonths,
       }),
-    [sim, landPerPyeong, salePerPyeong, buildCostPerPyeong, propertyType]
+    [
+      sim,
+      landPerPyeong,
+      salePerPyeong,
+      buildCostPerPyeong,
+      propertyType,
+      activeProgram,
+      ltvPercent,
+      annualRatePercent,
+      loanMonths,
+    ]
   );
 
   const handleToggleParcel = (pnu: string) => {
@@ -513,15 +546,20 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     const simYs = sim.polygon.map((p) => p.y);
     const simW = Math.round(Math.max(...simXs) - Math.min(...simXs));
     const simH = Math.round(Math.max(...simYs) - Math.min(...simYs));
+    // 2.5D 입체 매스 돌출 시 고층 건물 상단·우측이 잘리지 않도록 추가 여백 확보
+    const topExtrudePad = massingViewMode === '2.5d' ? pad * 2.4 : pad;
+    const rightExtrudePad = massingViewMode === '2.5d' ? pad * 1.6 : pad;
 
     return {
-      viewBox: `${minX - pad} ${-maxY - pad} ${width + pad * 2} ${height + pad * 2}`,
+      viewBox: `${minX - pad} ${-maxY - topExtrudePad} ${width + pad + rightExtrudePad} ${
+        height + topExtrudePad + pad
+      }`,
       polyStrings,
       widthMeters: simW,
       heightMeters: simH,
       fontScale: Math.max(1.6, Math.min(7, Math.max(width, height) * 0.026)),
     };
-  }, [nearbyParcels, sim.polygon, sim.polygons]);
+  }, [nearbyParcels, sim.polygon, sim.polygons, massingViewMode]);
 
   return (
     <section className="rounded-2xl border border-cyan-200 bg-white p-4 sm:p-5 shadow-lg space-y-4">
@@ -586,7 +624,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                     <span
                       className={`rounded-lg px-2 py-0.5 text-xs font-extrabold ${
                         isActive
-                          ? 'bg-emerald-500 text-slate-950'
+                          ? 'bg-emerald-600 text-white'
                           : 'bg-slate-200 text-slate-700'
                       }`}
                     >
@@ -611,9 +649,9 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         </div>
       )}
 
-      {/* 인터랙티브 주변 필지 터치 합필 SVG 도면 */}
-      <div className="relative rounded-2xl border border-slate-200 bg-[#0B1220] p-3 overflow-hidden space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-cyan-700/90 px-1">
+      {/* 인터랙티브 주변 필지 터치 합필 SVG 도면 (다크 캔버스 고대비 + 2D/2.5D 매스 토글) */}
+      <div className="relative rounded-2xl border border-slate-700 bg-[#0B1220] p-3 overflow-hidden space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-cyan-300 px-1">
           <span className="inline-flex items-center gap-1 font-bold">
             <Compass className="h-3.5 w-3.5" />
             정북(N) 상단 ·{' '}
@@ -623,9 +661,35 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
               ? `주변 ${nearbyParcels.length}필지 (붉은 점선: 도로·하천 등 개발불가 제외)`
               : '건폐율·용적률 비례 배치'}
           </span>
-          <span className="tabular-nums text-slate-600">
-            선택 부지 약 {svgMeta.widthMeters}m × {svgMeta.heightMeters}m
-          </span>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex rounded-lg border border-slate-700 bg-slate-900 p-0.5">
+              <button
+                type="button"
+                onClick={() => setMassingViewMode('2d')}
+                className={`rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
+                  massingViewMode === '2d'
+                    ? 'bg-cyan-600 text-white'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                2D 평면
+              </button>
+              <button
+                type="button"
+                onClick={() => setMassingViewMode('2.5d')}
+                className={`rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
+                  massingViewMode === '2.5d'
+                    ? 'bg-cyan-600 text-white'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                2.5D 입체
+              </button>
+            </div>
+            <span className="tabular-nums text-slate-300">
+              선택 부지 약 {svgMeta.widthMeters}m × {svgMeta.heightMeters}m
+            </span>
+          </div>
         </div>
 
         <div className="w-full h-72 sm:h-80 flex items-center justify-center">
@@ -709,9 +773,70 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                   />
                 ))}
 
-            {/* 2) 선택된 합필 부지 위에 자동 배치된 건물 주동 */}
+            {/* 2) 선택된 합필 부지 위에 자동 배치된 건물 주동 (2D 평면 / 2.5D 입체 전환) */}
             {sim.buildings.map((b) => {
               const svgY = -(b.y + b.height);
+              if (massingViewMode === '2.5d') {
+                const extrude = Math.min(
+                  svgMeta.fontScale * 3.6,
+                  Math.max(svgMeta.fontScale * 0.9, b.floors * svgMeta.fontScale * 0.14)
+                );
+                const dx = extrude * 0.55;
+                const dy = -extrude;
+                return (
+                  <g key={b.id} pointerEvents="none">
+                    {/* 대지 그림자 바닥 */}
+                    <rect
+                      x={b.x}
+                      y={svgY}
+                      width={b.width}
+                      height={b.height}
+                      rx={svgMeta.fontScale * 0.2}
+                      fill="rgba(15, 23, 42, 0.72)"
+                    />
+                    {/* 우측 입면 벽체 */}
+                    <polygon
+                      points={`${b.x + b.width},${svgY} ${b.x + b.width + dx},${svgY + dy} ${
+                        b.x + b.width + dx
+                      },${svgY + b.height + dy} ${b.x + b.width},${svgY + b.height}`}
+                      fill="#0369A1"
+                      stroke="#38BDF8"
+                      strokeWidth={svgMeta.fontScale * 0.12}
+                    />
+                    {/* 전면 남측 입면 벽체 */}
+                    <polygon
+                      points={`${b.x},${svgY + b.height} ${b.x + b.width},${svgY + b.height} ${
+                        b.x + b.width + dx
+                      },${svgY + b.height + dy} ${b.x + dx},${svgY + b.height + dy}`}
+                      fill="#075985"
+                      stroke="#38BDF8"
+                      strokeWidth={svgMeta.fontScale * 0.12}
+                    />
+                    {/* 옥상 지붕면 */}
+                    <rect
+                      x={b.x + dx}
+                      y={svgY + dy}
+                      width={b.width}
+                      height={b.height}
+                      rx={svgMeta.fontScale * 0.2}
+                      fill="#0EA5E9"
+                      stroke="#BAE6FD"
+                      strokeWidth={svgMeta.fontScale * 0.22}
+                    />
+                    <text
+                      x={b.x + dx + b.width / 2}
+                      y={svgY + dy + b.height / 2}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill="#FFFFFF"
+                      fontSize={svgMeta.fontScale * 0.7}
+                      fontWeight="800"
+                    >
+                      {b.label} ({b.floors}F)
+                    </text>
+                  </g>
+                );
+              }
               return (
                 <g key={b.id} pointerEvents="none">
                   <rect
@@ -749,11 +874,11 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           </svg>
         </div>
 
-        {/* 선택된 합필 필지 주소 목록 & 복사 */}
+        {/* 선택된 합필 필지 주소 목록 & 복사 (다크 캔버스 고대비 스타일) */}
         {selectedParcelObjects.length > 0 && (
-          <div className="space-y-2 pt-2 border-t border-slate-200">
+          <div className="space-y-2 pt-2 border-t border-slate-700">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-700">
+              <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-300">
                 <MousePointerClick className="h-3.5 w-3.5" />
                 {data.isRecommendedAutoAssemble
                   ? `추천 최적 합필 부지 (${selectedParcelObjects.length}필지 · ${sim.grossLandPyeong.toLocaleString('ko-KR')}평):`
@@ -767,7 +892,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                     .join(', ')}`;
                   navigator.clipboard?.writeText(fullAddressList);
                 }}
-                className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-700 hover:bg-sky-500/25"
+                className="min-h-[34px] rounded-lg border border-cyan-500/40 bg-cyan-950/60 px-2.5 py-1 text-[11px] font-bold text-cyan-200 hover:bg-cyan-900/80"
               >
                 합필 지번 주소 전체 복사
               </button>
@@ -778,7 +903,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                   key={p.pnu}
                   type="button"
                   onClick={() => handleToggleParcel(p.pnu)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800 hover:bg-rose-50"
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-950/60 px-2 py-1 text-[11px] font-bold text-emerald-200 hover:bg-rose-950/60"
                 >
                   <span>
                     {p.jibun} ({Math.round(p.areaSqm / 3.3058)}평)
@@ -790,7 +915,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                 <button
                   type="button"
                   onClick={() => setSelectedPnus([selectedParcelObjects[0].pnu])}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:text-slate-900"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:text-white"
                 >
                   <RotateCcw className="h-3 w-3" />
                   1필지로 초기화
@@ -814,9 +939,9 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                 key={rate}
                 type="button"
                 onClick={() => setDonationRate(rate)}
-                className={`flex-1 min-h-[36px] rounded-lg border text-xs font-bold tabular-nums ${
+                className={`flex-1 min-h-[44px] rounded-lg border text-xs font-bold tabular-nums ${
                   donationRate === rate
-                    ? 'border-cyan-400 bg-cyan-500 text-slate-950 font-extrabold'
+                    ? 'border-cyan-600 bg-cyan-600 text-white font-extrabold'
                     : 'border-slate-200 bg-white text-slate-600'
                 }`}
               >
@@ -889,9 +1014,9 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                       calculateAutoParkingSpec(data.region, propertyType, mix.id).value
                     );
                   }}
-                  className={`min-h-[30px] rounded-lg border px-2 py-0.5 text-[11px] font-bold transition ${
+                  className={`min-h-[44px] rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
                     unitMix === mix.id && !isManualParking
-                      ? 'border-cyan-400 bg-cyan-50 text-cyan-800'
+                      ? 'border-cyan-600 bg-cyan-50 text-cyan-800'
                       : 'border-slate-200 bg-white text-slate-500 hover:text-slate-800'
                   }`}
                 >
@@ -937,10 +1062,10 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                   setIsManualParking(preset.manual);
                   setParkingParam(preset.val);
                 }}
-                className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-[11px] font-bold tabular-nums transition ${
+                className={`min-h-[44px] rounded-lg border px-2.5 py-1 text-[11px] font-bold tabular-nums transition ${
                   Math.abs(parkingParam - preset.val) < 0.01 &&
                   isManualParking === preset.manual
-                    ? 'border-amber-400 bg-amber-500 text-slate-950 font-extrabold'
+                    ? 'border-amber-600 bg-amber-600 text-white font-extrabold'
                     : 'border-slate-200 bg-white text-slate-600 hover:border-slate-500'
                 }`}
               >
@@ -1029,13 +1154,13 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           <span
             className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
               feasibility.verdict === '우수'
-                ? 'bg-emerald-500 text-slate-950'
+                ? 'bg-emerald-600 text-white'
                 : feasibility.verdict === '적정'
-                ? 'bg-amber-400 text-slate-950'
-                : 'bg-rose-500 text-white'
+                ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                : 'bg-rose-600 text-white'
             }`}
           >
-            사업성 {feasibility.verdict} (이익률 {feasibility.profitMarginPercent}%)
+            사업성 {feasibility.verdict} (이익률 {feasibility.profitMarginPercent}% · BEP {feasibility.bepSaleRatePercent}%)
           </span>
         </div>
 
@@ -1274,9 +1399,9 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                         key={v}
                         type="button"
                         onClick={() => setLtvPercent(v)}
-                        className={`min-h-[38px] rounded-xl border text-xs font-bold transition ${
+                        className={`min-h-[44px] rounded-xl border text-xs font-bold transition ${
                           ltvPercent === v
-                            ? 'border-emerald-500 bg-emerald-600 text-white'
+                            ? 'border-emerald-600 bg-emerald-600 text-white'
                             : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-400'
                         }`}
                       >
@@ -1297,13 +1422,15 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                         onClick={() => {
                           setRateType('fixed');
                           setAnnualRatePercent(
-                            estimateLoanRate(activeProgram, 'fixed', data.scores.totalScore)
-                              .estimatedRatePercent
+                            estimateLoanRate(activeProgram, 'fixed', data.scores.totalScore, {
+                              region: data.region,
+                              propertyPriceManwon: target84Estimate,
+                            }).estimatedRatePercent
                           );
                         }}
-                        className={`min-h-[38px] rounded-xl border px-2 text-[11px] font-bold ${
+                        className={`min-h-[44px] rounded-xl border px-2 text-[11px] font-bold ${
                           rateType === 'fixed'
-                            ? 'border-emerald-500 bg-emerald-600 text-white'
+                            ? 'border-emerald-600 bg-emerald-600 text-white'
                             : 'border-slate-200 bg-slate-50 text-slate-700'
                         }`}
                       >
@@ -1314,13 +1441,15 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                         onClick={() => {
                           setRateType('variable');
                           setAnnualRatePercent(
-                            estimateLoanRate(activeProgram, 'variable', data.scores.totalScore)
-                              .estimatedRatePercent
+                            estimateLoanRate(activeProgram, 'variable', data.scores.totalScore, {
+                              region: data.region,
+                              propertyPriceManwon: target84Estimate,
+                            }).estimatedRatePercent
                           );
                         }}
-                        className={`min-h-[38px] rounded-xl border px-2 text-[11px] font-bold ${
+                        className={`min-h-[44px] rounded-xl border px-2 text-[11px] font-bold ${
                           rateType === 'variable'
-                            ? 'border-amber-500 bg-amber-500 text-slate-950'
+                            ? 'border-amber-600 bg-amber-600 text-white'
                             : 'border-slate-200 bg-slate-50 text-slate-700'
                         }`}
                       >
@@ -1425,13 +1554,76 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                 </div>
               </div>
 
-              {rateType === 'variable' && (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-800">
-                  변동금리 주의: 금리가 <strong>+1.0%p</strong> 오르면{' '}
-                  {isLongTermHold ? '연간 이자가' : `${activeDurationLabel} 총 이자가`}{' '}
-                  <strong>+{stressExtraInterestEok.toLocaleString('ko-KR')}억 원</strong> 추가 부담됩니다.
-                </p>
-              )}
+              {/* 1줄 PF/DSR 스트레스 신호등 스트립 + 클릭 시 3단계 민감도 표 */}
+              {(() => {
+                const worstScenario =
+                  feasibility.stressScenarios[feasibility.stressScenarios.length - 1];
+                const isDanger =
+                  feasibility.bepSaleRatePercent > 90 ||
+                  (worstScenario && worstScenario.netProfitEok < 0);
+                const isCaution =
+                  !isDanger &&
+                  (feasibility.bepSaleRatePercent > 80 || rateType === 'variable');
+                const stripStyle = isDanger
+                  ? 'border-rose-200 bg-rose-50 text-rose-800'
+                  : isCaution
+                  ? 'border-amber-200 bg-amber-50 text-amber-800'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-800';
+                const dotColor = isDanger
+                  ? 'bg-rose-500'
+                  : isCaution
+                  ? 'bg-amber-500'
+                  : 'bg-emerald-500';
+                const statusWord = isDanger ? '위험' : isCaution ? '주의' : '안전';
+                return (
+                  <div className={`rounded-xl border overflow-hidden ${stripStyle}`}>
+                    <button
+                      type="button"
+                      onClick={() => setIsStressDetailOpen((v) => !v)}
+                      className="w-full min-h-[40px] flex items-center justify-between gap-2 px-3 py-1.5 text-left text-[11px]"
+                    >
+                      <span className="inline-flex items-center gap-1.5 font-bold truncate">
+                        <span className={`h-2 w-2 rounded-full shrink-0 ${dotColor}`} />
+                        <span className="truncate">
+                          [PF·DSR {statusWord}] BEP 분양률 {feasibility.bepSaleRatePercent}% · DSR 심사{' '}
+                          {rateEstimate.dsrScreeningRatePercent}%
+                          {rateType === 'variable'
+                            ? ` (+1%p 시 이자 +${stressExtraInterestEok.toLocaleString('ko-KR')}억)`
+                            : ''}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-extrabold">
+                        {isStressDetailOpen ? '접기 ▴' : '민감도 ▾'}
+                      </span>
+                    </button>
+                    {isStressDetailOpen && (
+                      <div className="border-t border-slate-200 bg-white px-3 py-2 grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px] tabular-nums">
+                        {feasibility.stressScenarios.map((sc) => (
+                          <div
+                            key={sc.label}
+                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5"
+                          >
+                            <span className="block text-[10px] font-bold text-slate-600">
+                              {sc.label}
+                            </span>
+                            <span
+                              className={`block font-extrabold ${
+                                sc.netProfitEok >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                              }`}
+                            >
+                              {sc.netProfitEok >= 0 ? '+' : ''}
+                              {sc.netProfitEok.toLocaleString('ko-KR')}억 ({sc.profitMarginPercent}%)
+                            </span>
+                            <span className="block text-[10px] text-slate-500">
+                              BEP 분양률 {sc.bepSaleRatePercent}%
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* 유형 맞춤 공적자금 · 정책금융 바로 연결 */}
               <div className="pt-2.5 border-t border-slate-200 space-y-2">

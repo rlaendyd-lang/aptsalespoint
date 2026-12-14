@@ -222,46 +222,58 @@ function extractXmlItems(
   return results;
 }
 
-function getTradeEndpoint(propertyType: PropertyType): { url: string; label: string } {
+function getTradeEndpoint(propertyType: PropertyType): {
+  url: string;
+  fallbackUrl?: string;
+  label: string;
+} {
   switch (propertyType) {
     case 'villa':
       return {
-        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade',
+        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcRHTrade2/getRTMSDataSvcRHTrade2',
+        fallbackUrl: 'https://apis.data.go.kr/1613000/RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade',
         label: '연립·다세대 실거래가',
       };
     case 'house':
       return {
-        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcSHTrade/getRTMSDataSvcSHTrade',
+        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcSHTrade2/getRTMSDataSvcSHTrade2',
+        fallbackUrl: 'https://apis.data.go.kr/1613000/RTMSDataSvcSHTrade/getRTMSDataSvcSHTrade',
         label: '단독·다가구 실거래가',
       };
     case 'officetel':
       return {
-        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade',
+        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcOffiTrade2/getRTMSDataSvcOffiTrade2',
+        fallbackUrl: 'https://apis.data.go.kr/1613000/RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade',
         label: '오피스텔 실거래가',
       };
     case 'commercial':
       return {
-        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcNrgTrade/getRTMSDataSvcNrgTrade',
+        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcNrgTrade2/getRTMSDataSvcNrgTrade2',
+        fallbackUrl: 'https://apis.data.go.kr/1613000/RTMSDataSvcNrgTrade/getRTMSDataSvcNrgTrade',
         label: '상업·업무용(상가) 실거래가',
       };
     case 'data_center':
       return {
-        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade',
+        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade2/getRTMSDataSvcLandTrade2',
+        fallbackUrl: 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade',
         label: '데이터센터·AI 부지(토지) 실거래가',
       };
     case 'factory_warehouse':
       return {
-        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade',
+        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade2/getRTMSDataSvcLandTrade2',
+        fallbackUrl: 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade',
         label: '공장·물류 부지(토지) 실거래가',
       };
     case 'land':
       return {
-        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade',
+        url: 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade2/getRTMSDataSvcLandTrade2',
+        fallbackUrl: 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade',
         label: '토지 매매 실거래가',
       };
     default:
       return {
         url: 'https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev',
+        fallbackUrl: 'https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade',
         label: '아파트 실거래가',
       };
   }
@@ -285,6 +297,15 @@ function getRentEndpoint(propertyType: PropertyType): string | null {
   }
 }
 
+/** 공공데이터포털 XML 게이트웨이 및 국토부 백엔드 오류 코드(12 등) 감지 ('00'과 '000' 모두 정상 허용) */
+function isPublicApiXmlError(xmlText: string): boolean {
+  const reasonMatch = /<returnReasonCode>\s*([^<\s]+)\s*<\/returnReasonCode>/i.exec(xmlText);
+  if (reasonMatch && reasonMatch[1]) return true;
+  const codeMatch = /<resultCode>\s*([^<\s]+)\s*<\/resultCode>/i.exec(xmlText);
+  if (codeMatch && codeMatch[1] && !/^(00|000)$/.test(codeMatch[1])) return true;
+  return false;
+}
+
 /** 특정 연월(YYYYMM) 국토부 유형별 매매 실거래가 조회 */
 async function fetchSingleMonthTradeAvg(
   encodedKey: string,
@@ -292,7 +313,8 @@ async function fetchSingleMonthTradeAvg(
   dealYmd: string,
   propertyType: PropertyType,
   targetEmd: string | null = null,
-  numOfRows = 80
+  numOfRows = 80,
+  timeoutMs = 2600
 ): Promise<{
   avg84: number;
   count: number;
@@ -303,26 +325,53 @@ async function fetchSingleMonthTradeAvg(
 } | null> {
   try {
     const endpoint = getTradeEndpoint(propertyType);
-    const url = `${endpoint.url}?serviceKey=${encodedKey}&LAWD_CD=${lawdCd}&DEAL_YMD=${dealYmd}&numOfRows=${numOfRows}&pageNo=1`;
 
-    const res = await fetch(url, {
-      method: 'GET',
-      signal: AbortSignal.timeout(3200),
-      cache: 'no-store',
-    });
+    const fetchPageXml = async (baseUrl: string, pageNo: number): Promise<string | null> => {
+      const url = `${baseUrl}?serviceKey=${encodedKey}&LAWD_CD=${lawdCd}&DEAL_YMD=${dealYmd}&numOfRows=${numOfRows}&pageNo=${pageNo}`;
+      const res = await fetch(url, {
+        method: 'GET',
+        signal: AbortSignal.timeout(timeoutMs),
+        cache: 'no-store',
+      });
+      if (!res.ok) return null;
+      const text = await res.text();
+      if (isPublicApiXmlError(text)) return null;
+      return text;
+    };
 
-    if (!res.ok) return null;
-    const xmlText = await res.text();
-    const trades = extractXmlItems(xmlText, propertyType);
+    // 1) 신규 개편 엔드포인트 우선 호출, 실패 시 구 엔드포인트 폴백
+    let activeBaseUrl = endpoint.url;
+    let xmlText = await fetchPageXml(activeBaseUrl, 1);
+    if (!xmlText && endpoint.fallbackUrl) {
+      activeBaseUrl = endpoint.fallbackUrl;
+      xmlText = await fetchPageXml(activeBaseUrl, 1);
+    }
+    if (!xmlText) return null;
+
+    let trades = extractXmlItems(xmlText, propertyType);
     if (trades.length === 0) return null;
 
-    // 1페이지 절단으로 인한 거래량 왜곡 방지를 위해 XML totalCount를 우선 사용
+    // 2) 대도시 거래량 상위 지역을 위해 totalCount > numOfRows 시 2~3페이지 추가 병렬 조회
     const totalCountMatch = /<totalCount>(\d+)<\/totalCount>/i.exec(xmlText);
     const parsedTotalCount = totalCountMatch ? Number(totalCountMatch[1]) : 0;
     const totalCount =
       Number.isFinite(parsedTotalCount) && parsedTotalCount >= trades.length
         ? parsedTotalCount
         : trades.length;
+
+    if (totalCount > numOfRows) {
+      const extraPages = Math.min(3, Math.ceil(totalCount / numOfRows));
+      const pagePromises: Array<Promise<string | null>> = [];
+      for (let p = 2; p <= extraPages; p++) {
+        pagePromises.push(fetchPageXml(activeBaseUrl, p).catch(() => null));
+      }
+      const extraXmls = await Promise.all(pagePromises);
+      for (const extraXml of extraXmls) {
+        if (extraXml) {
+          trades = trades.concat(extractXmlItems(extraXml, propertyType));
+        }
+      }
+    }
 
     if (
       propertyType === 'land' ||
@@ -379,12 +428,13 @@ async function fetchSingleMonthJeonseAvg(
 
     const res = await fetch(url, {
       method: 'GET',
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(2600),
       cache: 'no-store',
     });
 
     if (!res.ok) return null;
     const xmlText = await res.text();
+    if (isPublicApiXmlError(xmlText)) return null;
     const itemRegex = /<item>([\s\S]*?)<\/item>/g;
     let m: RegExpExecArray | null;
     const jeonseList: Array<{ deposit: number; area: number }> = [];
@@ -484,8 +534,8 @@ export async function fetchOfficialPublicData(
     };
   }
 
-  const targetYears = [
-    baseYear,
+  // 최신월(전월 + 전전월 폴백) · 전세 조회와 과거 10년 추이 타임아웃을 분리해 과거 연도 지연이 최신 시세를 날리지 않도록 방어
+  const pastYears = [
     baseYear - 1,
     baseYear - 2,
     baseYear - 3,
@@ -498,50 +548,102 @@ export async function fetchOfficialPublicData(
     baseYear - 10,
   ];
 
-  const [results, jeonseAvg84] = await Promise.all([
-    Promise.all(
-      targetYears.map(async (yr, idx) => {
-        const ym = `${yr}${monthStr}`;
-        const stat = await fetchSingleMonthTradeAvg(
-          encodedKey,
-          lawd.code,
-          ym,
-          propertyType,
-          targetEmd,
-          idx <= 1 ? 120 : 60
-        );
-        return stat
-          ? {
-              year: yr,
-              avg84: stat.avg84,
-              count: stat.count,
-              aging20PlusRatioPercent: stat.aging20PlusRatioPercent,
-              landPerPyeong: stat.landPerPyeong,
-              landRawPerPyeong: stat.landRawPerPyeong ?? null,
-              landFilterNote: stat.landFilterNote ?? null,
-            }
-          : null;
-      })
-    ),
+  const fetchLatestWithFallback = async () => {
+    let usedYmd = dealYmd;
+    let stat = await fetchSingleMonthTradeAvg(
+      encodedKey,
+      lawd.code,
+      dealYmd,
+      propertyType,
+      targetEmd,
+      120,
+      2400
+    );
+    if (!stat) {
+      const prev2Month = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+      const fallbackYmd = `${prev2Month.getFullYear()}${String(
+        prev2Month.getMonth() + 1
+      ).padStart(2, '0')}`;
+      stat = await fetchSingleMonthTradeAvg(
+        encodedKey,
+        lawd.code,
+        fallbackYmd,
+        propertyType,
+        targetEmd,
+        120,
+        2200
+      );
+      if (stat) usedYmd = fallbackYmd;
+    }
+    return { usedYmd, stat };
+  };
+
+  type YearlyRow = {
+    year: number;
+    avg84: number;
+    count: number;
+    aging20PlusRatioPercent: number | null;
+    landPerPyeong: number | null;
+    landRawPerPyeong: number | null;
+    landFilterNote: string | null;
+  };
+
+  const fetchPastYearsSafe = async (): Promise<Array<YearlyRow | null>> => {
+    const settled = await Promise.race([
+      Promise.allSettled(
+        pastYears.map(async (yr, idx) => {
+          const ym = `${yr}${monthStr}`;
+          const stat = await fetchSingleMonthTradeAvg(
+            encodedKey,
+            lawd.code,
+            ym,
+            propertyType,
+            targetEmd,
+            idx === 0 ? 120 : 60,
+            2300
+          );
+          return stat
+            ? {
+                year: yr,
+                avg84: stat.avg84,
+                count: stat.count,
+                aging20PlusRatioPercent: stat.aging20PlusRatioPercent,
+                landPerPyeong: stat.landPerPyeong,
+                landRawPerPyeong: stat.landRawPerPyeong ?? null,
+                landFilterNote: stat.landFilterNote ?? null,
+              }
+            : null;
+        })
+      ),
+      new Promise<PromiseSettledResult<YearlyRow | null>[]>((resolve) =>
+        setTimeout(() => resolve([]), 2600)
+      ),
+    ]);
+    return settled.map((r) => (r.status === 'fulfilled' ? r.value : null));
+  };
+
+  const [latestPack, pastResults, jeonseAvg84] = await Promise.all([
+    fetchLatestWithFallback(),
+    fetchPastYearsSafe(),
     fetchSingleMonthJeonseAvg(encodedKey, lawd.code, dealYmd, propertyType),
   ]);
 
-  const latest = results[0];
-  const prevYearStat = results[1];
+  const latest = latestPack.stat
+    ? {
+        year: baseYear,
+        avg84: latestPack.stat.avg84,
+        count: latestPack.stat.count,
+        aging20PlusRatioPercent: latestPack.stat.aging20PlusRatioPercent,
+        landPerPyeong: latestPack.stat.landPerPyeong,
+        landRawPerPyeong: latestPack.stat.landRawPerPyeong ?? null,
+        landFilterNote: latestPack.stat.landFilterNote ?? null,
+      }
+    : null;
+  const usedDealYmd = latestPack.usedYmd;
+  const results = [latest, ...pastResults];
+  const prevYearStat = pastResults[0] ?? null;
   const yearlyTradeAvg84 = results
-    .filter(
-      (
-        r
-      ): r is {
-        year: number;
-        avg84: number;
-        count: number;
-        aging20PlusRatioPercent: number | null;
-        landPerPyeong: number | null;
-        landRawPerPyeong: number | null;
-        landFilterNote: string | null;
-      } => r !== null
-    )
+    .filter((r): r is YearlyRow => r !== null)
     .map(({ year, avg84, count }) => ({ year, avg84, count }))
     .sort((a, b) => a.year - b.year);
 
@@ -568,7 +670,7 @@ export async function fetchOfficialPublicData(
 
   return {
     lawdCd: lawd.code,
-    dealYmd,
+    dealYmd: usedDealYmd,
     aptTradeAvg84: tradeAvg84,
     aptTradeCount: latest?.count ?? 0,
     aptJeonseAvg84: jeonseAvg84,
@@ -579,7 +681,7 @@ export async function fetchOfficialPublicData(
     jeonseRatioPercent,
     tradeVolumeChangePercent,
     aging20PlusRatioPercent: latest?.aging20PlusRatioPercent ?? null,
-    sourceLabel: `국토교통부 ${endpointInfo.label} API (${lawd.label} · ${dealYmd})`,
+    sourceLabel: `국토교통부 ${endpointInfo.label} API (${lawd.label} · ${usedDealYmd})`,
     yearlyTradeAvg84,
   };
 }

@@ -24,6 +24,7 @@ import {
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
 import { getPropertyTypeMeta } from '@/lib/propertyTypes';
 import { fetchFutureLeadingIndicators } from '@/lib/futureIndicatorsApi';
+import { evaluateCourtAuctionEffectiveCost } from '@/lib/landValuation';
 import {
   evaluateOnbidScoreDelta,
   fetchOnbidAuctionBenchmark,
@@ -318,8 +319,8 @@ export async function POST(request: NextRequest) {
       futureIndicators = cachedSnapshot.futureIndicators;
     } else {
       const [fetchedOfficial, fetchedVworld] = await Promise.all([
-        withTimeout(fetchOfficialPublicData(region, true, propertyType), 3200, null),
-        withTimeout(fetchVWorldLandSnapshot(region, lotAddress || undefined), 3200, null),
+        withTimeout(fetchOfficialPublicData(region, true, propertyType), 4200, null),
+        withTimeout(fetchVWorldLandSnapshot(region, lotAddress || undefined), 3500, null),
       ]);
       officialData = fetchedOfficial;
       vworldLandInfo = fetchedVworld;
@@ -350,7 +351,11 @@ export async function POST(request: NextRequest) {
     const onbidPromise =
       cachedOnbid && cachedOnbid.expiresAt > nowMs
         ? Promise.resolve(cachedOnbid.data)
-        : withTimeout(fetchOnbidAuctionBenchmark(region), 3500, undefined).then((res) => {
+        : withTimeout(
+            fetchOnbidAuctionBenchmark(region, { splitPropertyDivisions: true }),
+            3500,
+            undefined
+          ).then((res) => {
             if (res) {
               if (onbidSnapshotCache.size >= 50) {
                 const oldestKey = onbidSnapshotCache.keys().next().value;
@@ -448,8 +453,12 @@ ${histPromptBlock}
 [행정구역 경계 밖 실질 경쟁 생활권 비교(crossBorderCompetitors) 필수 작성]
 - 수요자는 행정구역이 아니라 생활권으로 움직입니다. "${region}" 반경 5~10km 내에 행정구역(타 시/군/구)이 다르더라도 실제로 수요가 겹쳐 경쟁하는 신도시·택지·신축 단지 2~3곳(예: 안성 원곡면 -> 평택 브레인시티·고덕, 용인 이동읍 -> 화성 동탄2 등)의 84㎡ 가격과 거리, 경쟁력 우위/열위를 작성하고 priceSupply 점수에 반영하세요.
 
-[초등학교 신설·배정 및 학군 수용 진단(schoolCapacity) 필수 작성]
-- 대상지 인근 초등학교 배정 여건, 과밀 학급 여부, 1,000세대 이상 개발 시 학교용지 확보/초품아 신설 추진 가능성을 검색해 status('양호' | '과밀·협의필요' | '신설추진')와 구체적 사유(note)를 작성하세요.
+[초등학교 신설·배정 및 중·고교 학군 진단(schoolCapacity) 필수 작성]
+- 대상지 인근 초등학교 배정 여건, 과밀 학급 여부, 학교용지 확보 가능성을 status('양호' | '과밀·협의필요' | '신설추진')와 note에 작성하세요.
+- 또한 중·고교 학군 프리미엄·특목/자사고 진학 여건(secondarySchoolPremium)과 인근 학원가 접근성 점수(academyAccessScore, 0~10 정수)도 함께 평가하세요.
+
+[미분양 할인분양 및 주변 신축 실거주 비교(tab3Strategy) 필수 작성]
+- 인근 미분양 단지의 계약금 완화·중도금 무이자·잔금유예 등 할인분양 여부(unsoldDiscountStatus: '할인없음' | '일부혜택' | '적극할인', unsoldDiscountNote)와 주변 기축·신축 대비 실거주 환경 비교(nearbyLivingComparison)를 작성하세요.
 
 [가점 인프라 거리별 내역(positiveInfraFactors) 필수 작성]
 - 대상지(${lotAddress ? `${region} ${lotAddress}` : `${region} 중심권`}) 주변의 핵심 상업·쇼핑(백화점·스타필드·대형마트), 문화·공원(호수공원·도서관·문화센터), 교통(철도역·고속도로 IC), 학군(초·중·고), 의료(종합병원), 일자리·산단 중 실제 존재하는 상위 3~5곳을 Google Search로 확인해 positiveInfraFactors 배열에 작성하세요.
@@ -461,7 +470,7 @@ ${histPromptBlock}
 - 위 감점은 입지·인프라 점수(locationInfra.score)에 이미 반영된 내역임을 명시하세요.
 
 [지역 법원 경매 동향 및 주요 사건(courtAuction) 검색]
-- Google Search로 "${region}"(또는 소속 시·군·구) 및 "${propMeta.label}" 관련 최근 법원 경매 평균 낙찰가율(avgWinningRatePercent), 경매 시장 분위기(recentCasesNote), 실제 검색 확인된 주요 진행·유찰·낙찰 경매 사건 2~4건(사건번호, 물건종류, 소재지, 감정가/최저가 만원 단위, 최저가율, 유찰 횟수, 진행 상태, 특이사항)을 찾아 courtAuction에 작성하세요.
+- Google Search로 "${region}"(또는 소속 시·군·구) 및 "${propMeta.label}" 관련 최근 법원 경매 평균 낙찰가율(avgWinningRatePercent), 경매 시장 분위기(recentCasesNote), 실제 검색 확인된 주요 진행·유찰·낙찰 경매 사건 2~4건(사건번호, 물건종류, 소재지, 감정가/최저가 만원 단위, 최저가율, 유찰 횟수, 진행 상태, 선순위 추정 인수금액 assumedRightsAmountManwon, 특수권리 플래그 specialRightsFlags, 특이사항)을 찾아 courtAuction에 작성하세요.
 - 사건번호나 금액이 불명확하면 억지로 지어내지 말고 확인된 사건만 수록하고, 검색된 사건이 없으면 items를 빈 배열([])로 두세요.
 
 [13,728건 실데이터 검증 기반 스코어링 루브릭 (총 100점)]
@@ -612,6 +621,8 @@ ${histPromptBlock}
       if (futureIndicators.unsoldHousingCount >= 2000) {
         futureDelta -= 2;
         hasNegativeWarning = true;
+        // 미분양 적체는 현재 가격·심리 점수에도 보수적으로 반영 (이중 감점 방지를 위해 -1점 한도)
+        sanitized.scores.priceSupply.score = Math.max(0, sanitized.scores.priceSupply.score - 1);
         futureNotes.push(
           `KOSIS 미분양 누적(${futureIndicators.unsoldHousingCount.toLocaleString('ko-KR')}호)`
         );
@@ -621,10 +632,21 @@ ${histPromptBlock}
         futureNotes.push('KOSIS 미분양 희소');
       }
     }
-    if (futureIndicators?.factorySampleEmployees && futureIndicators.factorySampleEmployees >= 50) {
-      futureDelta += 1;
-      confirmedPositiveCount += 1;
-      futureNotes.push(`산단공 고용(${futureIndicators.factorySampleEmployees}명+)`);
+    // 학군 과밀·협의필요 또는 부정 여론 압도 시 현재 점수 정합성 교차 검증
+    if (sanitized.schoolCapacity?.status === '과밀·협의필요') {
+      sanitized.scores.locationInfra.score = Math.max(0, sanitized.scores.locationInfra.score - 1);
+      deterministic.notes.push(
+        `[학군·학교 수용력 주의] ${sanitized.schoolCapacity.note || '인근 학교 과밀·신설 협의 필요'} (입지 -1점)`
+      );
+    }
+    if (
+      sanitized.tab3Strategy?.sentiment?.negative >= 65 &&
+      sanitized.scores.sentimentMomentum.score > 12
+    ) {
+      sanitized.scores.sentimentMomentum.score = 12;
+      deterministic.notes.push(
+        `[여론 정합성 교정] 부정 여론 비중 ${sanitized.tab3Strategy.sentiment.negative}% 반영으로 심리 점수 상한(12점) 제한`
+      );
     }
     if (futureIndicators?.populationStatNote) {
       deterministic.populationTrend = {
@@ -646,16 +668,21 @@ ${histPromptBlock}
       sanitized.forecast10Y.catalyst = `${sanitized.forecast10Y.catalyst} [${futureNotes.join(' · ')}]`;
     }
 
-    // 브이월드 실측 선호·기피 인프라 입지 가감점 집계
+    // 브이월드 실측 선호·기피 인프라 입지 가감점 집계 (AI 기피시설 감점과 중복 차감 방지)
     let measuredInfraDelta = 0;
     if (vworldLandInfo?.nearbyMeasuredFacilities?.length) {
+      const existingAiNimby = (sanitized.nimbyFactors || []).reduce(
+        (sum, f) => sum + (f.deductionPoints < 0 ? f.deductionPoints : 0),
+        0
+      );
       const infraEval = evaluateNearbyInfrastructureDelta(
         vworldLandInfo.nearbyMeasuredFacilities,
-        propertyType
+        propertyType,
+        existingAiNimby
       );
       measuredInfraDelta = infraEval.locDelta;
       if (infraEval.locDelta > 0) confirmedPositiveCount += 1;
-      if (infraEval.locDelta < 0) hasNegativeWarning = true;
+      if (infraEval.hasUnmitigatedDirectNimby) hasNegativeWarning = true;
     }
 
     // 캠코 온비드 공매 감정평가·유찰률 실측 보정 (현재 점수 + 5·10년 미래 예측 동시 반영)
@@ -709,6 +736,8 @@ ${histPromptBlock}
           failedCount?: number;
           auctionStatus?: string;
           note?: string;
+          assumedRightsAmountManwon?: number;
+          specialRightsFlags?: string[];
         }>;
       };
     })?.courtAuction;
@@ -731,12 +760,27 @@ ${histPromptBlock}
                 .map((it) => {
                   const app = Math.round(Number(it.appraisalManwon) || 0);
                   const minB = Math.round(Number(it.minBidManwon) || app);
+                  const failed = Math.max(0, Math.round(Number(it.failedCount) || 0));
+                  const assumed = Math.max(
+                    0,
+                    Math.round(Number(it.assumedRightsAmountManwon) || 0)
+                  );
+                  const flags = Array.isArray(it.specialRightsFlags)
+                    ? it.specialRightsFlags.map((f) => String(f).trim()).filter(Boolean)
+                    : [];
                   const rate =
                     typeof it.minBidRatePercent === 'number' && it.minBidRatePercent > 0
                       ? Number(it.minBidRatePercent.toFixed(1))
                       : app > 0
                       ? Number(((minB / app) * 100).toFixed(1))
                       : 0;
+                  const effectiveEval = evaluateCourtAuctionEffectiveCost({
+                    appraisalManwon: app,
+                    minBidManwon: minB,
+                    failedCount: failed,
+                    assumedRightsAmountManwon: assumed,
+                    specialRightsFlags: flags,
+                  });
                   return {
                     caseNumber: String(it.caseNumber).trim(),
                     propertyCategory: String(it.propertyCategory || propMeta.label).trim(),
@@ -744,9 +788,12 @@ ${histPromptBlock}
                     appraisalManwon: app,
                     minBidManwon: minB,
                     minBidRatePercent: rate,
-                    failedCount: Math.max(0, Math.round(Number(it.failedCount) || 0)),
+                    failedCount: failed,
                     auctionStatus: String(it.auctionStatus || '진행중').trim(),
                     note: it.note ? String(it.note).trim() : undefined,
+                    assumedRightsAmountManwon: assumed,
+                    specialRightsFlags: flags,
+                    effectiveCostRatePercent: effectiveEval.effectiveCostRatePercent,
                   };
                 })
             : [],
@@ -754,14 +801,22 @@ ${histPromptBlock}
       : undefined;
 
     if (courtAuction?.avgWinningRatePercent != null) {
-      if (courtAuction.avgWinningRatePercent < 62) {
+      // 권역 × 유형별 차등 하방 경고 임계치 적용 (낙관적 가점 문구 제거, 보수 경고 전용)
+      const isMetroRegion = /서울|경기|인천/.test(region);
+      const warnThreshold =
+        propertyType === 'villa' || propertyType === 'officetel'
+          ? 75
+          : isMetroRegion
+          ? 80
+          : 68;
+      if (courtAuction.avgWinningRatePercent < warnThreshold) {
         hasNegativeWarning = true;
         deterministic.notes.push(
-          `[법원 경매 리서치] 평균 낙찰가율 ${courtAuction.avgWinningRatePercent}% (저가 낙찰·유찰 주의)`
+          `[법원 경매 리서치] 평균 낙찰가율 ${courtAuction.avgWinningRatePercent}% (기준 ${warnThreshold}% 미만 · 하방 압력 주의)`
         );
-      } else if (courtAuction.avgWinningRatePercent >= 85) {
+      } else {
         deterministic.notes.push(
-          `[법원 경매 리서치] 평균 낙찰가율 ${courtAuction.avgWinningRatePercent}% (경매 수요 견조)`
+          `[법원 경매 리서치] 평균 낙찰가율 ${courtAuction.avgWinningRatePercent}% (권역·유형 기준 하방 경고 없음)`
         );
       }
     }

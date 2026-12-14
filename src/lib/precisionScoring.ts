@@ -4,7 +4,7 @@ import { RegionAnalysisResult } from '@/types/analysis';
  * 현재 보수적 정밀 채점 엔진 버전
  * - 채점 기준 개편 시 이 버전을 올리면 구버전 캐시·관심저장함 데이터도 자동으로 재보정/재분석됩니다.
  */
-export const SCORING_MODEL_VERSION = '2026-12-conservative-v2';
+export const SCORING_MODEL_VERSION = '2026-12-conservative-v3';
 
 /**
  * 과거 10년 실데이터(청약홈 56,614건·13,728개 주택형 백테스트 통계) 기반 초정밀 보수적 점수 보정 모듈.
@@ -94,10 +94,22 @@ export function recalibrateRegionAnalysis(data: RegionAnalysisResult): RegionAna
   const oversupply = supply.some(
     (s) => s.appropriateDemand > 0 && s.households > s.appropriateDemand * 1.4
   );
+  const onbid = data.officialData?.onbidAuction;
   const minBidLow =
-    typeof data.officialData?.onbidAuction?.avgMinBidRatePercent === 'number' &&
-    data.officialData.onbidAuction.avgMinBidRatePercent < 70;
-  const hasNegativeWarning = unsoldIncreasing || oversupply || minBidLow;
+    onbid?.sourceStatus === 'live_onbid' &&
+    onbid.sampleCount > 0 &&
+    typeof onbid.avgMinBidRatePercent === 'number' &&
+    (onbid.avgMinBidRatePercent < 70 || onbid.avgFailedCount >= 3);
+
+  // 권역·부동산 유형별 차등 법원 경매 하방 경고 동기화 (기존 캐시는 'apt_large' 폴백)
+  const courtRate = data.officialData?.courtAuction?.avgWinningRatePercent;
+  const pType = data.propertyType || 'apt_large';
+  const isMetro = /서울|경기|인천/.test(data.region || '');
+  const courtWarnThreshold =
+    pType === 'villa' || pType === 'officetel' ? 75 : isMetro ? 80 : 68;
+  const courtLow = typeof courtRate === 'number' && courtRate > 0 && courtRate < courtWarnThreshold;
+
+  const hasNegativeWarning = unsoldIncreasing || oversupply || minBidLow || courtLow;
 
   const calibrated = calibrateRealisticFutureScores({
     currentScore: cur,

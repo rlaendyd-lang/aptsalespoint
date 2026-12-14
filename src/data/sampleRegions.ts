@@ -241,6 +241,15 @@ export const ANSEONG_WONGOK_SAMPLE: RegionAnalysisResult = {
       productAndFinance:
         '계약금 5% 정액제(1차 1,000만 원) + 중도금 전액 무이자 + 발코니 확장 무상 옵션 패키지로 초기 자금 부담을 최소화하고, 셔틀버스 지원 및 커뮤니티 특화(캠핑·수변 뷰)로 가족 단위 실수요를 공략해야 합니다.',
     },
+    unsoldDiscountStatus: '일부혜택',
+    unsoldDiscountNote: '인근 공도·원곡 잔여물량 중심 계약금 5%·중도금 무이자 조건 적용 중',
+    nearbyLivingComparison: '평택 브레인시티·고덕 신축 대비 대중교통 인프라는 열위하나, 분양가 약 15% 저렴하고 고속도로 IC 접근성 우수',
+  },
+  schoolCapacity: {
+    status: '양호',
+    note: '원곡초 배정 가능하며 대규모 개발 시 학교용지 협의 필요',
+    secondarySchoolPremium: '안성·평택권 중·고교 통학권으로 학군 프리미엄은 보통 수준',
+    academyAccessScore: 4,
   },
   sources: [
     {

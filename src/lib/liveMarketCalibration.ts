@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import realBacktestStats from '@/data/realBacktestStats.json';
+import { resolveLawdCodeFromAll } from '@/lib/lawdCodes';
 import { saveLiveStatsToDb } from '@/lib/supabaseStore';
 import { BacktestAggregateStats } from '@/types/analysis';
 
@@ -27,6 +28,8 @@ export interface LiveBacktestPayload {
   gradeBuckets: BacktestAggregateStats['gradeBuckets'];
   sentimentImpactStats: NonNullable<BacktestAggregateStats['sentimentImpactStats']>;
   regionalPulse: Record<string, RegionalMarketPulse>;
+  /** 표본이 충분한 시·군·구(LAWD_CD) 단위 청약 온도 (계층적 폴백용) */
+  sigunguPulse?: Record<string, RegionalMarketPulse>;
 }
 
 let memoryLivePayload: LiveBacktestPayload | null = null;
@@ -104,13 +107,19 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
     const competUrl = `https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getAPTLttotPblancCmpet?page=1&perPage=1000&serviceKey=${encodeURIComponent(
       apiKey
     )}`;
+    const scoreUrl = `https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getAPTLttotPblancScore?page=1&perPage=500&serviceKey=${encodeURIComponent(
+      apiKey
+    )}`;
     const remndrUrl = `https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getRemndrLttotPblancDetail?page=1&perPage=100&serviceKey=${encodeURIComponent(
       apiKey
     )}`;
 
-    const [detailRes, competRes, remndrRes] = await Promise.all([
+    const [detailRes, competRes, scoreRes, remndrRes] = await Promise.all([
       fetch(detailUrl, { cache: 'no-store' }),
       fetch(competUrl, { cache: 'no-store' }),
+      fetch(scoreUrl, { signal: AbortSignal.timeout(3000), cache: 'no-store' }).catch(
+        () => null
+      ),
       fetch(remndrUrl, { signal: AbortSignal.timeout(3000), cache: 'no-store' }).catch(
         () => null
       ),
@@ -129,10 +138,34 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
       data?: Array<Record<string, unknown>>;
     };
 
+    // HOUSE_MANAGE_NO 기준 3종 연계: 분양정보(Detail) + 경쟁률(Cmpet) + 당첨자 가점(Score)
     const detailMap = new Map<string, Record<string, unknown>>();
     for (const d of detailJson.data || []) {
-      const key = String(d.PBLANC_NO || d.HOUSE_MANAGE_NO || '');
+      const key = String(d.HOUSE_MANAGE_NO || d.PBLANC_NO || '');
       if (key) detailMap.set(key, d);
+    }
+
+    const winnerScoreByHouse = new Map<string, { scoreSum: number; count: number }>();
+    if (scoreRes && scoreRes.ok) {
+      try {
+        const scoreJson = (await scoreRes.json()) as {
+          data?: Array<Record<string, unknown>>;
+        };
+        for (const s of scoreJson.data || []) {
+          const hKey = String(s.HOUSE_MANAGE_NO || s.PBLANC_NO || '');
+          const avgScore = Number(
+            String(s.AVRG_SCORE || s.LWET_SCORE || '0').replace(/[^0-9.]/g, '')
+          );
+          if (hKey && Number.isFinite(avgScore) && avgScore > 0) {
+            const prev = winnerScoreByHouse.get(hKey) || { scoreSum: 0, count: 0 };
+            prev.scoreSum += avgScore;
+            prev.count += 1;
+            winnerScoreByHouse.set(hKey, prev);
+          }
+        }
+      } catch {
+        // 당첨자 가점 API 미응답 시 기존 경쟁률 지표만 사용
+      }
     }
 
     // 시/도별 무순위(줍줍) 잔여세대 공고 빈도 집계
@@ -156,10 +189,10 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
       }
     }
 
-    // 최신 모델별 1순위 접수 집계
+    // 최신 모델별 1순위 접수 집계 (시/도 + 공급주소 기반 시/군/구 LAWD 코드 병행 추출)
     const modelMap = new Map<
       string,
-      { pKey: string; sido: string; req: number; supply: number }
+      { pKey: string; sido: string; sigunguKey: string | null; req: number; supply: number }
     >();
 
     for (const c of competJson.data || []) {
@@ -170,20 +203,27 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
 
       const detail = detailMap.get(pKey);
       const sido = String(detail?.SUBSCRPT_AREA_CODE_NM || '기타');
+      const adres = String(detail?.HSSPLY_ADRES || '');
+      const resolvedLawd = adres ? resolveLawdCodeFromAll(adres) : null;
+      const sigunguKey = resolvedLawd ? `${resolvedLawd.code}:${resolvedLawd.label}` : null;
       const req = Number(String(c.REQ_CNT || '0').replace(/[^0-9]/g, '')) || 0;
       const supply = Number(c.SUPLY_HSHLDCO || 0);
 
       const compKey = `${pKey}_${modelNo}`;
-      const prev = modelMap.get(compKey) || { pKey, sido, req: 0, supply: 0 };
+      const prev = modelMap.get(compKey) || { pKey, sido, sigunguKey, req: 0, supply: 0 };
       prev.req += req;
       prev.supply = Math.max(prev.supply, supply);
       modelMap.set(compKey, prev);
     }
 
-    // 시/도별 최신 청약 온도 집계
+    // 시/도별 & 시/군/구별 최신 청약 온도 집계
     const sidoAgg = new Map<
       string,
       { count: number; closedCount: number; rateSum: number }
+    >();
+    const sigunguAgg = new Map<
+      string,
+      { complexes: Set<string>; count: number; closedCount: number; rateSum: number }
     >();
 
     for (const m of modelMap.values()) {
@@ -194,6 +234,43 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
       if (rate >= 1.0) prev.closedCount++;
       prev.rateSum += Math.min(rate, 200);
       sidoAgg.set(m.sido, prev);
+
+      if (m.sigunguKey) {
+        const sgPrev = sigunguAgg.get(m.sigunguKey) || {
+          complexes: new Set<string>(),
+          count: 0,
+          closedCount: 0,
+          rateSum: 0,
+        };
+        sgPrev.complexes.add(m.pKey);
+        sgPrev.count++;
+        if (rate >= 1.0) sgPrev.closedCount++;
+        sgPrev.rateSum += Math.min(rate, 200);
+        sigunguAgg.set(m.sigunguKey, sgPrev);
+      }
+    }
+
+    const sigunguPulse: Record<string, RegionalMarketPulse> = {};
+    for (const [sgKey, v] of sigunguAgg.entries()) {
+      // 소표본 과적합 방지: 2개 이상 단지 AND 5개 이상 주택형 표본이 모인 시/군/구만 독립 반영
+      if (v.complexes.size < 2 || v.count < 5) continue;
+      const [, label] = sgKey.split(':');
+      const code = sgKey.split(':')[0];
+      const closeRate = Math.round((v.closedCount / Math.max(1, v.count)) * 1000) / 10;
+      const avgComp = Math.round((v.rateSum / Math.max(1, v.count)) * 10) / 10;
+      let adj = 0;
+      if (closeRate >= 85 && avgComp >= 15) adj = 2;
+      else if (closeRate >= 70) adj = 1;
+      else if (closeRate < 45) adj = -2;
+      else if (closeRate < 60) adj = -1;
+
+      sigunguPulse[code] = {
+        sido: label || code,
+        sampleCount: v.count,
+        rank1CloseRate: closeRate,
+        avgCompetitionRate: avgComp,
+        scoreAdjustment: adj,
+      };
     }
 
     const regionalPulse: Record<string, RegionalMarketPulse> = {};
@@ -236,6 +313,7 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
       incrementalCount: incremental,
       lastSyncedAt: new Date().toISOString(),
       regionalPulse,
+      sigunguPulse,
     };
 
     saveLiveBacktestPayload(updated);
@@ -251,6 +329,14 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
  */
 export function getRegionalPulseForRegion(region: string): RegionalMarketPulse | null {
   const payload = loadLiveBacktestPayload();
+
+  // 1순위: 표본이 충분한 시/군/구(LAWD_CD) 단위 청약 온도 우선 조회
+  const lawd = resolveLawdCodeFromAll(region);
+  if (lawd && payload.sigunguPulse?.[lawd.code]) {
+    return payload.sigunguPulse[lawd.code];
+  }
+
+  // 2순위: 시/도 평균 폴백
   const entries = Object.values(payload.regionalPulse || {});
   if (entries.length === 0) return null;
 

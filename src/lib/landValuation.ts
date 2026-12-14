@@ -220,3 +220,46 @@ export const NEGOTIATION_ALTERNATIVES = [
       '주변 필지 대부분이 이미 약정에 참여하고 있어 95% 이상 확보 시 법적 매도청구 절차(감정평가 금액 기준)로 넘어가게 됩니다. 그 전에 원만한 협의 조건으로 매도하시는 편이 유리합니다.',
   },
 ];
+
+export interface CourtAuctionEffectiveInput {
+  appraisalManwon: number;
+  minBidManwon: number;
+  failedCount: number;
+  assumedRightsAmountManwon?: number;
+  specialRightsFlags?: string[];
+  evictionMonths?: number;
+}
+
+/**
+ * 법원 경매 물건의 선순위 인수채권, 특수권리(유치권·법정지상권·선순위임차인),
+ * 예상 명도기간(금융비용·명도비)을 반영한 실질부담률(%)을 산출합니다.
+ */
+export function evaluateCourtAuctionEffectiveCost(input: CourtAuctionEffectiveInput): {
+  effectiveTotalManwon: number;
+  effectiveCostRatePercent: number;
+  evictionMonths: number;
+} {
+  const app = Math.max(1, Math.round(input.appraisalManwon));
+  const minBid = Math.max(0, Math.round(input.minBidManwon));
+  const assumed = Math.max(0, Math.round(input.assumedRightsAmountManwon || 0));
+  const flags = input.specialRightsFlags || [];
+  const hasSevereRight = flags.some((f) => /유치권|법정지상권|선순위|가처분|대지권미등기/.test(f));
+
+  // 명도기간 추정: 기본 4개월 + 특수권리 존재 시 +5개월 + 유찰 2회 이상 시 +1개월
+  const evictionMonths =
+    input.evictionMonths ??
+    4 + (hasSevereRight ? 5 : flags.length > 0 ? 2 : 0) + (input.failedCount >= 2 ? 1 : 0);
+
+  // 명도기간 중 보유 금융비용(연 6.5% 기준) + 기본 명도·소송 예비비(최저가의 1.5%, 특수권리 시 4%)
+  const holdingInterest = Math.round(minBid * 0.065 * (evictionMonths / 12));
+  const evictionExpense = Math.round(minBid * (hasSevereRight ? 0.04 : 0.015));
+
+  const effectiveTotalManwon = minBid + assumed + holdingInterest + evictionExpense;
+  const effectiveCostRatePercent = Number(((effectiveTotalManwon / app) * 100).toFixed(1));
+
+  return {
+    effectiveTotalManwon,
+    effectiveCostRatePercent,
+    evictionMonths,
+  };
+}

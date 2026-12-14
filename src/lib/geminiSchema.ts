@@ -292,6 +292,19 @@ export const REGION_ANALYSIS_JSON_SCHEMA = {
             productAndFinance: { type: 'string' },
           },
         },
+        unsoldDiscountStatus: {
+          type: 'string',
+          enum: ['할인없음', '일부혜택', '적극할인'],
+          description: '인근 미분양 단지의 계약금 완화·중도금 무이자·잔금유예 등 할인분양 여부',
+        },
+        unsoldDiscountNote: {
+          type: 'string',
+          description: '계약금 5%, 중도금 무이자 등 실제 확인된 분양 조건 혜택 요약',
+        },
+        nearbyLivingComparison: {
+          type: 'string',
+          description: '주변 기축·신축 단지 대비 실거주 환경(교통·상권·학군) 비교',
+        },
       },
     },
     crossBorderCompetitors: {
@@ -311,11 +324,19 @@ export const REGION_ANALYSIS_JSON_SCHEMA = {
     },
     schoolCapacity: {
       type: 'object',
-      description: '초등학교 신설 가능성 또는 기존 초등학교 배정·과밀 여부 진단',
+      description: '초·중·고 학군 수용 및 학원가 프리미엄 진단',
       required: ['status', 'note'],
       properties: {
         status: { type: 'string', enum: ['양호', '과밀·협의필요', '신설추진'] },
         note: { type: 'string' },
+        secondarySchoolPremium: {
+          type: 'string',
+          description: '중·고교 학군 선호도 및 배정 여건 요약',
+        },
+        academyAccessScore: {
+          type: 'number',
+          description: '인근 학원가 접근성 점수 (0~10 정수)',
+        },
       },
     },
     courtAuction: {
@@ -355,6 +376,15 @@ export const REGION_ANALYSIS_JSON_SCHEMA = {
               failedCount: { type: 'number' },
               auctionStatus: { type: 'string' },
               note: { type: 'string' },
+              assumedRightsAmountManwon: {
+                type: 'number',
+                description: '선순위 임차보증금 등 추정 인수금액 (만원, 없으면 0)',
+              },
+              specialRightsFlags: {
+                type: 'array',
+                items: { type: 'string' },
+                description: '유치권, 법정지상권, 선순위임차인, 지분경매 등 특수권리 목록',
+              },
             },
           },
         },

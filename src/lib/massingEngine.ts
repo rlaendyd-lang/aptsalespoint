@@ -41,11 +41,64 @@ export interface MassingSimulationResult {
   buildings: BuildingBlock[];
 }
 
-/** 용도지역명 기반 국토계획법 표준 건폐율·용적률·층수 매핑 */
+/** 다필지 합필 시 여러 필지 폴리곤 외곽을 하나의 단일 외곽 폴리곤으로 병합(Convex Hull Union) */
+export function mergePolygonsUnion(polys: Point2D[][]): Point2D[] {
+  const pts = polys.flat();
+  if (pts.length <= 3) return pts;
+
+  const sorted = [...pts].sort((a, b) => (a.x !== b.x ? a.x - b.x : a.y - b.y));
+  const cross = (o: Point2D, a: Point2D, b: Point2D) =>
+    (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+
+  const lower: Point2D[] = [];
+  for (const p of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) {
+      lower.pop();
+    }
+    lower.push(p);
+  }
+
+  const upper: Point2D[] = [];
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const p = sorted[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) {
+      upper.pop();
+    }
+    upper.push(p);
+  }
+
+  lower.pop();
+  upper.pop();
+  return lower.concat(upper);
+}
+
+/** 용도지역명 + 지자체별 도시계획조례 용적률 계수 반영 */
 export function resolveZoningRule(
   landUseZones: string[],
-  propertyType: PropertyType = 'apt_large'
+  propertyType: PropertyType = 'apt_large',
+  regionName = ''
 ): ZoningRuleSpec {
+  const isSeoul = /서울/.test(regionName);
+  const isGyeonggiIncheon = /경기|인천/.test(regionName);
+
+  const applyOrdinanceFar = (baseSpec: ZoningRuleSpec, seoulFar: number, gyeonggiFar: number): ZoningRuleSpec => {
+    if (isSeoul) {
+      return {
+        ...baseSpec,
+        zoneName: `${baseSpec.zoneName}(서울조례)`,
+        farLimitPercent: seoulFar,
+      };
+    }
+    if (isGyeonggiIncheon) {
+      return {
+        ...baseSpec,
+        zoneName: `${baseSpec.zoneName}(수도권조례)`,
+        farLimitPercent: gyeonggiFar,
+      };
+    }
+    return baseSpec;
+  };
+
   const joined = landUseZones.join(' ');
   if (joined.includes('제1종전용주거')) {
     return { zoneName: '제1종전용주거지역', coverageLimitPercent: 50, farLimitPercent: 100, typicalFloors: 2 };
@@ -54,19 +107,41 @@ export function resolveZoningRule(
     return { zoneName: '제2종전용주거지역', coverageLimitPercent: 50, farLimitPercent: 150, typicalFloors: 4 };
   }
   if (joined.includes('제1종일반주거')) {
-    return { zoneName: '제1종일반주거지역', coverageLimitPercent: 60, farLimitPercent: 200, typicalFloors: 4 };
+    return applyOrdinanceFar(
+      { zoneName: '제1종일반주거지역', coverageLimitPercent: 60, farLimitPercent: 200, typicalFloors: 4 },
+      150,
+      180
+    );
   }
   if (joined.includes('제2종일반주거')) {
-    return { zoneName: '제2종일반주거지역', coverageLimitPercent: 60, farLimitPercent: 250, typicalFloors: 20 };
+    return applyOrdinanceFar(
+      { zoneName: '제2종일반주거지역', coverageLimitPercent: 60, farLimitPercent: 250, typicalFloors: 20 },
+      200,
+      230
+    );
   }
   if (joined.includes('제3종일반주거')) {
-    return { zoneName: '제3종일반주거지역', coverageLimitPercent: 50, farLimitPercent: 300, typicalFloors: 29 };
+    return applyOrdinanceFar(
+      { zoneName: '제3종일반주거지역', coverageLimitPercent: 50, farLimitPercent: 300, typicalFloors: 29 },
+      250,
+      280
+    );
   }
   if (joined.includes('준주거')) {
-    return { zoneName: '준주거지역', coverageLimitPercent: 70, farLimitPercent: 400, typicalFloors: 35 };
+    return applyOrdinanceFar(
+      { zoneName: '준주거지역', coverageLimitPercent: 70, farLimitPercent: 400, typicalFloors: 35 },
+      400,
+      400
+    );
   }
   if (joined.includes('일반상업') || joined.includes('중심상업')) {
     return { zoneName: '상업지역', coverageLimitPercent: 80, farLimitPercent: 800, typicalFloors: 40 };
+  }
+  if (joined.includes('근린상업')) {
+    return { zoneName: '근린상업지역', coverageLimitPercent: 70, farLimitPercent: 500, typicalFloors: 10 };
+  }
+  if (joined.includes('유통상업')) {
+    return { zoneName: '유통상업지역', coverageLimitPercent: 80, farLimitPercent: 600, typicalFloors: 10 };
   }
   if (joined.includes('준공업')) {
     return { zoneName: '준공업지역', coverageLimitPercent: 60, farLimitPercent: 400, typicalFloors: 25 };
@@ -82,6 +157,9 @@ export function resolveZoningRule(
   }
   if (joined.includes('자연녹지')) {
     return { zoneName: '자연녹지지역', coverageLimitPercent: 20, farLimitPercent: 100, typicalFloors: 4 };
+  }
+  if (joined.includes('생산녹지') || joined.includes('보전녹지')) {
+    return { zoneName: '생산·보전녹지지역', coverageLimitPercent: 20, farLimitPercent: 80, typicalFloors: 3 };
   }
   if (joined.includes('농림') || joined.includes('자연환경')) {
     return { zoneName: '농림·자연환경보전', coverageLimitPercent: 20, farLimitPercent: 80, typicalFloors: 3 };
@@ -149,21 +227,24 @@ function isPointInPolygon(px: number, py: number, poly: Point2D[]): boolean {
   return inside;
 }
 
-/** 사각형의 4개 모서리와 중심이 모두 다각형 내부에 있는지 검사 */
-function isRectInsidePolygon(
+/** 사각형의 4개 모서리와 중심이 합필된 필지 목록 내부에 걸쳐 있는지 검사 (다필지 경계 관통 배치 허용) */
+function isRectInsideMergedParcels(
   x: number,
   y: number,
   w: number,
   h: number,
-  poly: Point2D[]
+  polygons: Point2D[][]
 ): boolean {
   const margin = 1.5;
-  return (
-    isPointInPolygon(x + margin, y + margin, poly) &&
-    isPointInPolygon(x + w - margin, y + margin, poly) &&
-    isPointInPolygon(x + margin, y + h - margin, poly) &&
-    isPointInPolygon(x + w - margin, y + h - margin, poly) &&
-    isPointInPolygon(x + w / 2, y + h / 2, poly)
+  const checkPts: Array<[number, number]> = [
+    [x + margin, y + margin],
+    [x + w - margin, y + margin],
+    [x + margin, y + h - margin],
+    [x + w - margin, y + h - margin],
+    [x + w / 2, y + h / 2],
+  ];
+  return checkPts.every(([px, py]) =>
+    polygons.some((poly) => isPointInPolygon(px, py, poly))
   );
 }
 
@@ -294,6 +375,7 @@ export function getDefaultParkingParamByType(propertyType: PropertyType = 'apt_l
 
 export function buildMassingSimulation(params: {
   propertyType?: PropertyType;
+  regionName?: string;
   landUseZones?: string[];
   realPolygon?: Point2D[];
   realPolygons?: Point2D[][];
@@ -304,7 +386,11 @@ export function buildMassingSimulation(params: {
   parkingParamOverride?: number;
 }): MassingSimulationResult {
   const propertyType = params.propertyType || 'apt_large';
-  const zoningRule = resolveZoningRule(params.landUseZones || [], propertyType);
+  const zoningRule = resolveZoningRule(
+    params.landUseZones || [],
+    propertyType,
+    params.regionName || ''
+  );
 
   const rawPolygons =
     Array.isArray(params.realPolygons) && params.realPolygons.length > 0
@@ -322,7 +408,7 @@ export function buildMassingSimulation(params: {
 
   if (hasRealPolygon && params.realAreaSqm) {
     polygons = rawPolygons;
-    polygon = rawPolygons.flat();
+    polygon = rawPolygons.length > 1 ? mergePolygonsUnion(rawPolygons) : rawPolygons[0];
     grossLandSqm = params.realAreaSqm;
   } else {
     const pyeong =
@@ -448,7 +534,7 @@ export function buildMassingSimulation(params: {
   for (let y = minY + gapY * 0.4; y + blockH <= maxY - gapY * 0.2; y += blockH + gapY) {
     for (let x = minX + gapX * 0.4; x + blockW <= maxX - gapX * 0.2; x += blockW + gapX) {
       if (buildings.length >= maxBuildings) break;
-      if (polygons.some((poly) => isRectInsidePolygon(x, y, blockW, blockH, poly))) {
+      if (isRectInsideMergedParcels(x, y, blockW, blockH, polygons)) {
         const prefix =
           propertyType === 'factory_warehouse'
             ? '창고/공장'

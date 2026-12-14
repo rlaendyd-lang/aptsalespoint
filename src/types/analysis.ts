@@ -146,10 +146,14 @@ export interface CrossBorderCompetitor {
   competitiveness: string;
 }
 
-/** 초등학교 신설·배정 및 학군 수용 진단 */
+/** 초·중·고 학군 수용 및 학원가 프리미엄 진단 */
 export interface SchoolCapacityInfo {
   status: '양호' | '과밀·협의필요' | '신설추진';
   note: string;
+  /** 중·고교 학군 프리미엄 요약 (특목고·자사고·학업성취도 등) */
+  secondarySchoolPremium?: string;
+  /** 학원가 접근성 점수 (0~10점) */
+  academyAccessScore?: number;
 }
 
 /** 시뮬레이터 사업 조건 설정 (분양가 상한제 · 세대수 · 브랜드) */
@@ -234,6 +238,12 @@ export interface RegionAnalysisResult {
       optimalTiming: string;
       productAndFinance: string;
     };
+    /** 미분양 할인 분양(계약금 완화·중도금 무이자 등) 현황 */
+    unsoldDiscountStatus?: '할인없음' | '일부혜택' | '적극할인';
+    /** 미분양 할인 조건 상세 메모 */
+    unsoldDiscountNote?: string;
+    /** 주변 기축·신축 대비 실거주 환경 비교 */
+    nearbyLivingComparison?: string;
   };
   /** Google Search 그라운딩 출처 목록 */
   sources?: GroundingSource[];
@@ -299,6 +309,8 @@ export interface RegionAnalysisResult {
         name: string;
         category: '학교' | '교통' | '상업·생활' | '기피시설';
         distanceMeters: number;
+        /** 지하화·옥내화·공원화 등 친환경 완화 시설 여부 */
+        mitigated?: boolean;
       }>;
       /** 국토부 도시계획시설·지구단위계획 고시 요약 */
       urbanPlanSummary?: {
@@ -360,6 +372,12 @@ export interface CourtAuctionItem {
   auctionStatus: string;
   /** 특이사항 (임차인 대항력, 지분, 맹지 주의 등) */
   note?: string;
+  /** 선순위 추정 인수금액 (만원) */
+  assumedRightsAmountManwon?: number;
+  /** 특수권리 플래그 (유치권, 법정지상권, 선순위임차인, 지분경매 등) */
+  specialRightsFlags?: string[];
+  /** 명도기간·인수채권 보정 실질부담률 (감정가 대비 %) */
+  effectiveCostRatePercent?: number;
 }
 
 export interface CourtAuctionSummary {
