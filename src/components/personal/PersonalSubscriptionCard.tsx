@@ -17,7 +17,7 @@ import {
 import { RegionAnalysisResult } from '@/types/analysis';
 
 interface PersonalSubscriptionCardProps {
-  data: RegionAnalysisResult;
+  data?: RegionAnalysisResult | null;
   profile: UserSubscriptionProfile;
   onChangeProfile: (next: UserSubscriptionProfile) => void;
   onOpenRecommendWithSubscription: (summaryText: string) => void;
@@ -42,7 +42,7 @@ export default function PersonalSubscriptionCard({
   };
 
   // 현재 동네 최근 분양 청약 경쟁률 요약 참고
-  const competitionSummary = data.tab2Market?.recentCompetitionSummary;
+  const competitionSummary = data?.tab2Market?.recentCompetitionSummary;
 
   return (
     <section className="rounded-3xl border border-sky-200/90 bg-white p-4 sm:p-6 shadow-[0_6px_24px_rgba(2,132,199,0.08)] space-y-5">
@@ -273,7 +273,7 @@ export default function PersonalSubscriptionCard({
         <p className="text-xs text-slate-700 leading-relaxed">
           {result.bestStrategySummary}
         </p>
-        {competitionSummary && (
+        {data && competitionSummary && (
           <p className="text-[11px] font-bold text-sky-800 pt-0.5">
             📍 현재 보시는 <strong>{data.region}</strong> 최근 청약 동향: {competitionSummary}
           </p>

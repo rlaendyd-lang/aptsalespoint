@@ -122,7 +122,7 @@ export default function HomePage() {
   const [isApiKeysOpen, setIsApiKeysOpen] = useState<boolean>(false);
   const [isAdminMode, setIsAdminMode] = useState<boolean>(false);
   const [apiKeySummary, setApiKeySummary] = useState<ApiKeyMonitorSummary | null>(null);
-  const [activeChapter, setActiveChapter] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const [activeChapter, setActiveChapter] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
   const [chapter4Tab, setChapter4Tab] = useState<'map' | 'massing' | 'sim'>('map');
   const [userMode, setUserMode] = useState<UserMode>('pro');
   const [lifestyleId, setLifestyleId] = useState<PersonalLifestyleId>('first_home');
@@ -626,9 +626,9 @@ export default function HomePage() {
   }, [syncedCurrentData, isDownloadingPdf, showNavNotice]);
 
   const handleSelectChapter = useCallback(
-    (chapter: 1 | 2 | 3 | 4 | 5) => {
+    (chapter: 1 | 2 | 3 | 4 | 5 | 6) => {
       if (!currentData && chapter >= 2 && chapter <= 4) {
-        showNavNotice('먼저 위 검색창에서 지역을 검색하거나 후보지를 선택해 주세요.');
+        showNavNotice('먼저 위 검색창에서 동네를 검색하거나 추천을 선택해 주세요.');
         return;
       }
       setActiveChapter(chapter);
@@ -821,40 +821,143 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* 로딩 중 스켈레톤 / 미검색 첫 화면 (개인용 vs 기업용 완전 분리) / 5단계 챕터 본문 */}
+        {/* 개인 모드 전용: 검색 전에도 항상 보이는 6대 독립 탭 (청약·특공 탭 포함) */}
+        {userMode === 'personal' && !isLoading && (
+          <nav
+            aria-label="개인용 분석 메뉴 이동"
+            className="sticky top-2 z-30 rounded-2xl border border-sky-200/90 bg-white/95 backdrop-blur-md p-1 sm:p-1.5 shadow-[0_6px_24px_rgba(2,132,199,0.08)]"
+          >
+            <div className="grid grid-cols-6 gap-0.5 sm:gap-1.5">
+              {[
+                {
+                  id: 1 as const,
+                  title: '우리동네',
+                  mobileTitle: '우리동네',
+                  sub: '점수 · 안전',
+                  icon: Gauge,
+                  badgeCount: 0,
+                },
+                {
+                  id: 2 as const,
+                  title: '학군·생활',
+                  mobileTitle: '학군·생활',
+                  sub: '학교 · 편의',
+                  icon: FileText,
+                  badgeCount: 0,
+                },
+                {
+                  id: 3 as const,
+                  title: '집값·대출',
+                  mobileTitle: '집값·대출',
+                  sub: '시세 · 한도',
+                  icon: Building2,
+                  badgeCount: 0,
+                },
+                {
+                  id: 6 as const,
+                  title: '청약·특공',
+                  mobileTitle: '청약·특공',
+                  sub: '가점 · 줍줍',
+                  icon: Compass,
+                  badgeCount: 0,
+                },
+                {
+                  id: 4 as const,
+                  title: '지도·미래',
+                  mobileTitle: '지도·미래',
+                  sub: '지도 · 3D햇빛',
+                  icon: CalendarClock,
+                  badgeCount: 0,
+                },
+                {
+                  id: 5 as const,
+                  title: '찜한동네',
+                  mobileTitle: '찜한동네',
+                  sub: '비교 · 메모',
+                  icon: Bookmark,
+                  badgeCount: pinnedRegions.length,
+                },
+              ].map((ch) => {
+                const Icon = ch.icon;
+                const active = activeChapter === ch.id;
+                const isTabDisabled = !currentData && ch.id >= 2 && ch.id <= 4;
+                return (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => handleSelectChapter(ch.id)}
+                    className={`relative flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 rounded-xl px-1 py-2 sm:px-2 sm:py-2.5 text-center sm:text-left transition ${
+                      active
+                        ? 'bg-sky-600 text-white shadow-sm'
+                        : isTabDisabled
+                        ? 'bg-slate-50/60 text-slate-400 opacity-60'
+                        : 'bg-slate-50 text-slate-700 hover:bg-sky-50 hover:text-sky-800'
+                    }`}
+                  >
+                    <div className="relative shrink-0">
+                      <Icon
+                        className={`h-4 w-4 ${
+                          active
+                            ? 'text-white'
+                            : isTabDisabled
+                            ? 'text-slate-300'
+                            : 'text-sky-600'
+                        }`}
+                      />
+                      {ch.badgeCount > 0 && (
+                        <span
+                          className={`absolute -top-1.5 -right-2 min-w-[14px] h-[14px] px-1 rounded-full text-[9px] font-extrabold flex items-center justify-center tabular-nums ${
+                            active ? 'bg-white text-sky-700' : 'bg-sky-600 text-white'
+                          }`}
+                        >
+                          {ch.badgeCount}
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <span className="sm:hidden block text-[10px] font-extrabold whitespace-nowrap">
+                        {ch.mobileTitle}
+                      </span>
+                      <span className="hidden sm:block text-[11px] font-extrabold truncate">
+                        {ch.title}
+                      </span>
+                      <span
+                        className={`hidden sm:block text-[9px] truncate ${
+                          active ? 'text-sky-100 font-semibold' : 'text-slate-500'
+                        }`}
+                      >
+                        {ch.sub}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        )}
+
+        {/* 로딩 중 스켈레톤 / 미검색 첫 화면 (개인용 vs 기업용 완전 분리) / 5~6단계 챕터 본문 */}
         {isLoading ? (
           <DashboardSkeleton stepIndex={loadingStep} />
-        ) : !currentData && activeChapter !== 5 ? (
+        ) : !currentData && activeChapter !== 5 && activeChapter !== 6 ? (
           userMode === 'personal' ? (
-            <div className="space-y-4">
-              <PersonalHeroSection
-                lifestyleId={lifestyleId}
-                onSelectLifestyle={(id) => {
-                  setLifestyleId(id);
-                  setPropertyType(getPersonalLifestyleMeta(id).mappedPropertyType);
-                }}
-                annualIncomeManwon={annualIncomeManwon}
-                cashManwon={cashManwon}
-                onChangeIncome={setAnnualIncomeManwon}
-                onChangeCash={setCashManwon}
-                onOpenRecommend={() => setIsRecommendOpen(true)}
-                onQuickSearch={(region) => {
-                  const mapped = getPersonalLifestyleMeta(lifestyleId).mappedPropertyType;
-                  setPropertyType(mapped);
-                  handleSearch(region, false, '', undefined, mapped);
-                }}
-              />
-              <PersonalPresaleRadarCard
-                profile={subscriptionProfile}
-                annualIncomeManwon={annualIncomeManwon}
-                cashManwon={cashManwon}
-                onSelectRegionForAnalysis={(region) => {
-                  const mapped = getPersonalLifestyleMeta(lifestyleId).mappedPropertyType;
-                  setPropertyType(mapped);
-                  handleSearch(region, false, '', undefined, mapped);
-                }}
-              />
-            </div>
+            <PersonalHeroSection
+              lifestyleId={lifestyleId}
+              onSelectLifestyle={(id) => {
+                setLifestyleId(id);
+                setPropertyType(getPersonalLifestyleMeta(id).mappedPropertyType);
+              }}
+              annualIncomeManwon={annualIncomeManwon}
+              cashManwon={cashManwon}
+              onChangeIncome={setAnnualIncomeManwon}
+              onChangeCash={setCashManwon}
+              onOpenRecommend={() => setIsRecommendOpen(true)}
+              onQuickSearch={(region) => {
+                const mapped = getPersonalLifestyleMeta(lifestyleId).mappedPropertyType;
+                setPropertyType(mapped);
+                handleSearch(region, false, '', undefined, mapped);
+              }}
+            />
           ) : (
             <section className="rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-[0_6px_24px_rgba(15,23,42,0.06)] text-center space-y-4">
             <div className="mx-auto h-20 w-20 overflow-hidden rounded-2xl border border-emerald-100 shadow-sm">
@@ -897,56 +1000,14 @@ export default function HomePage() {
           )
         ) : (
           <>
-            {/* PC·모바일 통합 5개 챕터 리포트 탭 (검색·유형 바 바로 아래 배치로 연속된 분석 흐름 유지) */}
+            {/* 기업용 5개 챕터 리포트 탭 (개인 모드는 상단 6개 탭 바를 공통 사용) */}
+            {userMode !== 'personal' && (
             <nav
               aria-label="분석 결과 챕터 이동"
               className="sticky top-2 z-30 rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-md p-1 sm:p-1.5 shadow-[0_6px_24px_rgba(15,23,42,0.06)]"
             >
               <div className="grid grid-cols-5 gap-1 sm:gap-1.5">
-                {(userMode === 'personal'
-                  ? [
-                      {
-                        id: 1 as const,
-                        title: '우리동네 점수',
-                        mobileTitle: '우리동네',
-                        sub: '살기좋은 정도 · 전세안전',
-                        icon: Gauge,
-                        badgeCount: 0,
-                      },
-                      {
-                        id: 2 as const,
-                        title: '학군·생활권',
-                        mobileTitle: '학군·생활',
-                        sub: '학교 · 학원 · 편의시설',
-                        icon: FileText,
-                        badgeCount: 0,
-                      },
-                      {
-                        id: 3 as const,
-                        title: '집값·대출·특공',
-                        mobileTitle: '대출·특공',
-                        sub: '대출한도 · 다자녀/특공진단',
-                        icon: Building2,
-                        badgeCount: 0,
-                      },
-                      {
-                        id: 4 as const,
-                        title: '동네지도·미래',
-                        mobileTitle: '지도·미래',
-                        sub: '생활지도 · 3D햇빛 · 전망',
-                        icon: CalendarClock,
-                        badgeCount: 0,
-                      },
-                      {
-                        id: 5 as const,
-                        title: '찜한 동네',
-                        mobileTitle: '찜한동네',
-                        sub: '비교 · 임장 메모',
-                        icon: Bookmark,
-                        badgeCount: pinnedRegions.length,
-                      },
-                    ]
-                  : [
+                {[
                       {
                         id: 1 as const,
                         title: '요약 점수',
@@ -987,12 +1048,10 @@ export default function HomePage() {
                         icon: Bookmark,
                         badgeCount: pinnedRegions.length,
                       },
-                    ]
-                ).map((ch) => {
+                    ].map((ch) => {
                   const Icon = ch.icon;
                   const active = activeChapter === ch.id;
                   const isTabDisabled = !currentData && ch.id >= 2 && ch.id <= 4;
-                  const isPersonal = userMode === 'personal';
                   return (
                     <button
                       key={ch.id}
@@ -1000,9 +1059,7 @@ export default function HomePage() {
                       onClick={() => handleSelectChapter(ch.id)}
                       className={`relative flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 rounded-xl px-1 py-2 sm:px-2.5 sm:py-2.5 text-center sm:text-left transition ${
                         active
-                          ? isPersonal
-                            ? 'bg-sky-600 text-white shadow-sm'
-                            : 'bg-emerald-600 text-white shadow-sm'
+                          ? 'bg-emerald-600 text-white shadow-sm'
                           : isTabDisabled
                           ? 'bg-slate-50/60 text-slate-400 opacity-60'
                           : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -1015,21 +1072,13 @@ export default function HomePage() {
                               ? 'text-white'
                               : isTabDisabled
                               ? 'text-slate-300'
-                              : isPersonal
-                              ? 'text-sky-600'
                               : 'text-emerald-600'
                           }`}
                         />
                         {ch.badgeCount > 0 && (
                           <span
                             className={`absolute -top-1.5 -right-2 min-w-[14px] h-[14px] px-1 rounded-full text-[9px] font-extrabold flex items-center justify-center tabular-nums ${
-                              active
-                                ? isPersonal
-                                  ? 'bg-white text-sky-700'
-                                  : 'bg-white text-emerald-700'
-                                : isPersonal
-                                ? 'bg-sky-600 text-white'
-                                : 'bg-emerald-600 text-white'
+                              active ? 'bg-white text-emerald-700' : 'bg-emerald-600 text-white'
                             }`}
                           >
                             {ch.badgeCount}
@@ -1045,11 +1094,7 @@ export default function HomePage() {
                         </span>
                         <span
                           className={`hidden sm:block text-[10px] truncate ${
-                            active
-                              ? isPersonal
-                                ? 'text-sky-100 font-semibold'
-                                : 'text-emerald-100 font-semibold'
-                              : 'text-slate-500'
+                            active ? 'text-emerald-100 font-semibold' : 'text-slate-500'
                           }`}
                         >
                           {ch.sub}
@@ -1060,6 +1105,7 @@ export default function HomePage() {
                 })}
               </div>
             </nav>
+            )}
 
             {/* 1장: 종합 요약 점수 (개인 모드: 전세안전 신호등 + 맞춤 생활·학군 점수판 포함) */}
             {activeChapter === 1 && currentData && (
@@ -1100,24 +1146,6 @@ export default function HomePage() {
                     cashManwon={cashManwon}
                     onChangeIncome={setAnnualIncomeManwon}
                     onChangeCash={setCashManwon}
-                  />
-                  <PersonalSubscriptionCard
-                    data={currentData}
-                    profile={subscriptionProfile}
-                    onChangeProfile={setSubscriptionProfile}
-                    onOpenRecommendWithSubscription={(summaryText) => {
-                      setSubscriptionFocusHint(summaryText);
-                      setIsRecommendOpen(true);
-                    }}
-                  />
-                  <PersonalPresaleRadarCard
-                    currentRegion={currentData.region}
-                    profile={subscriptionProfile}
-                    annualIncomeManwon={annualIncomeManwon}
-                    cashManwon={cashManwon}
-                    onSelectRegionForAnalysis={(region) => {
-                      handleSearch(region, false, '', undefined, propertyType);
-                    }}
                   />
                   <InteractiveSimulator
                     data={currentData}
@@ -1284,6 +1312,32 @@ export default function HomePage() {
                 )}
               </div>
               )
+            )}
+
+            {/* 6장: 개인용 전용 독립 '청약·특공' 탭 (동네 검색 전/후 모두 바로 사용 가능) */}
+            {userMode === 'personal' && activeChapter === 6 && (
+              <div className="space-y-4">
+                <PersonalSubscriptionCard
+                  data={currentData}
+                  profile={subscriptionProfile}
+                  onChangeProfile={setSubscriptionProfile}
+                  onOpenRecommendWithSubscription={(summaryText) => {
+                    setSubscriptionFocusHint(summaryText);
+                    setIsRecommendOpen(true);
+                  }}
+                />
+                <PersonalPresaleRadarCard
+                  currentRegion={currentData?.region}
+                  profile={subscriptionProfile}
+                  annualIncomeManwon={annualIncomeManwon}
+                  cashManwon={cashManwon}
+                  onSelectRegionForAnalysis={(region) => {
+                    const mapped = getPersonalLifestyleMeta(lifestyleId).mappedPropertyType;
+                    setPropertyType(mapped);
+                    handleSearch(region, false, '', undefined, mapped);
+                  }}
+                />
+              </div>
             )}
 
             {/* 5장: 내 관심 지역 관리 · 현장 메모 · 실무 관리 도구 */}
