@@ -569,25 +569,97 @@ export default function DetailTabs({ data }: DetailTabsProps) {
                     )}
                   </div>
                   {data.officialData.onbidAuction.sampleItems.length > 0 && (
-                    <div className="space-y-1.5">
-                      {data.officialData.onbidAuction.sampleItems.map((item, idx) => (
-                        <div
-                          key={`${item.name}-${idx}`}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px]"
-                        >
-                          <span className="font-semibold text-slate-800 truncate max-w-[220px]">
-                            {item.name} {item.address ? `(${item.address})` : ''}
-                          </span>
-                          <span className="text-amber-700 font-bold tabular-nums">
-                            최저 {item.minBidManwon.toLocaleString('ko-KR')}만 ({item.minBidRatePercent}
-                            %, 유찰 {item.failedCount}회)
-                          </span>
-                        </div>
-                      ))}
+                    <div className="space-y-1.5 max-h-72 overflow-y-auto pr-0.5">
+                      {data.officialData.onbidAuction.sampleItems.map((item, idx) => {
+                        const pyeong = item.landSqm
+                          ? Math.round((item.landSqm / 3.305785) * 10) / 10
+                          : null;
+                        return (
+                          <div
+                            key={`${item.name}-${idx}`}
+                            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] space-y-1"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="font-bold text-slate-800 leading-snug">
+                                {item.name}
+                              </span>
+                              <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-800 tabular-nums">
+                                유찰 {item.failedCount}회 · {item.minBidRatePercent}%
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-600">
+                              {item.address && <span>{item.address}</span>}
+                              {item.categoryLabel && <span>· {item.categoryLabel}</span>}
+                              {pyeong && <span>· 토지 {pyeong.toLocaleString('ko-KR')}평</span>}
+                              {item.bidCloseDate && <span>· 마감 {item.bidCloseDate}</span>}
+                              {item.manageNo && <span>· 관리번호 {item.manageNo}</span>}
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] tabular-nums">
+                              <span className="text-slate-500">
+                                감정 {item.appraisalManwon.toLocaleString('ko-KR')}만
+                              </span>
+                              <span className="text-amber-700 font-extrabold">
+                                최저 {item.minBidManwon.toLocaleString('ko-KR')}만
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </>
               )}
+            </AccordionCard>
+          )}
+
+          {data.officialData?.courtAuction && (
+            <AccordionCard
+              title="법원 경매 동향 · 주요 진행·유찰 사건"
+              badge={
+                data.officialData.courtAuction.avgWinningRatePercent != null
+                  ? `낙찰가율 ${data.officialData.courtAuction.avgWinningRatePercent}%`
+                  : `${data.officialData.courtAuction.items.length}건`
+              }
+              badgeTone="sky"
+              icon={<Gavel className="h-4 w-4 text-sky-600 shrink-0" />}
+            >
+              <p className="text-xs text-slate-700 leading-relaxed">
+                {data.officialData.courtAuction.recentCasesNote}
+              </p>
+              {data.officialData.courtAuction.items.length > 0 && (
+                <div className="space-y-1.5">
+                  {data.officialData.courtAuction.items.map((item, idx) => (
+                    <div
+                      key={`${item.caseNumber}-${idx}`}
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] space-y-1"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="font-bold text-slate-900">
+                          [{item.caseNumber}] {item.propertyCategory}
+                        </span>
+                        <span className="shrink-0 rounded-md bg-sky-100 px-1.5 py-0.5 text-[10px] font-extrabold text-sky-800 tabular-nums">
+                          {item.auctionStatus} · {item.minBidRatePercent}%
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-700">{item.address}</p>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
+                        <span className="text-slate-500">
+                          감정 {item.appraisalManwon.toLocaleString('ko-KR')}만 · 유찰 {item.failedCount}회
+                        </span>
+                        <span className="text-sky-700 font-extrabold">
+                          최저 {item.minBidManwon.toLocaleString('ko-KR')}만
+                        </span>
+                      </div>
+                      {item.note && (
+                        <p className="text-[10px] text-amber-700 font-medium">※ {item.note}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <p className="text-[10px] text-slate-500">
+                * 실시간 웹 검색 기반 요약 정보이므로 입찰 전 대법원 법원경매정보(courtauction.go.kr)에서 최신 기일과 권리관계를 반드시 확인하세요.
+              </p>
             </AccordionCard>
           )}
 

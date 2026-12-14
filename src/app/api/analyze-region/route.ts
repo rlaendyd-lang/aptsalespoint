@@ -460,6 +460,10 @@ ${histPromptBlock}
 - 거리별 감점 기준: 반경 500m 이내(-3~-4점), 500m~1km(-2점), 1km~2km(-1점). 반경 2km 내 주요 기피시설이 없으면 deductionPoints: 0으로 "주변 주요 기피시설 없음" 1건을 작성하세요.
 - 위 감점은 입지·인프라 점수(locationInfra.score)에 이미 반영된 내역임을 명시하세요.
 
+[지역 법원 경매 동향 및 주요 사건(courtAuction) 검색]
+- Google Search로 "${region}"(또는 소속 시·군·구) 및 "${propMeta.label}" 관련 최근 법원 경매 평균 낙찰가율(avgWinningRatePercent), 경매 시장 분위기(recentCasesNote), 실제 검색 확인된 주요 진행·유찰·낙찰 경매 사건 2~4건(사건번호, 물건종류, 소재지, 감정가/최저가 만원 단위, 최저가율, 유찰 횟수, 진행 상태, 특이사항)을 찾아 courtAuction에 작성하세요.
+- 사건번호나 금액이 불명확하면 억지로 지어내지 말고 확인된 사건만 수록하고, 검색된 사건이 없으면 items를 빈 배열([])로 두세요.
+
 [13,728건 실데이터 검증 기반 스코어링 루브릭 (총 100점)]
 1. 입지·인프라 (30점): 직주근접성, 광역교통망(철도/고속도로), 학군, 기존 생활권 연계성. (비역세권·생활인프라 미성숙·기피시설 인접 시 엄격 감점)
 2. 가격 경쟁력·수급 (30점): 인근 신축/기축 시세 대비 가격 메리트, 시/군 미분양 적체 수준, 향후 2~3년 입주 물량 부담. (미분양 급증, 대규모 입주장, 고분양가 시 대폭 감점)
@@ -714,6 +718,78 @@ ${histPromptBlock}
       }
     }
 
+    // AI 웹 검색 기반 법원 경매 동향 및 주요 사건 정제
+    const rawCourt = (parsedResult as unknown as {
+      courtAuction?: {
+        avgWinningRatePercent?: number | null;
+        recentCasesNote?: string;
+        items?: Array<{
+          caseNumber?: string;
+          propertyCategory?: string;
+          address?: string;
+          appraisalManwon?: number;
+          minBidManwon?: number;
+          minBidRatePercent?: number;
+          failedCount?: number;
+          auctionStatus?: string;
+          note?: string;
+        }>;
+      };
+    })?.courtAuction;
+
+    const courtAuction = rawCourt
+      ? {
+          avgWinningRatePercent:
+            typeof rawCourt.avgWinningRatePercent === 'number' &&
+            rawCourt.avgWinningRatePercent > 0 &&
+            rawCourt.avgWinningRatePercent <= 200
+              ? Number(rawCourt.avgWinningRatePercent.toFixed(1))
+              : null,
+          recentCasesNote:
+            rawCourt.recentCasesNote?.trim() ||
+            `${region} 법원 경매 최근 동향 요약 정보입니다.`,
+          items: Array.isArray(rawCourt.items)
+            ? rawCourt.items
+                .filter((it) => it && it.caseNumber && (it.appraisalManwon || 0) > 0)
+                .slice(0, 5)
+                .map((it) => {
+                  const app = Math.round(Number(it.appraisalManwon) || 0);
+                  const minB = Math.round(Number(it.minBidManwon) || app);
+                  const rate =
+                    typeof it.minBidRatePercent === 'number' && it.minBidRatePercent > 0
+                      ? Number(it.minBidRatePercent.toFixed(1))
+                      : app > 0
+                      ? Number(((minB / app) * 100).toFixed(1))
+                      : 0;
+                  return {
+                    caseNumber: String(it.caseNumber).trim(),
+                    propertyCategory: String(it.propertyCategory || propMeta.label).trim(),
+                    address: String(it.address || region).trim(),
+                    appraisalManwon: app,
+                    minBidManwon: minB,
+                    minBidRatePercent: rate,
+                    failedCount: Math.max(0, Math.round(Number(it.failedCount) || 0)),
+                    auctionStatus: String(it.auctionStatus || '진행중').trim(),
+                    note: it.note ? String(it.note).trim() : undefined,
+                  };
+                })
+            : [],
+        }
+      : undefined;
+
+    if (courtAuction?.avgWinningRatePercent != null) {
+      if (courtAuction.avgWinningRatePercent < 62) {
+        hasNegativeWarning = true;
+        deterministic.notes.push(
+          `[법원 경매 리서치] 평균 낙찰가율 ${courtAuction.avgWinningRatePercent}% (저가 낙찰·유찰 주의)`
+        );
+      } else if (courtAuction.avgWinningRatePercent >= 85) {
+        deterministic.notes.push(
+          `[법원 경매 리서치] 평균 낙찰가율 ${courtAuction.avgWinningRatePercent}% (경매 수요 견조)`
+        );
+      }
+    }
+
     sanitized.lotAddress = lotAddress || undefined;
     sanitized.precisionLevel = lotAddress ? 'lot' : 'dong';
     sanitized.scoringVersion = SCORING_MODEL_VERSION;
@@ -736,6 +812,7 @@ ${histPromptBlock}
       populationTrend: deterministic.populationTrend,
       futureIndicators: futureIndicators || undefined,
       onbidAuction,
+      courtAuction,
     };
     if (sanitized.forecast5Y) {
       sanitized.forecast5Y = {

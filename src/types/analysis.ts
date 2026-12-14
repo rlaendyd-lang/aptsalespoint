@@ -330,6 +330,8 @@ export interface RegionAnalysisResult {
     };
     /** 캠코 온비드 공매 감정평가·최저입찰가 실측 벤치마크 */
     onbidAuction?: OnbidAuctionBenchmark;
+    /** 대법원 법원 경매 실시간 웹 리서치 요약 및 주요 진행·유찰 사건 */
+    courtAuction?: CourtAuctionSummary;
   };
   /** 서버 캐시 응답 여부 */
   isCached?: boolean;
@@ -337,6 +339,36 @@ export interface RegionAnalysisResult {
   isSampleData?: boolean;
   /** 유망 후보지 추천에서 넘어온 자동 합필 모드 여부 */
   isRecommendedAutoAssemble?: boolean;
+}
+
+export interface CourtAuctionItem {
+  /** 사건번호 (예: 2025타경12345) */
+  caseNumber: string;
+  /** 물건 종류 (예: 아파트, 토지, 공장, 근린상가) */
+  propertyCategory: string;
+  /** 소재지 및 물건명 */
+  address: string;
+  /** 감정평가액 (만원) */
+  appraisalManwon: number;
+  /** 최저입찰가 (만원) */
+  minBidManwon: number;
+  /** 감정가 대비 최저가율 (%) */
+  minBidRatePercent: number;
+  /** 유찰 횟수 */
+  failedCount: number;
+  /** 진행 상태 (예: 매각기일 예정, 유찰 2회, 최근 낙찰) */
+  auctionStatus: string;
+  /** 특이사항 (임차인 대항력, 지분, 맹지 주의 등) */
+  note?: string;
+}
+
+export interface CourtAuctionSummary {
+  /** 최근 해당 시군구 평균 낙찰가율 (%) */
+  avgWinningRatePercent?: number | null;
+  /** 법원 경매 시장 분위기 요약 */
+  recentCasesNote: string;
+  /** 주요 진행·유찰·낙찰 사건 목록 */
+  items: CourtAuctionItem[];
 }
 
 /** 시계열 점수 히스토리 포인트 */

@@ -318,5 +318,47 @@ export const REGION_ANALYSIS_JSON_SCHEMA = {
         note: { type: 'string' },
       },
     },
+    courtAuction: {
+      type: 'object',
+      description: '해당 지역 최근 법원 경매 낙찰가율 및 주요 진행·유찰·낙찰 사건 2~4건',
+      required: ['recentCasesNote', 'items'],
+      properties: {
+        avgWinningRatePercent: {
+          type: 'number',
+          description: '최근 해당 시군구 평균 낙찰가율 (%) - 확인 불가 시 0 또는 null',
+        },
+        recentCasesNote: {
+          type: 'string',
+          description: '해당 지역 법원 경매 동향, 낙찰가율 수준, 유찰 분위기 요약',
+        },
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: [
+              'caseNumber',
+              'propertyCategory',
+              'address',
+              'appraisalManwon',
+              'minBidManwon',
+              'minBidRatePercent',
+              'failedCount',
+              'auctionStatus',
+            ],
+            properties: {
+              caseNumber: { type: 'string' },
+              propertyCategory: { type: 'string' },
+              address: { type: 'string' },
+              appraisalManwon: { type: 'number' },
+              minBidManwon: { type: 'number' },
+              minBidRatePercent: { type: 'number' },
+              failedCount: { type: 'number' },
+              auctionStatus: { type: 'string' },
+              note: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
   },
 };

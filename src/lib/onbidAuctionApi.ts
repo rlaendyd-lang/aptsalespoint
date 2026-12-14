@@ -9,6 +9,8 @@ export interface OnbidAuctionSampleItem {
   name: string;
   address: string;
   categoryLabel?: string;
+  manageNo?: string;
+  bidMethod?: string;
   appraisalManwon: number;
   minBidManwon: number;
   minBidRatePercent: number;
@@ -36,6 +38,8 @@ interface ParsedOnbidRawItem {
   name: string;
   address: string;
   categoryLabel: string;
+  manageNo?: string;
+  bidMethod?: string;
   appraisalWon: number;
   minBidWon: number;
   failedCount: number;
@@ -121,11 +125,15 @@ function parseOnbidV2Response(rawText: string): {
         rawEndDt.length >= 8
           ? `${rawEndDt.slice(0, 4)}-${rawEndDt.slice(4, 6)}-${rawEndDt.slice(6, 8)}`
           : undefined;
+      const manageNo = extractXmlTag(block, 'cltrMnmtNo') || undefined;
+      const bidMethod = extractXmlTag(block, 'bidMtdNm') || undefined;
 
       return {
         name,
         address,
         categoryLabel,
+        manageNo,
+        bidMethod,
         appraisalWon: Number.isFinite(appraisalWon) ? appraisalWon : 0,
         minBidWon: Number.isFinite(minBidWon) ? minBidWon : 0,
         failedCount: Number.isFinite(failedCount) ? failedCount : 0,
@@ -362,7 +370,14 @@ export async function fetchOnbidAuctionBenchmark(
     );
   }
 
-  const topItems = collected.slice(0, 5);
+  // 유찰 횟수 내림차순, 최저가율 오름차순으로 정렬해 최대 12건 추출
+  const sorted = [...collected].sort((a, b) => {
+    if (b.failedCount !== a.failedCount) return b.failedCount - a.failedCount;
+    const rateA = a.appraisalWon > 0 ? a.minBidWon / a.appraisalWon : 1;
+    const rateB = b.appraisalWon > 0 ? b.minBidWon / b.appraisalWon : 1;
+    return rateA - rateB;
+  });
+  const topItems = sorted.slice(0, 12);
   const coords = await Promise.all(
     topItems.map((item) => geocodeOnbidParcel(item.name || item.address))
   );
@@ -378,6 +393,8 @@ export async function fetchOnbidAuctionBenchmark(
       name: item.name,
       address: item.address,
       categoryLabel: item.categoryLabel,
+      manageNo: item.manageNo,
+      bidMethod: item.bidMethod,
       appraisalManwon,
       minBidManwon,
       minBidRatePercent,
