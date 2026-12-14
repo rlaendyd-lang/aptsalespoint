@@ -514,31 +514,51 @@ export default function DiscoMapExplorer({
     }
   }, [mapReady, data.officialData?.onbidAuction?.sampleItems, showAuctionPins]);
 
-  // 기피·입지 영향권 반경(300m / 500m / 1km) 서클 오버레이 렌더링
+  // 기피·입지 영향권 반경(300m / 500m / 1km) 서클 오버레이 렌더링 + 자동 줌 아웃 및 상시 라벨
   useEffect(() => {
+    const map = mapInstanceRef.current;
     const L = leafletRef.current;
     const radiusLayer = radiusLayerRef.current;
-    if (!L || !radiusLayer || !mapReady) return;
+    if (!map || !L || !radiusLayer || !mapReady) return;
 
     radiusLayer.clearLayers();
-    if (!showRadiusOverlay) return;
+    if (!showRadiusOverlay) {
+      if (map.getZoom() <= 14) {
+        map.setView([centerLat, centerLng], 17, { animate: true });
+      }
+      return;
+    }
+
+    // 1km 반경이 화면 안에 한눈에 들어오도록 줌 레벨 14로 자동 축소
+    map.setView([centerLat, centerLng], 14, { animate: true });
 
     const rings = [
-      { radius: 300, color: '#F43F5E', label: '300m (초근접 영향권)' },
-      { radius: 500, color: '#F59E0B', label: '500m (도보·근접 영향권)' },
-      { radius: 1000, color: '#38BDF8', label: '1km (생활권·간접 영향권)' },
+      { radius: 300, color: '#F43F5E', bg: '#FFF1F2', text: '#BE123C', label: '300m 초근접' },
+      { radius: 500, color: '#F59E0B', bg: '#FFFBEB', text: '#B45309', label: '500m 도보권' },
+      { radius: 1000, color: '#0284C7', bg: '#F0F9FF', text: '#0369A1', label: '1km 생활권' },
     ];
     for (const r of rings) {
       L.circle([centerLat, centerLng], {
         radius: r.radius,
         color: r.color,
-        weight: 1.5,
-        dashArray: '5 5',
-        fill: false,
+        weight: 2.5,
+        dashArray: '6 5',
+        fillColor: r.color,
+        fillOpacity: 0.05,
         interactive: false,
-      })
-        .bindTooltip(r.label, { direction: 'top' })
-        .addTo(radiusLayer);
+      }).addTo(radiusLayer);
+
+      // 각 반경 원의 북쪽(12시 방향) 경계선에 거리 라벨 배지 고정 표시
+      const labelLat = centerLat + r.radius / 111320;
+      const labelIcon = L.divIcon({
+        className: 'radius-ring-label',
+        html: `<div style="display:inline-block;white-space:nowrap;transform:translate(-50%,-50%);padding:2px 7px;border-radius:9999px;background:${r.bg};border:1.5px solid ${r.color};color:${r.text};font-size:10px;font-weight:800;box-shadow:0 1px 4px rgba(15,23,42,0.18);">${r.label}</div>`,
+        iconSize: [0, 0],
+      });
+      L.marker([labelLat, centerLng], {
+        icon: labelIcon,
+        interactive: false,
+      }).addTo(radiusLayer);
     }
   }, [mapReady, centerLat, centerLng, showRadiusOverlay]);
 
@@ -829,7 +849,7 @@ export default function DiscoMapExplorer({
           fallbackBaseParcel?.officialPricePerPyeongManwon;
         const baseZone =
           vworldInfo?.landUseZones[0] ?? fallbackBaseParcel?.landUseZones[0];
-        if (!hasBaseMarker && !hasSelected && !hasAuction && !showZoning && !basePrice) {
+        if (!hasBaseMarker && !hasSelected && !hasAuction && !showZoning && !showRadiusOverlay && !basePrice) {
           return null;
         }
         return (
@@ -857,6 +877,12 @@ export default function DiscoMapExplorer({
                 <span className="inline-flex items-center gap-1 font-semibold text-slate-600">
                   <span className="h-2.5 w-2.5 rounded-sm border border-sky-400 bg-sky-100 inline-block" />
                   용도지역(주거·상업·공업·녹지)
+                </span>
+              )}
+              {showRadiusOverlay && (
+                <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
+                  <span className="h-2.5 w-2.5 rounded-full border-2 border-dashed border-rose-500 inline-block" />
+                  입지 반경(300m·500m·1km)
                 </span>
               )}
             </div>
