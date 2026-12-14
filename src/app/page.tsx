@@ -34,6 +34,7 @@ import MyManagementTab from '@/components/MyManagementTab';
 import PersonalLifestyleCard from '@/components/PersonalLifestyleCard';
 import PersonalAssetScorecard from '@/components/personal/PersonalAssetScorecard';
 import PersonalBudgetLoanCard from '@/components/personal/PersonalBudgetLoanCard';
+import PersonalDealChecklistCard from '@/components/personal/PersonalDealChecklistCard';
 import PersonalHeroSection from '@/components/personal/PersonalHeroSection';
 import PersonalPresaleRadarCard from '@/components/personal/PersonalPresaleRadarCard';
 import PersonalRecommendModal from '@/components/personal/PersonalRecommendModal';
@@ -1420,36 +1421,49 @@ export default function HomePage() {
             {/* 6장: 개인용 독립 '청약·분양 / 매물·체크 / 전세·안전' 탭 */}
             {userMode === 'personal' && activeChapter === 6 && (
               <div className="space-y-4">
-                {assetType === 'apt' && transactionType === 'presale' && (
-                  <PersonalSubscriptionCard
-                    data={currentData}
-                    profile={subscriptionProfile}
-                    onChangeProfile={setSubscriptionProfile}
-                    onOpenRecommendWithSubscription={(summaryText) => {
-                      setSubscriptionFocusHint(summaryText);
-                      setIsRecommendOpen(true);
-                    }}
-                  />
-                )}
-                {currentData && (
-                  <PersonalAssetScorecard
-                    data={currentData}
-                    assetType={assetType}
-                    transactionType={transactionType}
-                  />
-                )}
-                {transactionType !== 'rent' && (
-                  <PersonalPresaleRadarCard
-                    currentRegion={currentData?.region}
-                    profile={subscriptionProfile}
-                    annualIncomeManwon={annualIncomeManwon}
-                    cashManwon={cashManwon}
-                    onSelectRegionForAnalysis={(region) => {
-                      const mapped = getPersonalAssetMeta(assetType).mappedPropertyType;
-                      setPropertyType(mapped);
-                      handleSearch(region, false, '', undefined, mapped);
-                    }}
-                  />
+                {assetType === 'apt' && transactionType === 'presale' ? (
+                  <>
+                    <PersonalSubscriptionCard
+                      data={currentData}
+                      profile={subscriptionProfile}
+                      onChangeProfile={setSubscriptionProfile}
+                      onOpenRecommendWithSubscription={(summaryText) => {
+                        setSubscriptionFocusHint(summaryText);
+                        setIsRecommendOpen(true);
+                      }}
+                    />
+                    <PersonalPresaleRadarCard
+                      currentRegion={currentData?.region}
+                      profile={subscriptionProfile}
+                      annualIncomeManwon={annualIncomeManwon}
+                      cashManwon={cashManwon}
+                      onSelectRegionForAnalysis={(region) => {
+                        const mapped = getPersonalAssetMeta(assetType).mappedPropertyType;
+                        setPropertyType(mapped);
+                        handleSearch(region, false, '', undefined, mapped);
+                      }}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <PersonalDealChecklistCard
+                      data={currentData}
+                      assetType={assetType}
+                      transactionType={transactionType}
+                      onSelectQuickRegion={(region) => {
+                        const mapped = getPersonalAssetMeta(assetType).mappedPropertyType;
+                        setPropertyType(mapped);
+                        handleSearch(region, false, '', undefined, mapped);
+                      }}
+                    />
+                    {currentData && (
+                      <PersonalAssetScorecard
+                        data={currentData}
+                        assetType={assetType}
+                        transactionType={transactionType}
+                      />
+                    )}
+                  </>
                 )}
               </div>
             )}
