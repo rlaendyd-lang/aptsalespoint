@@ -273,7 +273,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
   const [selectedPnus, setSelectedPnus] = useState<string[]>([]);
   const [activeBundleRank, setActiveBundleRank] = useState<number | null>(null);
   const [isLoadingNearby, setIsLoadingNearby] = useState<boolean>(false);
-  const [massingViewMode, setMassingViewMode] = useState<'2d' | '2.5d' | '3d'>('2.5d');
+  const [massingViewMode, setMassingViewMode] = useState<'2d' | '3d'>('2d');
   const [isStressDetailOpen, setIsStressDetailOpen] = useState<boolean>(false);
 
   // 사업수지 계산기 입력값 (유형별 현실 단가 자동 매핑)
@@ -588,20 +588,14 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     const simYs = sim.polygon.map((p) => p.y);
     const simW = Math.round(Math.max(...simXs) - Math.min(...simXs));
     const simH = Math.round(Math.max(...simYs) - Math.min(...simYs));
-    // 2.5D 입체 매스 돌출 시 고층 건물 상단·우측이 잘리지 않도록 추가 여백 확보
-    const topExtrudePad = massingViewMode === '2.5d' ? pad * 2.4 : pad;
-    const rightExtrudePad = massingViewMode === '2.5d' ? pad * 1.6 : pad;
-
     return {
-      viewBox: `${minX - pad} ${-maxY - topExtrudePad} ${width + pad + rightExtrudePad} ${
-        height + topExtrudePad + pad
-      }`,
+      viewBox: `${minX - pad} ${-maxY - pad} ${width + pad * 2} ${height + pad * 2}`,
       polyStrings,
       widthMeters: simW,
       heightMeters: simH,
       fontScale: Math.max(1.6, Math.min(7, Math.max(width, height) * 0.026)),
     };
-  }, [nearbyParcels, sim.polygon, sim.polygons, massingViewMode]);
+  }, [nearbyParcels, sim.polygon, sim.polygons]);
 
   return (
     <section className="rounded-2xl border border-cyan-200 bg-white p-4 sm:p-5 shadow-lg space-y-4">
@@ -715,35 +709,24 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
               <button
                 type="button"
                 onClick={() => setMassingViewMode('2d')}
-                className={`rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
+                className={`rounded-md px-2.5 py-1 text-[10px] font-bold transition ${
                   massingViewMode === '2d'
                     ? 'bg-cyan-600 text-white'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
-                2D 평면
-              </button>
-              <button
-                type="button"
-                onClick={() => setMassingViewMode('2.5d')}
-                className={`rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
-                  massingViewMode === '2.5d'
-                    ? 'bg-cyan-600 text-white'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                2.5D 입체
+                2D 평면·합필
               </button>
               <button
                 type="button"
                 onClick={() => setMassingViewMode('3d')}
-                className={`rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
+                className={`rounded-md px-2.5 py-1 text-[10px] font-bold transition ${
                   massingViewMode === '3d'
                     ? 'bg-emerald-600 text-white'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
-                3D 일조뷰어
+                3D 일조·스카이라인
               </button>
             </div>
             <span className="tabular-nums text-slate-300">
@@ -838,70 +821,9 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                   />
                 ))}
 
-            {/* 2) 선택된 합필 부지 위에 자동 배치된 건물 주동 (2D 평면 / 2.5D 입체 전환) */}
+            {/* 2) 선택된 합필 부지 위에 자동 배치된 건물 주동 (2D 평면배치) */}
             {sim.buildings.map((b) => {
               const svgY = -(b.y + b.height);
-              if (massingViewMode === '2.5d') {
-                const extrude = Math.min(
-                  svgMeta.fontScale * 3.6,
-                  Math.max(svgMeta.fontScale * 0.9, b.floors * svgMeta.fontScale * 0.14)
-                );
-                const dx = extrude * 0.55;
-                const dy = -extrude;
-                return (
-                  <g key={b.id} pointerEvents="none">
-                    {/* 대지 그림자 바닥 */}
-                    <rect
-                      x={b.x}
-                      y={svgY}
-                      width={b.width}
-                      height={b.height}
-                      rx={svgMeta.fontScale * 0.2}
-                      fill="rgba(15, 23, 42, 0.72)"
-                    />
-                    {/* 우측 입면 벽체 */}
-                    <polygon
-                      points={`${b.x + b.width},${svgY} ${b.x + b.width + dx},${svgY + dy} ${
-                        b.x + b.width + dx
-                      },${svgY + b.height + dy} ${b.x + b.width},${svgY + b.height}`}
-                      fill="#0369A1"
-                      stroke="#38BDF8"
-                      strokeWidth={svgMeta.fontScale * 0.12}
-                    />
-                    {/* 전면 남측 입면 벽체 */}
-                    <polygon
-                      points={`${b.x},${svgY + b.height} ${b.x + b.width},${svgY + b.height} ${
-                        b.x + b.width + dx
-                      },${svgY + b.height + dy} ${b.x + dx},${svgY + b.height + dy}`}
-                      fill="#075985"
-                      stroke="#38BDF8"
-                      strokeWidth={svgMeta.fontScale * 0.12}
-                    />
-                    {/* 옥상 지붕면 */}
-                    <rect
-                      x={b.x + dx}
-                      y={svgY + dy}
-                      width={b.width}
-                      height={b.height}
-                      rx={svgMeta.fontScale * 0.2}
-                      fill="#0EA5E9"
-                      stroke="#BAE6FD"
-                      strokeWidth={svgMeta.fontScale * 0.22}
-                    />
-                    <text
-                      x={b.x + dx + b.width / 2}
-                      y={svgY + dy + b.height / 2}
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      fill="#FFFFFF"
-                      fontSize={svgMeta.fontScale * 0.7}
-                      fontWeight="800"
-                    >
-                      {b.label} ({b.floors}F)
-                    </text>
-                  </g>
-                );
-              }
               return (
                 <g key={b.id} pointerEvents="none">
                   <rect
