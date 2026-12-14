@@ -617,3 +617,122 @@ export function buildMassingSimulation(params: {
     buildings,
   };
 }
+
+/** 점 P에서 선분 AB까지의 최단 거리(m) */
+function pointToSegmentDistSq(
+  p: { x: number; y: number },
+  a: { x: number; y: number },
+  b: { x: number; y: number }
+): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) {
+    const px = p.x - a.x;
+    const py = p.y - a.y;
+    return px * px + py * py;
+  }
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
+  const projX = a.x + t * dx;
+  const projY = a.y + t * dy;
+  const rx = p.x - projX;
+  const ry = p.y - projY;
+  return rx * rx + ry * ry;
+}
+
+/** 두 선분 AB, CD가 교차하는지 검사 */
+function segmentsIntersect(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  c: { x: number; y: number },
+  d: { x: number; y: number }
+): boolean {
+  const ccw = (
+    p1: { x: number; y: number },
+    p2: { x: number; y: number },
+    p3: { x: number; y: number }
+  ) => (p3.y - p1.y) * (p2.x - p1.x) > (p2.y - p1.y) * (p3.x - p1.x);
+  return ccw(a, c, d) !== ccw(b, c, d) && ccw(a, b, c) !== ccw(a, b, d);
+}
+
+function getPolygonBBox(poly: Array<{ x: number; y: number }>) {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const pt of poly) {
+    if (pt.x < minX) minX = pt.x;
+    if (pt.x > maxX) maxX = pt.x;
+    if (pt.y < minY) minY = pt.y;
+    if (pt.y > maxY) maxY = pt.y;
+  }
+  return { minX, maxX, minY, maxY };
+}
+
+/**
+ * 두 필지 폴리곤이 실제로 경계를 맞대고(연접) 있는지 판별
+ * - 연속지적도 좌표 미세 오차를 고려해 기본 임계값 1.8m 이내면 연접으로 간주
+ * - 도로(통상 4m 이상)나 하천·타 필지로 떨어져 있으면 false 반환
+ */
+export function arePolygonsAdjacent(
+  polyA: Array<{ x: number; y: number }>,
+  polyB: Array<{ x: number; y: number }>,
+  thresholdMeters = 1.8
+): boolean {
+  if (polyA.length < 3 || polyB.length < 3) return false;
+
+  const boxA = getPolygonBBox(polyA);
+  const boxB = getPolygonBBox(polyB);
+  if (
+    boxA.maxX + thresholdMeters < boxB.minX ||
+    boxB.maxX + thresholdMeters < boxA.minX ||
+    boxA.maxY + thresholdMeters < boxB.minY ||
+    boxB.maxY + thresholdMeters < boxA.minY
+  ) {
+    return false;
+  }
+
+  const thresholdSq = thresholdMeters * thresholdMeters;
+  for (let i = 0; i < polyA.length; i++) {
+    const a1 = polyA[i];
+    const a2 = polyA[(i + 1) % polyA.length];
+    for (let j = 0; j < polyB.length; j++) {
+      const b1 = polyB[j];
+      const b2 = polyB[(j + 1) % polyB.length];
+      if (segmentsIntersect(a1, a2, b1, b2)) return true;
+      if (
+        pointToSegmentDistSq(a1, b1, b2) <= thresholdSq ||
+        pointToSegmentDistSq(a2, b1, b2) <= thresholdSq ||
+        pointToSegmentDistSq(b1, a1, a2) <= thresholdSq ||
+        pointToSegmentDistSq(b2, a1, a2) <= thresholdSq
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * 선택된 여러 필지 폴리곤이 모두 하나의 연접 덩어리(Connected Component)로 붙어 있는지 검사
+ */
+export function areParcelsConnected(
+  polygons: Array<Array<{ x: number; y: number }>>,
+  thresholdMeters = 1.8
+): boolean {
+  if (polygons.length <= 1) return true;
+  const visited = new Set<number>([0]);
+  const queue: number[] = [0];
+
+  while (queue.length > 0) {
+    const curr = queue.shift()!;
+    for (let next = 0; next < polygons.length; next++) {
+      if (visited.has(next)) continue;
+      if (arePolygonsAdjacent(polygons[curr], polygons[next], thresholdMeters)) {
+        visited.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return visited.size === polygons.length;
+}

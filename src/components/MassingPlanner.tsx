@@ -21,6 +21,8 @@ import {
   getDefaultBuildCostPerPyeong,
 } from '@/lib/feasibilityEngine';
 import {
+  areParcelsConnected,
+  arePolygonsAdjacent,
   buildMassingSimulation,
   calculateAutoParkingSpec,
   getDefaultLandPyeongByType,
@@ -78,7 +80,8 @@ function getAutoAssembleTargetPyeong(propertyType: string): number {
 }
 
 /**
- * 기준 필지 풀에서 서로 다른 입지·장점을 가진 최대 3개의 추천 합필 조합(추천 1, 2, 3) 생성
+ * 기준 필지 풀에서 실제로 경계가 맞닿은(연접) 필지만을 확장해
+ * 서로 다른 입지·장점을 가진 최대 3개의 추천 합필 조합(추천 1, 2, 3) 생성
  */
 function buildRecommendedBundles(
   parcels: NearbyParcelItem[],
@@ -90,26 +93,57 @@ function buildRecommendedBundles(
   const pool = developablePool.length > 0 ? developablePool : parcels;
 
   const targetSqm = getAutoAssembleTargetPyeong(propertyType) * 3.3058;
-  const withCenter = pool.map((p) => ({
+  const items = pool.map((p, idx) => ({
+    idx,
     parcel: p,
     center: getPolygonCenter(p.polygonMeters),
   }));
 
-  const assembleFromSeed = (seed: { parcel: NearbyParcelItem; center: { x: number; y: number } }) => {
-    const sorted = [...withCenter].sort((a, b) => {
-      const da =
-        (a.center.x - seed.center.x) ** 2 + (a.center.y - seed.center.y) ** 2;
-      const db =
-        (b.center.x - seed.center.x) ** 2 + (b.center.y - seed.center.y) ** 2;
-      return da - db;
-    });
-    const picked: NearbyParcelItem[] = [];
-    let accSqm = 0;
-    for (const item of sorted) {
-      picked.push(item.parcel);
-      accSqm += item.parcel.areaSqm;
-      if (accSqm >= targetSqm) break;
+  // 개발 가능 필지 간 실제 경계 연접 그래프 사전 구축 (도로·타 필지 건너뛴 비연접 차단)
+  const adj: number[][] = Array.from({ length: items.length }, () => []);
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      if (arePolygonsAdjacent(items[i].parcel.polygonMeters, items[j].parcel.polygonMeters)) {
+        adj[i].push(j);
+        adj[j].push(i);
+      }
     }
+  }
+
+  const assembleFromSeed = (seedIdx: number) => {
+    const seed = items[seedIdx];
+    const pickedIndices: number[] = [seedIdx];
+    const pickedSet = new Set<number>([seedIdx]);
+    let accSqm = seed.parcel.areaSqm;
+
+    while (accSqm < targetSqm) {
+      // 현재 합필된 덩어리와 경계가 맞닿아 있는 미선택 필지(frontier)만 후보로 허용
+      const frontierSet = new Set<number>();
+      for (const pIdx of pickedIndices) {
+        for (const nb of adj[pIdx]) {
+          if (!pickedSet.has(nb)) frontierSet.add(nb);
+        }
+      }
+      if (frontierSet.size === 0) break;
+
+      let bestNext = -1;
+      let bestDistSq = Infinity;
+      for (const candIdx of frontierSet) {
+        const c = items[candIdx].center;
+        const dSq = (c.x - seed.center.x) ** 2 + (c.y - seed.center.y) ** 2;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestNext = candIdx;
+        }
+      }
+
+      if (bestNext === -1) break;
+      pickedIndices.push(bestNext);
+      pickedSet.add(bestNext);
+      accSqm += items[bestNext].parcel.areaSqm;
+    }
+
+    const picked = pickedIndices.map((idx) => items[idx].parcel);
     return {
       pnuList: picked.map((p) => p.pnu),
       totalPyeong: Math.round(accSqm / 3.3058),
@@ -121,26 +155,27 @@ function buildRecommendedBundles(
   const usedSignatures = new Set<string>();
   const toSignature = (pnuList: string[]) => [...pnuList].sort().join(',');
 
-  // 추천 1: 대표 지번 최인접 핵심 구역
-  const byOrigin = [...withCenter].sort(
+  // 추천 1: 대표 지번 최인접 핵심 구역 (연접 필지만 확장)
+  const byOrigin = [...items].sort(
     (a, b) =>
       a.center.x * a.center.x +
       a.center.y * a.center.y -
       (b.center.x * b.center.x + b.center.y * b.center.y)
   );
   const seed1 = byOrigin[0];
-  const res1 = assembleFromSeed(seed1);
+  const res1 = assembleFromSeed(seed1.idx);
   usedSignatures.add(toSignature(res1.pnuList));
   bundles.push({
     rank: 1,
     keyword: '핵심 중심지',
-    summary: '대표 지번 바로 인접 · 개발 호재 및 도로·생활권 접근성 최우수',
+    summary: '대표 지번 기준 연접 필지 합필 · 도로·생활권 접근성 최우수',
     pnuList: res1.pnuList,
     totalPyeong: res1.totalPyeong,
   });
 
-  // 추천 2: 토지비 절감(저지가 우선) 또는 외곽 대안 블록
-  const nonSeed1 = withCenter.filter((w) => w.parcel.pnu !== seed1.parcel.pnu);
+  const nonSeed1 = items.filter((w) => w.parcel.pnu !== seed1.parcel.pnu);
+
+  // 추천 2: 토지비 절감(저지가 우선) 또는 외곽 대안 연접 블록
   if (nonSeed1.length > 0) {
     const withPrice = nonSeed1.filter(
       (w) => w.parcel.officialPricePerPyeongManwon != null && w.parcel.officialPricePerPyeongManwon > 0
@@ -159,7 +194,7 @@ function buildRecommendedBundles(
           });
 
     for (const cand of seed2Candidates) {
-      const res2 = assembleFromSeed(cand);
+      const res2 = assembleFromSeed(cand.idx);
       const sig = toSignature(res2.pnuList);
       if (!usedSignatures.has(sig)) {
         usedSignatures.add(sig);
@@ -168,8 +203,8 @@ function buildRecommendedBundles(
           rank: 2,
           keyword: hasPriceAdvantage ? '토지비 절감' : '대안 블록',
           summary: hasPriceAdvantage
-            ? '주변 대비 낮은 공시지가 · 초기 매입비 절감 및 사업 수익성 우수'
-            : '인접 대안 구역 · 1안과 분리된 블록으로 매입 협상 대안 확보',
+            ? '주변 대비 낮은 공시지가 연접 블록 · 초기 매입비 절감 우수'
+            : '1안과 분리된 인접 연접 블록 · 매입 협상 대안 확보',
           pnuList: res2.pnuList,
           totalPyeong: res2.totalPyeong,
         });
@@ -178,11 +213,11 @@ function buildRecommendedBundles(
     }
   }
 
-  // 추천 3: 대필지 위주 (필지 수·지주 수 최소화)
+  // 추천 3: 대필지 위주 연접 블록 (필지 수·지주 수 최소화)
   if (nonSeed1.length > 0) {
     const byLargest = [...nonSeed1].sort((a, b) => b.parcel.areaSqm - a.parcel.areaSqm);
     for (const cand of byLargest) {
-      const res3 = assembleFromSeed(cand);
+      const res3 = assembleFromSeed(cand.idx);
       const sig = toSignature(res3.pnuList);
       if (!usedSignatures.has(sig)) {
         usedSignatures.add(sig);
@@ -190,7 +225,7 @@ function buildRecommendedBundles(
         bundles.push({
           rank: nextRank,
           keyword: '대필지·매입수월',
-          summary: '대형 필지 위주 구성 · 소유주·필지 수 최소화로 토지 작업 유리',
+          summary: '대형 연접 필지 위주 구성 · 소유주·필지 수 최소화로 토지 작업 유리',
           pnuList: res3.pnuList,
           totalPyeong: res3.totalPyeong,
         });
@@ -455,6 +490,12 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     [nearbyParcels, selectedPnus]
   );
 
+  // 선택된 다필지가 모두 실제로 경계가 맞닿은 단일 연접 덩어리인지 검사
+  const isSelectionConnected = useMemo(
+    () => areParcelsConnected(selectedParcelObjects.map((p) => p.polygonMeters)),
+    [selectedParcelObjects]
+  );
+
   // 선택된 필지들이 있으면 합산 면적·폴리곤 사용, 없으면 기본 브이월드 폴리곤 사용
   const effectivePolygons = useMemo(() => {
     if (selectedParcelObjects.length > 0) {
@@ -598,7 +639,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         <div className="rounded-xl border border-emerald-200 bg-slate-50 p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-extrabold text-emerald-700">
-              추천 합필 부지 1~3안 (누르면 지도와 예상 수익이 바뀝니다)
+              추천 합필 부지 1~3안 (맞닿은 연접 필지만 추천 · 누르면 지도와 수익이 바뀝니다)
             </span>
             <span className="text-[11px] text-slate-500">
               목표 면적 {getAutoAssembleTargetPyeong(propertyType).toLocaleString('ko-KR')}평 기준
@@ -647,6 +688,13 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* 수동 터치 합필 시 떨어진(비연접) 필지가 포함된 경우 경고 */}
+      {selectedParcelObjects.length > 1 && !isSelectionConnected && (
+        <div className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
+          ⚠️ 선택된 필지 중 서로 떨어져 있는(비연접) 필지가 포함되어 있습니다. 실제 건축·개발은 도로·하천·타 필지로 끊기지 않고 경계가 맞닿은 연접 필지만 합필 가능합니다.
         </div>
       )}
 
