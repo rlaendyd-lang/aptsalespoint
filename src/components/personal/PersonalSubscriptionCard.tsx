@@ -4,9 +4,12 @@ import { useMemo } from 'react';
 import {
   Award,
   Baby,
+  Building2,
   CheckCircle2,
   Compass,
+  Landmark,
   MapPin,
+  ShieldCheck,
   Sparkles,
   Users,
 } from 'lucide-react';
@@ -62,15 +65,28 @@ export default function PersonalSubscriptionCard({
         </div>
 
         <div className="flex gap-2">
-          <div className="rounded-2xl border border-sky-200 bg-sky-50 px-3 py-2 text-center min-w-[92px]">
-            <span className="block text-[10px] font-bold text-sky-700">일반 가점</span>
-            <span className="text-lg font-black text-sky-800 tabular-nums">
-              {result.generalScore}
-              <span className="text-xs font-bold">/84</span>
+          {result.housingTrack === 'public' ? (
+            <div className="rounded-2xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-center min-w-[104px]">
+              <span className="block text-[10px] font-bold text-indigo-700">저축 납입총액</span>
+              <span className="text-base sm:text-lg font-black text-indigo-800 tabular-nums">
+                {(result.savingsTotalManwon / 10000 >= 1
+                  ? `${(result.savingsTotalManwon / 10000).toFixed(1)}천만`
+                  : `${result.savingsTotalManwon.toLocaleString('ko-KR')}만`)}
+              </span>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-sky-200 bg-sky-50 px-3 py-2 text-center min-w-[92px]">
+              <span className="block text-[10px] font-bold text-sky-700">민영 일반가점</span>
+              <span className="text-lg font-black text-sky-800 tabular-nums">
+                {result.generalScore}
+                <span className="text-xs font-bold">/84</span>
+              </span>
+            </div>
+          )}
+          <div className="rounded-2xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-center min-w-[96px]">
+            <span className="block text-[10px] font-bold text-indigo-700">
+              {result.housingTrack === 'public' ? '공공 다자녀' : '민영 다자녀'}
             </span>
-          </div>
-          <div className="rounded-2xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-center min-w-[92px]">
-            <span className="block text-[10px] font-bold text-indigo-700">다자녀 배점</span>
             <span className="text-lg font-black text-indigo-800 tabular-nums">
               {profile.minorChildrenCount >= 2 ? `${result.multiChildScore}` : '-'}
               {profile.minorChildrenCount >= 2 && (
@@ -79,6 +95,53 @@ export default function PersonalSubscriptionCard({
             </span>
           </div>
         </div>
+      </div>
+
+      {/* 0. 일반분양(민영주택) vs 공공분양(국민주택·뉴:홈) 공급 트랙 분리 선택 */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-2xl border border-sky-200 bg-sky-50/60 p-2">
+        <button
+          type="button"
+          onClick={() => updateField('housingTrack', 'private')}
+          className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left transition ${
+            result.housingTrack === 'private'
+              ? 'bg-sky-600 text-white shadow-sm'
+              : 'bg-white text-slate-700 hover:bg-sky-50 border border-slate-200/80'
+          }`}
+        >
+          <Building2 className="h-4 w-4 shrink-0" />
+          <div>
+            <div className="text-xs sm:text-sm font-extrabold">일반분양 (민영주택)</div>
+            <div
+              className={`text-[10px] ${
+                result.housingTrack === 'private' ? 'text-sky-100' : 'text-slate-500'
+              }`}
+            >
+              84점 가점제 · 다자녀/특공 소득제한 완화·추첨제
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => updateField('housingTrack', 'public')}
+          className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left transition ${
+            result.housingTrack === 'public'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'bg-white text-slate-700 hover:bg-indigo-50 border border-slate-200/80'
+          }`}
+        >
+          <Landmark className="h-4 w-4 shrink-0" />
+          <div>
+            <div className="text-xs sm:text-sm font-extrabold">공공분양 (국민주택 · 뉴:홈)</div>
+            <div
+              className={`text-[10px] ${
+                result.housingTrack === 'public' ? 'text-indigo-100' : 'text-slate-500'
+              }`}
+            >
+              저축 납입총액 순위 · 소득(120%)·자산 기준 엄격 적용
+            </div>
+          </div>
+        </button>
       </div>
 
       {/* 1. 내 정보 입력 컨트롤 */}
@@ -217,6 +280,25 @@ export default function PersonalSubscriptionCard({
               <option value={200}>160% 초과 (민영 특공 추첨제 30% 중심)</option>
             </select>
           </label>
+
+          {result.housingTrack === 'public' && (
+            <label className="space-y-1 text-xs font-bold text-indigo-800">
+              <span className="block">청약저축 납입인정총액 (공공 일반용)</span>
+              <select
+                value={profile.savingsTotalManwon ?? 1200}
+                onChange={(e) => updateField('savingsTotalManwon', Number(e.target.value))}
+                className="w-full rounded-xl border border-indigo-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
+              >
+                <option value={300}>300만 원 이하</option>
+                <option value={600}>600만 원 이상</option>
+                <option value={1000}>1,000만 원 이상</option>
+                <option value={1200}>1,200만 원 이상 (수도권 공공)</option>
+                <option value={1500}>1,500만 원 이상</option>
+                <option value={1800}>1,800만 원 이상 (서울·핵심지)</option>
+                <option value={2400}>2,400만 원 이상 (최상위권)</option>
+              </select>
+            </label>
+          )}
         </div>
 
         {/* 주요 가점/특공 토글 칩 */}
@@ -261,6 +343,25 @@ export default function PersonalSubscriptionCard({
             <Users className="h-3.5 w-3.5" />
             만 65세+ 노부모 3년 이상 부양
           </button>
+
+          {result.housingTrack === 'public' && (
+            <button
+              type="button"
+              onClick={() =>
+                updateField('meetsPublicAssetLimit', !(profile.meetsPublicAssetLimit ?? true))
+              }
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                profile.meetsPublicAssetLimit ?? true
+                  ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
+                  : 'border-rose-300 bg-rose-50 text-rose-700'
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {(profile.meetsPublicAssetLimit ?? true)
+                ? '공공 자산기준 충족 (부동산 2.15억·차량 3,708만↓)'
+                : '공공 자산기준 초과 (지원 제한)'}
+            </button>
+          )}
         </div>
       </div>
 
