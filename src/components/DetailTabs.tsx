@@ -155,7 +155,8 @@ export default function DetailTabs({ data }: DetailTabsProps) {
       : '내역 없음';
 
   const landZoneDisplay =
-    data.officialData?.vworldLandInfo?.landUseZones?.[0] || '상세지번 필요';
+    data.officialData?.vworldLandInfo?.landUseZones?.[0] ||
+    (data.lotAddress?.trim() ? '위성·지적도 탭 확인' : '상세지번 입력 시 표시');
 
   return (
     <section className="space-y-3">
@@ -768,7 +769,7 @@ export default function DetailTabs({ data }: DetailTabsProps) {
           {data.officialData?.deterministicNotes &&
             data.officialData.deterministicNotes.length > 0 && (
               <AccordionCard
-                title="공식 수치 고정 채점 반영 내역"
+                title="공공데이터 기반 가·감점 내역"
                 badge={`${data.officialData.deterministicNotes.length}항목`}
                 badgeTone="emerald"
                 icon={<Layers className="h-4 w-4 text-emerald-600 shrink-0" />}
@@ -1124,7 +1125,7 @@ export default function DetailTabs({ data }: DetailTabsProps) {
           </AccordionCard>
 
           <AccordionCard
-            title="스트레스 DSR 수분양자 한도 계산기"
+            title="스트레스 DSR 대출 한도 계산"
             badge="연소득·신용대출 연동"
             badgeTone="sky"
             icon={<Lightbulb className="h-4 w-4 text-sky-600 shrink-0" />}

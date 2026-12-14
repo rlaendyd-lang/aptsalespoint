@@ -50,6 +50,7 @@ export default function MyManagementTab({
   const [sharingRegion, setSharingRegion] = useState<string | null>(null);
   const [shareToast, setShareToast] = useState<string | null>(null);
   const [snapshotSavedMsg, setSnapshotSavedMsg] = useState(false);
+  const [savedMemoRegion, setSavedMemoRegion] = useState<string | null>(null);
 
   // localStorage에서 현장 메모 복원
   useEffect(() => {
@@ -353,7 +354,7 @@ export default function MyManagementTab({
                             >
                               <path d="M12 3C6.48 3 2 6.48 2 10.76c0 2.75 1.83 5.17 4.59 6.53l-.96 3.55c-.08.3.26.54.52.37l4.23-2.8c.53.07 1.07.11 1.62.11 5.52 0 10-3.48 10-7.76C22 6.48 17.52 3 12 3z" />
                             </svg>
-                            <span>카톡 공유 (PDF)</span>
+                            <span>공유 · PDF 내보내기</span>
                           </>
                         )}
                       </button>
@@ -362,15 +363,26 @@ export default function MyManagementTab({
 
                   {/* 현장 메모 토글 & 1줄 입력 */}
                   {isMemoOpen ? (
-                    <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5">
-                      <NotebookPen className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 shadow-sm">
+                      <NotebookPen className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                       <input
                         type="text"
+                        autoFocus
                         value={memoVal}
                         onChange={(e) => handleMemoChange(region, e.target.value)}
                         placeholder="현장 메모 입력 (예: 역세권 도보 5분, 토지 매입가 협의중)"
                         className="flex-1 min-w-0 bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none"
                       />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSavedMemoRegion(region);
+                          window.setTimeout(() => setSavedMemoRegion(null), 2000);
+                        }}
+                        className="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-extrabold text-white hover:bg-emerald-500"
+                      >
+                        {savedMemoRegion === region ? '저장됨!' : '저장'}
+                      </button>
                     </div>
                   ) : (
                     <button

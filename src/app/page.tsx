@@ -323,9 +323,14 @@ export default function HomePage() {
       };
       const cleanRegion = region.trim();
       if (!cleanRegion) return;
+      const lastDongToken = cleanRegion.split(/\s+/).pop() || '';
+      let cleanLotAddress = lotAddress.trim();
+      if (lastDongToken && cleanLotAddress.startsWith(`${lastDongToken} `)) {
+        cleanLotAddress = cleanLotAddress.slice(lastDongToken.length).trim();
+      }
 
-      const baseKey = lotAddress.trim()
-        ? `${cleanRegion}__${lotAddress.trim()}`
+      const baseKey = cleanLotAddress
+        ? `${cleanRegion}__${cleanLotAddress}`
         : cleanRegion;
       const cacheKey = activeType === 'apt_large' ? baseKey : `${activeType}::${baseKey}`;
 
@@ -353,7 +358,7 @@ export default function HomePage() {
               setTargetPrice84(mergedCached.priceBenchmark.defaultTargetPrice84);
               setWeights(DEFAULT_WEIGHTS);
               setProjectOptions(DEFAULT_PROJECT_OPTIONS);
-              setQuickLotInput(lotAddress.trim());
+              setQuickLotInput(cleanLotAddress);
               if (!keepChapter) setActiveChapter(1);
               upsertDailySnapshot(mergedCached);
               setErrorMessage(null);
@@ -376,7 +381,7 @@ export default function HomePage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             region: cleanRegion,
-            lotAddress: lotAddress.trim() || undefined,
+            lotAddress: cleanLotAddress || undefined,
             forceRefresh,
             propertyType: activeType,
           }),
@@ -461,7 +466,7 @@ export default function HomePage() {
         setLastFailedQuery({
           region: cleanRegion,
           forceRefresh,
-          lotAddress,
+          lotAddress: cleanLotAddress,
           propertyType: activeType,
         });
       } finally {
@@ -865,7 +870,7 @@ export default function HomePage() {
             {activeChapter === 1 && currentData && (
               <ScoreOverviewCard
                 data={currentData}
-                simulatedTotal={simulation.totalScore}
+                simulatedTotal={isSimulated ? simulation.totalScore : simulationBase.scores.totalScore}
                 adjustedPriceSupplyScore={simulation.adjustedPriceSupplyScore}
                 weightedBreakdown={simulation.weightedBreakdown}
                 isSimulated={isSimulated}
@@ -1005,7 +1010,11 @@ export default function HomePage() {
                 dailySnapshotsMap={dailySnapshotsMap}
                 onTogglePin={handleTogglePin}
                 onSelectRegion={(region) => {
-                  handleSearch(region, false, '');
+                  const targetLot =
+                    currentData?.region === region
+                      ? currentData.lotAddress || ''
+                      : analysisCacheMap[region]?.lotAddress || '';
+                  handleSearch(region, false, targetLot);
                   handleSelectChapter(1);
                 }}
                 onRecordTodaySnapshot={handleRecordTodaySnapshot}

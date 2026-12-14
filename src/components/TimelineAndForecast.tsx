@@ -134,7 +134,7 @@ export default function TimelineAndForecast({ data }: TimelineAndForecastProps) 
             <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
             <XAxis
               dataKey="label"
-              interval={3}
+              interval={5}
               padding={{ left: 10, right: 16 }}
               tick={{ fill: '#475569', fontSize: 10 }}
             />

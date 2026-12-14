@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { NearbyParcelItem } from '@/app/api/nearby-parcels/route';
 import { parseEncryptedResponse } from '@/lib/payloadCipher';
-import { fetchNearbyParcelsJsonp, geocodeVWorldJsonp } from '@/lib/vworldClientJsonp';
+import { fetchNearbyParcelsJsonp, fetchParcelAtPointJsonp, geocodeVWorldJsonp } from '@/lib/vworldClientJsonp';
 import {
   calculateProjectFeasibility,
   getDefaultBuildCostPerPyeong,
@@ -275,18 +275,20 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
   const [isLoadingNearby, setIsLoadingNearby] = useState<boolean>(false);
   const [massingViewMode, setMassingViewMode] = useState<'2d' | '3d'>('2d');
   const [isStressDetailOpen, setIsStressDetailOpen] = useState<boolean>(false);
+  const [fallbackZones, setFallbackZones] = useState<string[]>([]);
+  const [isManualLandPrice, setIsManualLandPrice] = useState<boolean>(false);
+  const [copiedJibun, setCopiedJibun] = useState<boolean>(false);
 
-  // 사업수지 계산기 입력값 (유형별 현실 단가 자동 매핑)
-  const defaultLandPerPyeong =
-    data.officialData?.landAvgPerPyeongManwon ||
-    (vworld?.officialLandPricePerPyeongManwon
-      ? Math.round(vworld.officialLandPricePerPyeongManwon * 2.5)
-      : 350);
-
+  // 사업수지 계산기 입력값 (유형별·시세별 현실 단가 자동 매핑, 더미 350만/평 제거)
   const aptSalePerPyeong = Math.max(
     800,
     Math.round((data.priceBenchmark?.defaultTargetPrice84 || 45000) / 34)
   );
+  const defaultLandPerPyeong =
+    data.officialData?.landAvgPerPyeongManwon ||
+    (vworld?.officialLandPricePerPyeongManwon
+      ? Math.round(vworld.officialLandPricePerPyeongManwon * 1.35)
+      : Math.max(400, Math.round(aptSalePerPyeong * 0.42)));
   const defaultSalePerPyeong =
     propertyType === 'factory_warehouse'
       ? Math.max(680, Math.round(defaultLandPerPyeong * 0.45 + 620))
@@ -397,6 +399,8 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     setIsManualParking(false);
     setParkingParam(calculateAutoParkingSpec(data.region, propertyType, 'balanced').value);
     setLandPerPyeong(defaultLandPerPyeong);
+    setIsManualLandPrice(false);
+    setFallbackZones([]);
     setSalePerPyeong(defaultSalePerPyeong);
     setBuildCostPerPyeong(getDefaultBuildCostPerPyeong(propertyType));
   }, [data.region, data.lotAddress, propertyType, defaultLandPerPyeong, defaultSalePerPyeong]);
@@ -432,10 +436,11 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
 
         let list = json.parcels || [];
 
+        let targetLat = vworld?.lat;
+        let targetLng = vworld?.lng;
+
         // 서버(해외 리전 등)에서 브이월드 호출에 실패한 경우 브라우저 JSONP로 직접 조회
         if (list.length === 0 && json.fallbackKey) {
-          let targetLat = vworld?.lat;
-          let targetLng = vworld?.lng;
           if (!targetLat || !targetLng) {
             const geo = await geocodeVWorldJsonp(json.fallbackKey, data.region, data.lotAddress);
             if (geo) {
@@ -445,6 +450,25 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           }
           if (targetLat && targetLng) {
             list = await fetchNearbyParcelsJsonp(json.fallbackKey, targetLat, targetLng, needWide);
+          }
+        }
+
+        // 서버에서 용도지역을 못 받아온 경우 브라우저 JSONP로 실제 용도지역 보완
+        if (
+          (!vworld?.landUseZones || vworld.landUseZones.length === 0) &&
+          json.fallbackKey &&
+          targetLat &&
+          targetLng
+        ) {
+          const pointRes = await fetchParcelAtPointJsonp(
+            json.fallbackKey,
+            targetLat,
+            targetLng,
+            targetLat,
+            targetLng
+          ).catch(() => null);
+          if (!cancelled && pointRes?.landUseZones?.length) {
+            setFallbackZones(pointRes.landUseZones);
           }
         }
 
@@ -490,6 +514,25 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     [nearbyParcels, selectedPnus]
   );
 
+  // 선택된 필지들의 평균 공시지가가 확보되면 사용자가 직접 수정하지 않은 경우 현실 토지비(공시지가×1.35)로 자동 동기화
+  useEffect(() => {
+    if (isManualLandPrice) return;
+    const priced = selectedParcelObjects.filter(
+      (p) => typeof p.officialPricePerPyeongManwon === 'number' && p.officialPricePerPyeongManwon > 0
+    );
+    if (priced.length === 0) return;
+    const totalArea = priced.reduce((acc, p) => acc + p.areaSqm, 0);
+    const weightedAvg =
+      totalArea > 0
+        ? priced.reduce((acc, p) => acc + (p.officialPricePerPyeongManwon || 0) * p.areaSqm, 0) /
+          totalArea
+        : priced.reduce((acc, p) => acc + (p.officialPricePerPyeongManwon || 0), 0) /
+          priced.length;
+    if (weightedAvg > 0) {
+      setLandPerPyeong(Math.round(weightedAvg * 1.35));
+    }
+  }, [selectedParcelObjects, isManualLandPrice]);
+
   // 선택된 다필지가 모두 실제로 경계가 맞닿은 단일 연접 덩어리인지 검사
   const isSelectionConnected = useMemo(
     () => areParcelsConnected(selectedParcelObjects.map((p) => p.polygonMeters)),
@@ -516,7 +559,10 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
       buildMassingSimulation({
         propertyType,
         regionName: data.region,
-        landUseZones: vworld?.landUseZones || [],
+        landUseZones:
+          vworld?.landUseZones && vworld.landUseZones.length > 0
+            ? vworld.landUseZones
+            : fallbackZones,
         realPolygon: vworld?.parcelPolygonMeters,
         realPolygons: effectivePolygons,
         realAreaSqm: effectiveAreaSqm,
@@ -524,7 +570,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         donationRatePercent: donationRate,
         parkingParamOverride: parkingParam,
       }),
-    [propertyType, vworld, effectivePolygons, effectiveAreaSqm, customPyeong, donationRate, parkingParam]
+    [propertyType, vworld, fallbackZones, effectivePolygons, effectiveAreaSqm, customPyeong, donationRate, parkingParam]
   );
 
   const feasibility = useMemo(
@@ -879,10 +925,16 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                     .map((p) => p.jibun)
                     .join(', ')}`;
                   navigator.clipboard?.writeText(fullAddressList);
+                  setCopiedJibun(true);
+                  window.setTimeout(() => setCopiedJibun(false), 2500);
                 }}
-                className="min-h-[34px] rounded-lg border border-cyan-500/40 bg-cyan-950/60 px-2.5 py-1 text-[11px] font-bold text-cyan-200 hover:bg-cyan-900/80"
+                className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                  copiedJibun
+                    ? 'border-emerald-400 bg-emerald-600 text-white'
+                    : 'border-cyan-500/40 bg-cyan-950/60 text-cyan-200 hover:bg-cyan-900/80'
+                }`}
               >
-                합필 지번 주소 전체 복사
+                {copiedJibun ? '✓ 복사됨! (클립보드 저장)' : '합필 지번 주소 전체 복사'}
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1164,6 +1216,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
               value={landPerPyeong === 0 ? '' : String(landPerPyeong)}
               onChange={(e) => {
                 const digits = e.target.value.replace(/[^0-9]/g, '');
+                setIsManualLandPrice(true);
                 setLandPerPyeong(digits ? Number(digits) : 0);
               }}
               className="w-full min-h-[40px] rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-bold text-slate-900 tabular-nums"

@@ -761,10 +761,20 @@ export default function DiscoMapExplorer({
                   <button
                     type="button"
                     onClick={() => {
-                      const rawAddr = selectedParcel.jibun || selectedParcel.addr;
-                      const cleanLot = rawAddr.startsWith(data.region)
+                      const rawAddr = (selectedParcel.jibun || selectedParcel.addr || '').trim();
+                      // 1) 앞에 붙은 시/도·구/군·읍/면/동 이름 제거 (동명 중복 방지)
+                      const regionTokens = data.region.trim().split(/\s+/);
+                      const lastDong = regionTokens[regionTokens.length - 1] || '';
+                      let cleanLot = rawAddr.startsWith(data.region)
                         ? rawAddr.slice(data.region.length).trim()
                         : rawAddr;
+                      if (lastDong && cleanLot.startsWith(lastDong)) {
+                        cleanLot = cleanLot.slice(lastDong.length).trim();
+                      }
+                      // 2) 브이월드 지적도 지번 끝의 지목 한글 1글자 제거 (예: '12대' -> '12', '285전' -> '285')
+                      cleanLot = cleanLot
+                        .replace(/[대전답과목임광염공장학철도제천구유양수체사종묘잡]$/, '')
+                        .trim();
                       onSelectLotForAnalysis(cleanLot || selectedParcel.jibun || selectedParcel.addr);
                     }}
                     className="min-h-[36px] inline-flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1 text-[11px] font-extrabold text-white transition shadow-sm"

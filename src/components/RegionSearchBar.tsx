@@ -283,9 +283,9 @@ export default function RegionSearchBar({
         )}
       </form>
 
-      {/* 빠른 액션 + 지번 토글 통합 1줄 컴팩트 바 (모바일 스택 압축) */}
+      {/* 빠른 액션 + 지번 토글 통합 컴팩트 바 (모바일에서도 모든 버튼이 잘리지 않도록 wrap 허용) */}
       <div className="relative">
-        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5 pr-6">
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
           <button
             type="button"
             onClick={() => setIsLotOpen((prev) => !prev)}
@@ -348,7 +348,6 @@ export default function RegionSearchBar({
             <span>점수 기준</span>
           </button>
         </div>
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-white to-transparent" />
       </div>
 
       {/* 자주 보는 관심 지역 칩 (모바일은 하단 관심지역 탭으로 통합해 상단 높이 압축, sm 이상에서만 노출) */}

@@ -317,8 +317,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(result);
   } catch {
     return NextResponse.json(
-      { found: false, error: '필지 조회 중 일시적인 오류가 발생했습니다.' },
-      { status: 500 }
+      { found: false, timeout: true, error: '필지 조회 지연으로 브라우저 직접 조회로 전환합니다.' },
+      { status: 200 }
     );
   }
 }

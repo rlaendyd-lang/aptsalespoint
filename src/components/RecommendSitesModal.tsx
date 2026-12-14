@@ -935,7 +935,7 @@ export default function RecommendSitesModal({
               <Sparkles className={`h-5 w-5 ${isLoading ? 'animate-spin' : ''}`} />
               <span>
                 {isLoading
-                  ? '유망 후보지 5곳을 실시간 찾는 중...'
+                  ? '전국 공공데이터 조회 · AI 정밀 채점 중... (약 20~35초 소요)'
                   : '유망 개발 후보지 5곳 추천받기'}
               </span>
             </button>
@@ -974,7 +974,7 @@ export default function RecommendSitesModal({
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="rounded-lg bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700">
+                          <span className="shrink-0 whitespace-nowrap rounded-lg bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700">
                             후보 {idx + 1}
                           </span>
                           <h3 className="text-lg font-extrabold text-slate-900">

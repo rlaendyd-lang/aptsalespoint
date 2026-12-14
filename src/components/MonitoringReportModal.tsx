@@ -150,7 +150,7 @@ export default function MonitoringReportModal({
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-bold text-slate-800">
-                관심 사업지 선택 ({pinnedRegions.length}개 · × 누르면 삭제)
+                관심 사업지 선택 ({pinnedRegions.length}개 · 휴지통 아이콘 누르면 삭제)
               </span>
               <button
                 type="button"
