@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import type LType from 'leaflet';
 import type { ParcelAtPointResult } from '@/app/api/parcel-at-point/route';
+import { parseEncryptedResponse } from '@/lib/payloadCipher';
+import { geocodeVWorldJsonp } from '@/lib/vworldClientJsonp';
 import type { RegionAnalysisResult } from '@/types/analysis';
 
 interface DiscoMapExplorerProps {
@@ -72,15 +74,66 @@ export default function DiscoMapExplorer({
   const [selectedParcel, setSelectedParcel] = useState<ParcelAtPointResult | null>(null);
   const [clickHintMsg, setClickHintMsg] = useState<string | null>(null);
   const [hasTileError, setHasTileError] = useState(false);
+  const [vworldClientConfig, setVworldClientConfig] = useState<{
+    key: string;
+    domain: string;
+  } | null>(null);
+  const [geocodedCenter, setGeocodedCenter] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(null);
 
   const vworldInfo = data.officialData?.vworldLandInfo;
-  const centerLat = vworldInfo?.lat ?? 37.0435;
-  const centerLng = vworldInfo?.lng ?? 127.1525;
+  const centerLat = vworldInfo?.lat ?? geocodedCenter?.lat ?? 37.0435;
+  const centerLng = vworldInfo?.lng ?? geocodedCenter?.lng ?? 127.1525;
   // map.on('click') 마운트 1회 클로저에서 최신 기준 좌표를 참조하기 위한 ref 동기화
   const centerRef = useRef({ lat: centerLat, lng: centerLng });
   useEffect(() => {
     centerRef.current = { lat: centerLat, lng: centerLng };
   }, [centerLat, centerLng]);
+
+  // Vercel 등에서 서버 브이월드 연동이 타임아웃될 경우 브라우저 직접 JSONP 지오코딩 & 직접 WMS용 키 확보
+  useEffect(() => {
+    let cancelled = false;
+    setGeocodedCenter(null);
+
+    (async () => {
+      try {
+        let cfg = vworldClientConfig;
+        if (!cfg) {
+          const res = await fetch('/api/nearby-parcels');
+          if (res.ok) {
+            const rawJson = await res.json();
+            const parsed = await parseEncryptedResponse<{
+              fallbackKey?: string;
+              vworldDomain?: string;
+            }>(rawJson);
+            if (parsed.fallbackKey) {
+              cfg = {
+                key: parsed.fallbackKey,
+                domain: parsed.vworldDomain || window.location.origin,
+              };
+              if (!cancelled) setVworldClientConfig(cfg);
+            }
+          }
+        }
+
+        if (cancelled || !cfg?.key) return;
+        if (!vworldInfo?.lat || !vworldInfo?.lng) {
+          const geo = await geocodeVWorldJsonp(cfg.key, data.region, data.lotAddress);
+          if (!cancelled && geo) {
+            setGeocodedCenter({ lat: geo.lat, lng: geo.lng });
+          }
+        }
+      } catch {
+        // 폴백 지오코딩 실패 시 기존 좌표 유지
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [data.region, data.lotAddress, vworldInfo?.lat, vworldInfo?.lng, vworldClientConfig]);
 
   // Leaflet 지도 초기화 및 클릭 이벤트 바인딩
   useEffect(() => {
@@ -258,7 +311,7 @@ export default function DiscoMapExplorer({
     const highlight = highlightLayerRef.current;
     if (!map || !L || !baseParcelLayer || !highlight) return;
 
-    map.setView([centerLat, centerLng], vworldInfo ? 17 : 14);
+    map.setView([centerLat, centerLng], vworldInfo || geocodedCenter ? 17 : 14);
     baseParcelLayer.clearLayers();
     highlight.clearLayers();
     setSelectedParcel(null);
@@ -293,7 +346,54 @@ export default function DiscoMapExplorer({
         }).addTo(baseParcelLayer);
       }
     }
-  }, [mapReady, centerLat, centerLng, data.region, vworldInfo]);
+  }, [mapReady, centerLat, centerLng, data.region, vworldInfo, geocodedCenter]);
+
+  // 브라우저 직접 WMS 키가 확보되면 지적선·용도지역도를 브이월드 직접 WMS(클라이언트 IP)로 전환해 서버 504 우회
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const L = leafletRef.current;
+    const layers = baseLayersRef.current;
+    if (!map || !L || !layers || !mapReady || !vworldClientConfig?.key) return;
+
+    const commonOpts = {
+      format: 'image/png',
+      transparent: true,
+      version: '1.3.0',
+      maxZoom: 19,
+      KEY: vworldClientConfig.key,
+      DOMAIN: vworldClientConfig.domain,
+    };
+
+    const nextCadastral = L.tileLayer.wms(
+      'https://api.vworld.kr/req/wms',
+      {
+        ...commonOpts,
+        layers: 'lp_pa_cbnd_bubun,lp_pa_cbnd_bonbun',
+        opacity: 0.88,
+        zIndex: 450,
+      } as LType.WMSOptions
+    );
+
+    const nextZoning = L.tileLayer.wms(
+      'https://api.vworld.kr/req/wms',
+      {
+        ...commonOpts,
+        layers: 'lt_c_uq111',
+        opacity: 0.48,
+        zIndex: 400,
+      } as LType.WMSOptions
+    );
+
+    if (map.hasLayer(layers.cadastral)) map.removeLayer(layers.cadastral);
+    if (map.hasLayer(layers.zoning)) map.removeLayer(layers.zoning);
+
+    layers.cadastral = nextCadastral;
+    layers.zoning = nextZoning;
+
+    if (showCadastral) nextCadastral.addTo(map);
+    if (showZoning) nextZoning.addTo(map);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, vworldClientConfig]);
 
   // 지도 모드(위성/일반) 및 지적도·용도지역 오버레이 토글
   useEffect(() => {

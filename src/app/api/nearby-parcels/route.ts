@@ -63,8 +63,9 @@ export async function GET(request: NextRequest) {
   const lat = latStr ? Number(latStr) : NaN;
   const lng = lngStr ? Number(lngStr) : NaN;
 
+  const domain = process.env.VWORLD_DOMAIN?.trim() || DEFAULT_DOMAIN;
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    return NextResponse.json(encryptPayload({ parcels: [], fallbackKey: apiKey }));
+    return NextResponse.json(encryptPayload({ parcels: [], fallbackKey: apiKey, vworldDomain: domain }));
   }
 
   try {
@@ -76,7 +77,6 @@ export async function GET(request: NextRequest) {
       lng + dLng
     ).toFixed(6)},${(lat + dLat).toFixed(6)})`;
 
-    const domain = process.env.VWORLD_DOMAIN?.trim() || DEFAULT_DOMAIN;
     const params = new URLSearchParams({
       service: 'data',
       request: 'GetFeature',
@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
     });
 
     if (!res.ok) {
-      return NextResponse.json(encryptPayload({ parcels: [], fallbackKey: apiKey }));
+      return NextResponse.json(encryptPayload({ parcels: [], fallbackKey: apiKey, vworldDomain: domain }));
     }
 
     const json = (await res.json()) as {
@@ -178,10 +178,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       encryptPayload({
         parcels,
-        fallbackKey: parcels.length === 0 ? apiKey : undefined,
+        fallbackKey: apiKey,
+        vworldDomain: domain,
       })
     );
   } catch {
-    return NextResponse.json(encryptPayload({ parcels: [], fallbackKey: apiKey }));
+    return NextResponse.json(encryptPayload({ parcels: [], fallbackKey: apiKey, vworldDomain: domain }));
   }
 }
