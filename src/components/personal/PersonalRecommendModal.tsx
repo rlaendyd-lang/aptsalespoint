@@ -38,15 +38,19 @@ interface PersonalRecommendModalProps {
 }
 
 const AREA_SCOPES = [
-  '전국',
-  '수도권 남부 (용인·평택·안성·화성)',
+  '서울 전체 (25개 자치구)',
+  '서울 강남·서초·송파·강동',
+  '서울 마포·용산·성동·광진·중구',
+  '서울 영등포·양천·강서·구로·관악',
+  '서울 노원·도봉·성북·은평·동대문',
+  '수도권 남부 (판교·분당·용인·수원·동탄·평택)',
   '수도권 북부·서부 (파주·고양·김포·인천)',
   '충청권 (아산·천안·청주·대전·세종)',
   '부산·울산·경남',
   '대구·경북',
   '호남권 (광주·전남·전북)',
-  '강원권',
-  '제주권',
+  '강원·제주권',
+  '전국',
 ];
 
 const PERSONAL_CONDITIONS = [
@@ -68,7 +72,7 @@ export default function PersonalRecommendModal({
   onClose,
   onSelectRegion,
 }: PersonalRecommendModalProps) {
-  const [areaScope, setAreaScope] = useState(AREA_SCOPES[1]);
+  const [areaScope, setAreaScope] = useState(AREA_SCOPES[0]);
   const [condition, setCondition] = useState(PERSONAL_CONDITIONS[0]);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -101,6 +105,7 @@ export default function PersonalRecommendModal({
             ? `${condition} (${subscriptionFocusHint})`
             : condition,
           propertyType: activeLifestyle.mappedPropertyType,
+          userMode: 'personal',
           excludeRegions: nextExcluded,
         }),
       });

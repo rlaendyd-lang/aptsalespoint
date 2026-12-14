@@ -154,19 +154,24 @@ export async function POST(request: NextRequest) {
       focus?: string;
       forceRefresh?: boolean;
       propertyType?: PropertyType;
+      userMode?: 'personal' | 'pro';
       excludedRegions?: string[];
+      excludeRegions?: string[];
     };
 
+    const userMode: 'personal' | 'pro' = body.userMode === 'personal' ? 'personal' : 'pro';
+    const isPersonalMode = userMode === 'personal';
     const propertyType: PropertyType = body.propertyType || 'apt_large';
     const propMeta = getPropertyTypeMeta(propertyType);
     const areaScope = body.areaScope || '전국';
     const focus = body.focus || '산단·교통망 수혜 및 공급 공백 저평가 지역';
-    const excludedRegions = Array.isArray(body.excludedRegions)
-      ? body.excludedRegions
+    const rawExcluded = body.excludedRegions ?? body.excludeRegions;
+    const excludedRegions = Array.isArray(rawExcluded)
+      ? rawExcluded
           .filter((r: unknown): r is string => typeof r === 'string' && r.trim().length > 0)
           .slice(0, 30)
       : [];
-    const cacheKey = `${propertyType}__${areaScope}__${focus}`;
+    const cacheKey = `${userMode}__${propertyType}__${areaScope}__${focus}`;
 
     if (!body.forceRefresh && excludedRegions.length === 0) {
       const cached = recommendMemoryCache.get(cacheKey);
@@ -206,16 +211,23 @@ export async function POST(request: NextRequest) {
 - 분산에너지 특별법 전력계통영향평가 통과 가능성(변전소·송전망 여유, 비수도권 전력 특구 또는 산단)과 공업용수·통신망 확보가 검증된 곳만 선정하세요.`
       : '';
 
-    const exclusionRuleBlock = `
+    const exclusionRuleBlock = isPersonalMode
+      ? `
+[개인 실거주·내집마련 추천 기준 (필수)]
+1. 실제 개인이 아파트·오피스텔·빌라·단독주택으로 매수하거나 전월세로 거주할 수 있는 실거주 유망 동네(서울 25개 자치구 기성 시가지·역세권·학군지·신축/재건축 예정 단지 일대 포함)를 추천하세요.
+2. '미개발 농지·임야'가 아니라 교통·학군·예체능·생활편의·전세안전·향후 교통/정비 호재가 검증된 동네(예: 시·구·동 단위 + 대표 주거권역)를 선정하세요.
+3. 깡통전세 위험이 크거나 악성 미분양이 극심한 지역, 그린벨트·산단 내부 등 거주 부적합 구역은 제외하세요.`
+      : `
 [절대 제외 필터 — 아래 3가지에 하나라도 해당하면 무조건 후보에서 제외하세요 (필수)]
 1. 현재 누군가 개발 중인 땅 제외: 이미 착공·분양 중이거나 인허가·사업시행인가·시공사 선정이 완료된 부지, 기존 아파트·빌딩이 밀집한 기성 시가지 제외.
 2. 이미 개발 예정이 확정된 땅 제외: LH·GH 등 공공택지 지구 지정 완료, 도시개발사업 조합/시행사 지정 완료, 재개발·재건축·지역주택조합 추진위/조합 설립 완료 부지 제외. (단, 광역철도·도로·산단 호재 주변의 아직 시행자가 없는 순수 미개발 유휴지/농지/임야·저이용 토지만 추천)
 3. 법령상 개발할 수 없는 땅 제외: 개발제한구역(그린벨트), 상수원보호구역, 군사기지 및 군사시설보호구역, 보전산지·공익용산지, 농업진흥지역(절대농지), 자연공원·생태경관보전지역, 문화재보호구역 제외.`;
 
-    const scaleInstruction =
-      propertyType === 'apt_large'
-        ? '5. 반드시 1,000세대 이상 대단지(1.5만~2만평+) 가용지 일대 선정 + 토지이음 조회용 중심 대표 지번(representativeLot) 제시.'
-        : `5. 반드시 "${propMeta.label}" 개발·투자에 적합한 가용 입지 일대 선정 + 토지이음 조회용 중심 대표 지번(representativeLot) 제시.`;
+    const scaleInstruction = isPersonalMode
+      ? `5. 반드시 "${areaScope}" 내 실거주·청약·내집마련 수요가 탄탄한 동네를 선정하고, 지도 조회용 대표 지번(representativeLot)을 제시하세요.`
+      : propertyType === 'apt_large'
+      ? '5. 반드시 1,000세대 이상 대단지(1.5만~2만평+) 가용지 일대 선정 + 토지이음 조회용 중심 대표 지번(representativeLot) 제시.'
+      : `5. 반드시 "${propMeta.label}" 개발·투자에 적합한 가용 입지 일대 선정 + 토지이음 조회용 중심 대표 지번(representativeLot) 제시.`;
 
     const excludeRegionsBlock =
       excludedRegions.length > 0
@@ -223,7 +235,31 @@ export async function POST(request: NextRequest) {
         : '';
 
     const ai = new GoogleGenAI({ apiKey });
-    const prompt = `당신은 대한민국 부동산 개발·토지 투자·분양성 전문 애널리스트입니다.
+    const prompt = isPersonalMode
+      ? `당신은 대한민국 실거주·내집마련·학군·전월세 전문 애널리스트입니다.
+대상 주거 유형: "${propMeta.label}"
+대상 권역: "${areaScope}"
+선택 조건: "${focus}"
+${pulseNote}
+${exclusionRuleBlock}
+${excludeRegionsBlock}
+
+${histBenchmarks}
+
+${getCurrentPolicyPromptBlock()}
+
+Google Search와 위 [실제 청약홈 2020~2026 과거 이력 데이터]를 바탕으로, "${areaScope}" 내에서 개인 실거주자·내집마련 수요자에게 현재 가격·생활·학군 대비 가성비가 좋거나 향후 5~10년 교통·정비·생활인프라 개선으로 살기 좋아질 **유망 주거 동네 8곳**을 추천하세요.
+
+[핵심 기준 — 실제 백데이터(13,728건 통계상 80점 이상은 상위 3.6%만 해당) 기반 보수적 채점]
+1. currentScore: 현재 "${propMeta.label}" 실거주·가격·입지 기준 보수적 점수 (45~72점대).
+2. futureScore5Y: 5년 뒤 교통·학군·생활인프라 개선 반영 보수적 예상 점수 (일반 유망지는 68~79점대, 확정 초대형 호재 충족 시에만 80~86점대).
+3. futureScore10Y: 10년 뒤 장기 도시계획·배후수요 정착 반영 보수적 예상 점수 (5년 뒤 대비 +3~+6점, 최대 90점대 초반).
+4. scoreJumpReason: 왜 살기 좋고 5~10년 뒤 가치가 오르는지 구체적 교통·학군·정비·수급 근거 (2문장 이내).
+5. developabilityCheck: 실거주 적합성 및 전세안전·규제 특이사항을 간결히 명시하세요.
+6. recommendedPrice84: 반드시 "${propMeta.label}"의 "${propMeta.recommendedPriceTitle}" 기준 실거래/시세 밴드를 제시하세요.
+7. localContacts (필수): 각 동네 인근 실제 영업 중인 공인중개사 사무소 연락처를 Google Search로 확인해 채우세요(확인되지 않으면 빈 문자열 "").
+${scaleInstruction}`
+      : `당신은 대한민국 부동산 개발·토지 투자·분양성 전문 애널리스트입니다.
 대상 부동산 유형: "${propMeta.label}"
 ${propMeta.rubricPrompt}
 대상 권역: "${areaScope}"
@@ -321,8 +357,8 @@ ${scaleInstruction}`;
           site.region
         ).catch(() => null);
 
-        // 브이월드 실데이터 기준 개발 불가 규제/용도지역에 걸리면 제외
-        if (vworld) {
+        // 기업·토지개발 모드에서는 브이월드 실데이터 기준 개발 불가 규제/용도지역에 걸리면 제외
+        if (!isPersonalMode && vworld) {
           const allZoneText = [
             ...(vworld.landUseZones || []),
             ...(vworld.regulatoryAlerts || []),
