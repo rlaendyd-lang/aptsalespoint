@@ -570,7 +570,7 @@ export default function HomePage() {
   );
 
   return (
-    <main className="min-h-screen bg-[#F4F6FA] text-slate-900 overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[calc(5.2rem+env(safe-area-inset-bottom))] sm:pb-10">
+    <main className="min-h-screen bg-[#F4F6FA] text-slate-900 overflow-x-hidden pt-[env(safe-area-inset-top)] pb-8 sm:pb-10">
       <div className="mx-auto max-w-3xl px-3 py-3 sm:p-4 space-y-3 sm:space-y-4">
         {/* ① 상단 지역 검색 & 즐겨찾기 바 */}
             <RegionSearchBar
@@ -754,16 +754,17 @@ export default function HomePage() {
           </section>
         ) : (
           <>
-            {/* 데스크톱용 5개 챕터 세그먼트 탭 (모바일은 하단 고정 탭바 사용) */}
+            {/* PC·모바일 통합 5개 챕터 리포트 탭 (검색·유형 바 바로 아래 배치로 연속된 분석 흐름 유지) */}
             <nav
               aria-label="분석 결과 챕터 이동"
-              className="hidden sm:block rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-[0_6px_24px_rgba(15,23,42,0.05)]"
+              className="sticky top-2 z-30 rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-md p-1 sm:p-1.5 shadow-[0_6px_24px_rgba(15,23,42,0.06)]"
             >
-              <div className="grid grid-cols-5 gap-1.5">
+              <div className="grid grid-cols-5 gap-1 sm:gap-1.5">
                 {[
                   {
                     id: 1 as const,
                     title: '요약 점수',
+                    mobileTitle: '요약',
                     sub: '종합 · 4대 영역',
                     icon: Gauge,
                     badgeCount: 0,
@@ -771,6 +772,7 @@ export default function HomePage() {
                   {
                     id: 2 as const,
                     title: '상세 근거',
+                    mobileTitle: '근거',
                     sub: '실거래 · 공고 · 전략',
                     icon: FileText,
                     badgeCount: 0,
@@ -778,6 +780,7 @@ export default function HomePage() {
                   {
                     id: 3 as const,
                     title: '20년 전망',
+                    mobileTitle: '전망',
                     sub: '과거10년 · 미래10년',
                     icon: CalendarClock,
                     badgeCount: 0,
@@ -785,6 +788,7 @@ export default function HomePage() {
                   {
                     id: 4 as const,
                     title: '지도 · 수지',
+                    mobileTitle: '지도·수지',
                     sub: '지적도 · 가설계 · 수익',
                     icon: Building2,
                     badgeCount: 0,
@@ -792,6 +796,7 @@ export default function HomePage() {
                   {
                     id: 5 as const,
                     title: '관심지역',
+                    mobileTitle: '관심',
                     sub: '저장 · 메모 · 보고서',
                     icon: Bookmark,
                     badgeCount: pinnedRegions.length,
@@ -799,21 +804,28 @@ export default function HomePage() {
                 ].map((ch) => {
                   const Icon = ch.icon;
                   const active = activeChapter === ch.id;
+                  const isTabDisabled = !currentData && ch.id >= 2 && ch.id <= 4;
                   return (
                     <button
                       key={ch.id}
                       type="button"
                       onClick={() => handleSelectChapter(ch.id)}
-                      className={`relative flex items-center gap-2 rounded-xl px-2.5 py-2.5 text-left transition ${
+                      className={`relative flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 rounded-xl px-1 py-2 sm:px-2.5 sm:py-2.5 text-center sm:text-left transition ${
                         active
                           ? 'bg-emerald-600 text-white shadow-sm'
+                          : isTabDisabled
+                          ? 'bg-slate-50/60 text-slate-400 opacity-60'
                           : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
                       <div className="relative shrink-0">
                         <Icon
                           className={`h-4 w-4 ${
-                            active ? 'text-white' : 'text-emerald-600'
+                            active
+                              ? 'text-white'
+                              : isTabDisabled
+                              ? 'text-slate-300'
+                              : 'text-emerald-600'
                           }`}
                         />
                         {ch.badgeCount > 0 && (
@@ -829,11 +841,14 @@ export default function HomePage() {
                         )}
                       </div>
                       <div className="min-w-0">
-                        <span className="block text-xs font-extrabold truncate">
+                        <span className="sm:hidden block text-[11px] font-extrabold whitespace-nowrap">
+                          {ch.mobileTitle}
+                        </span>
+                        <span className="hidden sm:block text-xs font-extrabold truncate">
                           {ch.title}
                         </span>
                         <span
-                          className={`block text-[10px] truncate ${
+                          className={`hidden sm:block text-[10px] truncate ${
                             active ? 'text-emerald-100 font-semibold' : 'text-slate-500'
                           }`}
                         >
@@ -1160,65 +1175,10 @@ export default function HomePage() {
       <PromoSplashModal />
 
       {navNotice && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[1500] w-[calc(100%-2rem)] max-w-md rounded-2xl border border-amber-300 bg-amber-50/95 px-4 py-3 text-xs font-bold text-amber-950 shadow-xl backdrop-blur-md text-center print:hidden">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[1500] w-[calc(100%-2rem)] max-w-md rounded-2xl border border-amber-300 bg-amber-50/95 px-4 py-3 text-xs font-bold text-amber-950 shadow-xl backdrop-blur-md text-center print:hidden">
           {navNotice}
         </div>
       )}
-
-      {/* 모바일 전용 하단 고정 5탭 네비게이션 (엄지손가락 즉시 전환) */}
-      <nav
-        aria-label="모바일 하단 챕터 탭"
-        className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] print:hidden"
-      >
-        <div className="grid grid-cols-5 h-16">
-          {[
-            { id: 1 as const, label: '요약', icon: Gauge, badgeCount: 0 },
-            { id: 2 as const, label: '근거', icon: FileText, badgeCount: 0 },
-            { id: 3 as const, label: '전망', icon: CalendarClock, badgeCount: 0 },
-            { id: 4 as const, label: '지도·수지', icon: Building2, badgeCount: 0 },
-            {
-              id: 5 as const,
-              label: '관심지역',
-              icon: Bookmark,
-              badgeCount: pinnedRegions.length,
-            },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const active = activeChapter === tab.id;
-            const isTabDisabled = !currentData && tab.id >= 2 && tab.id <= 4;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => handleSelectChapter(tab.id)}
-                className={`flex flex-col items-center justify-center gap-1 px-0.5 transition active:scale-95 ${
-                  active
-                    ? 'text-emerald-600'
-                    : isTabDisabled
-                    ? 'text-slate-300 opacity-50'
-                    : 'text-slate-400 hover:text-slate-700'
-                }`}
-              >
-                <div className="relative">
-                  <Icon className={`h-5 w-5 ${active ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
-                  {tab.badgeCount > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full bg-emerald-600 text-[9px] font-extrabold text-white flex items-center justify-center tabular-nums shadow-sm">
-                      {tab.badgeCount}
-                    </span>
-                  )}
-                </div>
-                <span
-                  className={`text-[10px] sm:text-[11px] whitespace-nowrap ${
-                    active ? 'font-extrabold' : 'font-semibold'
-                  }`}
-                >
-                  {tab.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
     </main>
   );
 }
