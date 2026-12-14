@@ -891,8 +891,8 @@ export default function HomePage() {
                   {(
                     [
                       { key: 'map', label: '위성·지적도' },
-                      { key: 'massing', label: '가설계·예상수익' },
-                      { key: 'sim', label: '시뮬레이터' },
+                      { key: 'massing', label: '건축·예상수익' },
+                      { key: 'sim', label: '분양가·점수' },
                     ] as const
                   ).map((sub) => (
                     <button
