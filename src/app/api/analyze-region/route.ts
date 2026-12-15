@@ -37,6 +37,10 @@ import {
   SCORING_MODEL_VERSION,
 } from '@/lib/precisionScoring';
 import { getScoreGradeInfo } from '@/lib/scoring';
+import {
+  clampFutureAdjustmentTotal,
+  SCORE_WEIGHT_STANDARD,
+} from '@/lib/scoringStandards';
 import { getRegionCacheFromDb, upsertRegionCacheToDb } from '@/lib/supabaseStore';
 import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
 import { GroundingSource, PropertyType, RegionAnalysisResult } from '@/types/analysis';
@@ -597,34 +601,35 @@ ${histPromptBlock}
       futureIndicators
     );
 
-    // 4) 브이월드 도시계획 고시 + 건축HUB 공급 + 행안부 인구 순유입 기반 5년·10년 미래가치 정량 보정
+    // 4) 브이월드 도시계획 고시 + 건축HUB 공급 + 행안부 인구 순유입 기반 5년·10년 미래가치 정량 보정 (단일 가중치 기준표)
+    const std = SCORE_WEIGHT_STANDARD;
     let futureDelta = 0;
     let confirmedPositiveCount = 0;
     let hasNegativeWarning = false;
     const futureNotes: string[] = [];
     if (vworldLandInfo?.urbanPlanSummary?.districtUnitPlanCount && vworldLandInfo.urbanPlanSummary.districtUnitPlanCount > 0) {
-      futureDelta += 1;
+      futureDelta += std.tier3.districtUnitPlanDelta;
       confirmedPositiveCount += 1;
       futureNotes.push(
         `지구단위계획 공식고시(${vworldLandInfo.urbanPlanSummary.districtUnitPlanCount}건)`
       );
     }
     if (futureIndicators?.supplyPressureStatus === '공급공백수혜') {
-      futureDelta += 2;
+      futureDelta += std.tier2.supplyGapDelta;
       confirmedPositiveCount += 1;
       futureNotes.push('건축HUB 인허가 공급공백 수혜');
     } else if (futureIndicators?.supplyPressureStatus === '공급과잉경고') {
-      futureDelta -= 2;
+      futureDelta += std.tier2.supplyExcessDelta;
       hasNegativeWarning = true;
       futureNotes.push('건축HUB 인허가 공급과잉 주의');
     }
     if (futureIndicators?.populationChangePercent != null) {
-      if (futureIndicators.populationChangePercent >= 1.0) {
-        futureDelta += 2;
+      if (futureIndicators.populationChangePercent >= std.tier2.populationInflowPercent) {
+        futureDelta += std.tier2.populationInflowDelta;
         confirmedPositiveCount += 1;
         futureNotes.push(`행안부 인구순유입(+${futureIndicators.populationChangePercent}%)`);
-      } else if (futureIndicators.populationChangePercent <= -1.5) {
-        futureDelta -= 2;
+      } else if (futureIndicators.populationChangePercent <= std.tier2.populationOutflowPercent) {
+        futureDelta += std.tier2.populationOutflowDelta;
         hasNegativeWarning = true;
         futureNotes.push(`행안부 인구감소(${futureIndicators.populationChangePercent}%)`);
       }
@@ -643,16 +648,16 @@ ${histPromptBlock}
 
     if (futureIndicators?.unsoldHousingCount != null) {
       if (!futureIndicators.unsoldIsSidoFallback) {
-        if (futureIndicators.unsoldHousingCount >= 2000) {
-          futureDelta -= 2;
+        if (futureIndicators.unsoldHousingCount >= std.tier2.unsoldHighCount) {
+          futureDelta += std.tier2.unsoldHighDelta;
           hasNegativeWarning = true;
           // 미분양 적체는 현재 가격·심리 점수에도 보수적으로 반영 (이중 감점 방지를 위해 -1점 한도)
           sanitized.scores.priceSupply.score = Math.max(0, sanitized.scores.priceSupply.score - 1);
           futureNotes.push(
             `KOSIS 미분양 누적(${futureIndicators.unsoldHousingCount.toLocaleString('ko-KR')}호)`
           );
-        } else if (futureIndicators.unsoldHousingCount <= 200) {
-          futureDelta += 1;
+        } else if (futureIndicators.unsoldHousingCount <= std.tier2.unsoldLowCount) {
+          futureDelta += std.tier2.unsoldLowDelta;
           confirmedPositiveCount += 1;
           futureNotes.push('KOSIS 미분양 희소');
         }
@@ -667,10 +672,10 @@ ${histPromptBlock}
     }
     if (
       futureIndicators?.afterCompletionUnsoldCount != null &&
-      futureIndicators.afterCompletionUnsoldCount >= 500
+      futureIndicators.afterCompletionUnsoldCount >= std.tier2.afterCompletionUnsoldHighCount
     ) {
       if (!futureIndicators.unsoldIsSidoFallback) {
-        futureDelta -= 1;
+        futureDelta += std.tier2.afterCompletionUnsoldDelta;
         hasNegativeWarning = true;
         applySentPostHocDeduction(1);
         futureNotes.push(
@@ -697,14 +702,14 @@ ${histPromptBlock}
       futureNotes.push('복합위기(인구감소·미분양·공급과잉 동시 발생) 경보');
     }
     if (futureIndicators?.rebSupplyDemandIndex != null) {
-      if (futureIndicators.rebSupplyDemandIndex >= 102) {
-        futureDelta += 1;
+      if (futureIndicators.rebSupplyDemandIndex >= std.tier3.rebIndexHigh) {
+        futureDelta += std.tier3.rebIndexHighDelta;
         confirmedPositiveCount += 1;
         futureNotes.push(
           `한국부동산원 매매수급지수 우위(${futureIndicators.rebSupplyDemandIndex.toFixed(1)})`
         );
-      } else if (futureIndicators.rebSupplyDemandIndex < 85) {
-        futureDelta -= 1;
+      } else if (futureIndicators.rebSupplyDemandIndex < std.tier3.rebIndexLow) {
+        futureDelta += std.tier3.rebIndexLowDelta;
         hasNegativeWarning = true;
         futureNotes.push(
           `한국부동산원 매매수급지수 위축(${futureIndicators.rebSupplyDemandIndex.toFixed(1)})`
@@ -963,8 +968,9 @@ ${histPromptBlock}
       }
     }
 
-    // 과거 10년 실데이터 백테스트 통계 기반 초정밀 보수적 5년·10년 미래 점수 교정
+    // 과거 10년 실데이터 백테스트 통계 기반 초정밀 보수적 5년·10년 미래 점수 교정 (단일 상·하한 캡 적용)
     if (sanitized.forecast5Y || sanitized.forecast10Y) {
+      const cappedFutureDelta = clampFutureAdjustmentTotal(futureDelta);
       const calibratedFuture = calibrateRealisticFutureScores({
         currentScore: sanitized.scores.totalScore,
         rawFuture5Y: sanitized.forecast5Y?.targetScore ?? sanitized.scores.totalScore,
@@ -973,7 +979,7 @@ ${histPromptBlock}
           (sanitized.forecast5Y?.targetScore ?? sanitized.scores.totalScore),
         confirmedPositiveCount,
         hasNegativeWarning,
-        netMeasuredDelta: futureDelta + onbidEval.delta,
+        netMeasuredDelta: cappedFutureDelta + onbidEval.delta,
       });
       if (sanitized.forecast5Y) {
         sanitized.forecast5Y = {
