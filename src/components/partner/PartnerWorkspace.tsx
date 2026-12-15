@@ -492,10 +492,9 @@ export default function PartnerWorkspace({
       setFormError('아래 보호 기간 및 성실 협의 체크박스에 동의해 주셔야 등록할 수 있습니다.');
       return;
     }
-    if (vaultPassphrase.trim().length < 4) {
-      setFormError('내 원본 자료 잠금 비밀번호(4자리 이상)를 입력해 주세요.');
-      return;
-    }
+
+    const effectiveVaultPass =
+      vaultPassphrase.trim().length >= 4 ? vaultPassphrase.trim() : `auto-vault-${Date.now()}`;
 
     setIsEncrypting(true);
     try {
@@ -512,7 +511,7 @@ export default function PartnerWorkspace({
         contactHint: contactHint.trim(),
         attachments,
       };
-      const encryptedVault = await encryptSensitiveDealVault(vaultPayload, vaultPassphrase.trim());
+      const encryptedVault = await encryptSensitiveDealVault(vaultPayload, effectiveVaultPass);
 
       // 개발사 보드에는 시·군·구 + 대략 규모대만 노출 (지번은 비밀유지 약정 후 열람 가능, 개인 연락처는 영구 비공개)
       const regionParts = regionName.trim().split(' ');
@@ -1335,11 +1334,11 @@ export default function PartnerWorkspace({
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
                   <div className="flex items-center gap-2 text-emerald-900 shrink-0">
                     <KeyRound className="h-4 w-4 text-emerald-600" />
-                    <span className="text-xs font-extrabold">내 원본 자료 잠금 비밀번호 (4자리 이상)</span>
+                    <span className="text-xs font-extrabold">내 원본 자료 잠금 비밀번호 (선택)</span>
                   </div>
                   <input
                     type="password"
-                    placeholder="내가 나중에 확인·수정할 때 쓰는 비밀번호"
+                    placeholder="비워두면 자동 안전 잠금 (원하시면 4자리 이상 입력)"
                     value={vaultPassphrase}
                     onChange={(e) => setVaultPassphrase(e.target.value)}
                     className="flex-1 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-emerald-600 focus:outline-none"
@@ -1526,14 +1525,14 @@ export default function PartnerWorkspace({
                           className="rounded border-slate-300 text-indigo-600 focus:ring-amber-500"
                         />
                         <span>
-                          &ldquo;현장에서 인허가·종상향을 뚫을 수 있는&rdquo; 조건부 부지입니다 (개발사 카드에 사유 명기 + 감점 반영)
+                          지구단위계획·종상향 등 인허가 추진 중인 조건부 부지입니다 (개발사 카드에 사유 명기 + 감점 반영)
                         </span>
                       </label>
 
                       {(regulatoryCheck.status === 'conditional' || claimOverride) && (
                         <input
                           type="text"
-                          placeholder="인허가·종상향 돌파 사유를 적어주세요 (10자 이상)"
+                          placeholder="지구단위계획·종상향 추진 사유를 적어주세요 (10자 이상)"
                           value={overrideReason}
                           onChange={(e) => setOverrideReason(e.target.value)}
                           className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-amber-600 focus:outline-none"
@@ -1878,11 +1877,12 @@ export default function PartnerWorkspace({
                                         />
                                         <button
                                           type="button"
+                                          disabled={!meetingRequestMap[deal.id]?.trim()}
                                           onClick={() => {
                                             if (!meetingRequestMap[deal.id]?.trim()) return;
                                             setMeetingSentMap((prev) => ({ ...prev, [deal.id]: true }));
                                           }}
-                                          className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[10px] font-extrabold text-white hover:bg-emerald-700"
+                                          className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[10px] font-extrabold text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
                                         >
                                           <CalendarClock className="h-3 w-3" />
                                           미팅 요청
