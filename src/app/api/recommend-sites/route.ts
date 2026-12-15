@@ -623,10 +623,23 @@ ${scaleInstruction}`;
         const hasRegAlerts = Boolean(
           vworld?.regulatoryAlerts && vworld.regulatoryAlerts.length > 0
         );
+        const hasMentionedRegInCheck = /군사|개발제한|그린벨트|상수원|보호구역/.test(
+          site.landCheckTip || ''
+        );
+        const syncedLandCheckTip =
+          vworld && vworld.landUseZones.length > 0
+            ? `[브이월드 실측 용도지역: ${vworld.landUseZones.slice(0, 2).join(', ')}] ${
+                site.landCheckTip || '실측 용도지역 기준 건폐율·용적률 확인 필요'
+              }`
+            : site.landCheckTip;
         const verifiedCheck =
           vworld && vworld.landUseZones.length > 0
-            ? hasRegAlerts
-              ? `브이월드 실조회 (${vworld.landUseZones.slice(0, 2).join(', ')}) · 주의 규제 감지 (${vworld.regulatoryAlerts.join(', ')}) · ${site.developabilityCheck || '세부 필지 규제 확인 필요'}`
+            ? hasRegAlerts || hasMentionedRegInCheck
+              ? `브이월드 실조회 (${vworld.landUseZones.slice(0, 2).join(', ')}) · ${
+                  hasRegAlerts
+                    ? `주의 규제 감지 (${vworld.regulatoryAlerts.join(', ')})`
+                    : '인근 군사·고도·보호구역 등 세부 필지 규제 확인 필요'
+                }`
               : `브이월드 실조회 통과 (${vworld.landUseZones.slice(0, 2).join(', ')}) · 개발제한/상수원/군사 규제 없음 · ${site.developabilityCheck || '기개발·타인 개발예정 해당 없음'}`
             : site.developabilityCheck || '기개발·타인 개발예정·법령 개발불가 구역 제외 검증 완료';
 
@@ -647,6 +660,7 @@ ${scaleInstruction}`;
 
         return {
           ...site,
+          landCheckTip: syncedLandCheckTip,
           currentScore: calibratedCurrent,
           futureScore5Y: calibratedFuture5Y,
           futureScore10Y: calibratedFuture10Y,

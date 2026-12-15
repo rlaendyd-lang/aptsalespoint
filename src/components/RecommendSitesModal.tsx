@@ -780,7 +780,7 @@ export default function RecommendSitesModal({
 
     if (!forceRefresh && !excludePrevious) {
       try {
-        const raw = localStorage.getItem('ai_realestate_recommend_cache_v6');
+        const raw = localStorage.getItem('ai_realestate_recommend_cache_v7');
         if (raw) {
           const parsed = JSON.parse(raw) as Record<
             string,
@@ -825,10 +825,10 @@ export default function RecommendSitesModal({
       scrollToResultsTop(excludePrevious);
       if (!excludePrevious) {
         try {
-          const raw = localStorage.getItem('ai_realestate_recommend_cache_v6');
+          const raw = localStorage.getItem('ai_realestate_recommend_cache_v7');
           const parsed = raw ? JSON.parse(raw) : {};
           parsed[cacheKey] = { cachedAt: Date.now(), sites: json.sites };
-          localStorage.setItem('ai_realestate_recommend_cache_v6', JSON.stringify(parsed));
+          localStorage.setItem('ai_realestate_recommend_cache_v7', JSON.stringify(parsed));
         } catch {
           // 무시
         }

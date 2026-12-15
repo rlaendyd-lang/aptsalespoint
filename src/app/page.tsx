@@ -372,6 +372,9 @@ export default function HomePage() {
       if (!cleanRegion) return;
       const lastDongToken = cleanRegion.split(/\s+/).pop() || '';
       let cleanLotAddress = lotAddress.trim();
+      if (cleanLotAddress.startsWith(`${cleanRegion} `)) {
+        cleanLotAddress = cleanLotAddress.slice(cleanRegion.length).trim();
+      }
       if (lastDongToken && cleanLotAddress.startsWith(`${lastDongToken} `)) {
         cleanLotAddress = cleanLotAddress.slice(lastDongToken.length).trim();
       }
@@ -1097,10 +1100,25 @@ export default function HomePage() {
               handleSelectUserMode(targetMode);
               setActiveChapter(5);
             }}
-            onAnalyzeDealRegion={(region, exactAddress) => {
+            onAnalyzeDealRegion={(region, exactAddress, aiScore) => {
               handleSelectUserMode('pro');
               setActiveChapter(4);
-              handleSearch(region, false, exactAddress);
+              setChapter4Tab('massing');
+              handleSearch(
+                region,
+                false,
+                exactAddress,
+                typeof aiScore === 'number'
+                  ? {
+                      currentScore: aiScore,
+                      targetScore: Math.min(95, aiScore + 4),
+                      catalyst: '공동개발 등록 부지 정밀 검증',
+                    }
+                  : undefined,
+                undefined,
+                false,
+                true
+              );
             }}
           />
         ) : !currentData && activeChapter !== 5 && activeChapter !== 6 ? (

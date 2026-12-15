@@ -69,7 +69,7 @@ interface PartnerWorkspaceProps {
   /** 개인용/기업용 관리 탭으로 이동해 가입·인증하기 */
   onGoToManagement?: (targetMode: 'personal' | 'pro') => void;
   /** 열람한 부지 지번으로 기업·개발자용 정밀 분석 바로 실행 */
-  onAnalyzeDealRegion?: (region: string, exactAddress: string) => void;
+  onAnalyzeDealRegion?: (region: string, exactAddress: string, aiScore?: number) => void;
 }
 
 type PartnerMainTab = 'propose' | 'seek';
@@ -199,7 +199,7 @@ export default function PartnerWorkspace({
   >({});
   const [ncndaTargetDeal, setNcndaTargetDeal] = useState<PartnerDealCard | null>(null);
   const [ncndaAgreed, setNcndaAgreed] = useState<boolean>(false);
-  const [developerSignatureInput, setDeveloperSignatureInput] = useState<string>('');
+  const [developerSignatureInput, setDeveloperSignatureInput] = useState<string>('(주)드림개발 / 홍길동 팀장');
   const [decryptError, setDecryptError] = useState<string | null>(null);
   const [meetingRequestMap, setMeetingRequestMap] = useState<Record<string, string>>({});
   const [meetingSentMap, setMeetingSentMap] = useState<Record<string, boolean>>({});
@@ -1845,7 +1845,7 @@ export default function PartnerWorkspace({
                     {creditBalance.toLocaleString()} 크레딧
                   </span>
                   <span className="hidden sm:inline text-[11px] text-slate-400">
-                    (1건 열람 {DEAL_UNLOCK_COST_CREDITS}크레딧 · 미사용 100% 환불)
+                    (1건 열람 {DEAL_UNLOCK_COST_CREDITS} 크레딧 · 미사용 100% 환불)
                   </span>
                 </div>
 
@@ -2192,7 +2192,8 @@ export default function PartnerWorkspace({
                                     onClick={() =>
                                       onAnalyzeDealRegion(
                                         deal.region,
-                                        escrowData?.exactAddress || deal.exactAddress
+                                        escrowData?.exactAddress || deal.exactAddress,
+                                        deal.landInsightScore
                                       )
                                     }
                                     className="w-full inline-flex items-center justify-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/60 px-3 py-2 text-[11px] font-extrabold text-indigo-700 hover:bg-indigo-100 transition"
@@ -2212,6 +2213,9 @@ export default function PartnerWorkspace({
                             onClick={() => {
                               setNcndaTargetDeal(deal);
                               setNcndaAgreed(false);
+                              setDeveloperSignatureInput((prev) =>
+                                prev.trim() ? prev : '(주)드림개발 / 홍길동 팀장'
+                              );
                               setDecryptError(null);
                             }}
                             className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 py-2.5 text-xs font-extrabold text-indigo-700 hover:bg-indigo-100 transition"
@@ -2325,7 +2329,7 @@ export default function PartnerWorkspace({
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
                   월 고정 구독료 없이 부지 상세 지번을 열어볼 때만{' '}
-                  <strong>{DEAL_UNLOCK_COST_CREDITS}크레딧</strong>씩 차감됩니다. 남은 크레딧은 언제든 100% 환불해 드립니다.
+                  <strong>{DEAL_UNLOCK_COST_CREDITS} 크레딧</strong>씩 차감됩니다. 남은 크레딧은 언제든 100% 환불해 드립니다.
                 </p>
                 <div className="space-y-2">
                   {[
