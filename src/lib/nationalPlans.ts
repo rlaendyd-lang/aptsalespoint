@@ -1,3 +1,4 @@
+import { SCORE_WEIGHT_STANDARD } from '@/lib/scoringStandards';
 import { PropertyType } from '@/types/analysis';
 
 /** 제4차 수도권정비계획(2021~2040) 권역 구분 */
@@ -495,9 +496,15 @@ export function resolveNationalPlanContext(
     }
   }
 
-  // 이중 가감 방지를 위해 엄격한 상·하한 캡 적용
-  policyDelta = Math.max(-2, Math.min(2, policyDelta));
-  futureDelta = Math.max(-1, Math.min(2, futureDelta));
+  // 이중 가감 방지를 위해 단일 기준표 상·하한 캡 적용
+  policyDelta = Math.max(
+    SCORE_WEIGHT_STANDARD.caps.nationalPolicyMin,
+    Math.min(SCORE_WEIGHT_STANDARD.caps.nationalPolicyMax, policyDelta)
+  );
+  futureDelta = Math.max(
+    SCORE_WEIGHT_STANDARD.caps.nationalFutureMin,
+    Math.min(SCORE_WEIGHT_STANDARD.caps.nationalFutureMax, futureDelta)
+  );
 
   const promptBlock = `[대한민국 상위 국가계획 매핑 (${capitalZone})]
 - 적용 계획: ${matchedPlans.join(', ')}

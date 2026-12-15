@@ -12,6 +12,11 @@ import { evaluateNearbyInfrastructureDelta } from '@/lib/deterministicScoring';
 import { evaluatePlannedHighwayIcFutureDelta } from '@/lib/highwayIcScoring';
 import { resolveNationalPlanContext } from '@/lib/nationalPlans';
 import { calibrateRealisticFutureScores } from '@/lib/precisionScoring';
+import {
+  clampCurrentAdjustmentTotal,
+  clampFutureAdjustmentTotal,
+  SCORE_WEIGHT_STANDARD,
+} from '@/lib/scoringStandards';
 import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
 import { PersonalAssetType, TransactionType } from '@/types/analysis';
 
@@ -268,6 +273,7 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
           item.region
         ).catch(() => null);
 
+        const std = SCORE_WEIGHT_STANDARD;
         const dataEvidence: string[] = [];
         let verifiedCount = 0;
         let dataDelta = 0;
@@ -275,7 +281,7 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
         let confirmedPositiveCount = 0;
         let hasNegativeWarning = false;
 
-        // 1. 국토부 실거래가·전세가율·거래량 실측
+        // 1. 국토부 실거래가·전세가율·거래량 실측 (단일 가중치 기준표 적용)
         if (official && (official.aptTradeAvg84 || official.landAvgPerPyeongManwon || official.jeonseRatioPercent)) {
           verifiedCount += 1;
           if (official.aptTradeAvg84) {
@@ -286,20 +292,23 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
           }
           if (typeof official.jeonseRatioPercent === 'number' && official.jeonseRatioPercent > 0) {
             dataEvidence.push(`전세가율 ${official.jeonseRatioPercent}%`);
-            if (official.jeonseRatioPercent >= 80) {
-              dataDelta -= 3;
+            if (official.jeonseRatioPercent >= std.tier1.jeonseDangerRatioPercent) {
+              dataDelta += std.tier1.jeonseDangerDelta;
               hasNegativeWarning = true;
-            } else if (official.jeonseRatioPercent <= 68) {
-              dataDelta += 2;
+            } else if (
+              official.jeonseRatioPercent >= std.tier1.jeonseSafeMinPercent &&
+              official.jeonseRatioPercent <= std.tier1.jeonseSafeMaxPercent
+            ) {
+              dataDelta += std.tier1.jeonseSafeDelta;
               confirmedPositiveCount += 1;
             }
           }
           if (typeof official.tradeVolumeChangePercent === 'number') {
-            if (official.tradeVolumeChangePercent >= 15) {
-              dataDelta += 2;
+            if (official.tradeVolumeChangePercent >= std.tier3.tradeVolumeSurgePercent) {
+              dataDelta += std.tier3.tradeVolumeSurgeDelta;
               confirmedPositiveCount += 1;
-            } else if (official.tradeVolumeChangePercent <= -25) {
-              dataDelta -= 1;
+            } else if (official.tradeVolumeChangePercent <= std.tier3.tradeVolumeDropPercent) {
+              dataDelta += std.tier3.tradeVolumeDropDelta;
             }
           }
         }
@@ -325,7 +334,7 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
             dataEvidence.push(`용도지역: ${vworld.landUseZones[0]}`);
           }
           if (vworld.regulatoryAlerts && vworld.regulatoryAlerts.length > 0) {
-            dataDelta -= 3;
+            dataDelta += std.tier1.regulatoryAlertDelta;
             hasNegativeWarning = true;
           } else {
             confirmedPositiveCount += 1;
@@ -334,7 +343,7 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
             vworld.urbanPlanSummary &&
             vworld.urbanPlanSummary.districtUnitPlanCount > 0
           ) {
-            futureDelta += 1;
+            futureDelta += std.tier3.districtUnitPlanDelta;
             confirmedPositiveCount += 1;
           }
           const infraEval =
@@ -384,34 +393,64 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
           hasNegativeWarning = true;
         }
 
-        // 4. 미래 선행지표 (건축HUB 인허가/착공·미분양·인구증감)
+        // 4. 미래 선행지표 (건축HUB 인허가/착공·미분양·인구증감·매매수급지수 — 단일 가중치 기준표 적용)
         if (futureIndicators) {
           verifiedCount += 1;
           if (futureIndicators.supplyPressureStatus === '공급공백수혜') {
-            futureDelta += 2;
+            futureDelta += std.tier2.supplyGapDelta;
             confirmedPositiveCount += 1;
             dataEvidence.push('건축HUB 향후 공급부족(방어 유리)');
           } else if (futureIndicators.supplyPressureStatus === '공급과잉경고') {
-            futureDelta -= 2;
+            futureDelta += std.tier2.supplyExcessDelta;
             hasNegativeWarning = true;
             dataEvidence.push('건축HUB 공급물량 증가 주의');
           }
-          if (typeof futureIndicators.unsoldHousingCount === 'number' && futureIndicators.unsoldHousingCount >= 1500) {
-            futureDelta -= 2;
-            hasNegativeWarning = true;
-            dataEvidence.push(`미분양 ${futureIndicators.unsoldHousingCount.toLocaleString('ko-KR')}호`);
+          if (
+            typeof futureIndicators.unsoldHousingCount === 'number' &&
+            !futureIndicators.unsoldIsSidoFallback
+          ) {
+            if (futureIndicators.unsoldHousingCount >= std.tier2.unsoldHighCount) {
+              futureDelta += std.tier2.unsoldHighDelta;
+              hasNegativeWarning = true;
+              dataEvidence.push(`미분양 ${futureIndicators.unsoldHousingCount.toLocaleString('ko-KR')}호`);
+            } else if (futureIndicators.unsoldHousingCount <= std.tier2.unsoldLowCount) {
+              futureDelta += std.tier2.unsoldLowDelta;
+              confirmedPositiveCount += 1;
+            }
           }
           if (
-            typeof futureIndicators.populationChangePercent === 'number' &&
-            futureIndicators.populationChangePercent >= 0.8
+            typeof futureIndicators.afterCompletionUnsoldCount === 'number' &&
+            !futureIndicators.unsoldIsSidoFallback &&
+            futureIndicators.afterCompletionUnsoldCount >= std.tier2.afterCompletionUnsoldHighCount
           ) {
-            futureDelta += 1;
-            confirmedPositiveCount += 1;
+            futureDelta += std.tier2.afterCompletionUnsoldDelta;
+            hasNegativeWarning = true;
+          }
+          if (typeof futureIndicators.populationChangePercent === 'number') {
+            if (futureIndicators.populationChangePercent >= std.tier2.populationInflowPercent) {
+              futureDelta += std.tier2.populationInflowDelta;
+              confirmedPositiveCount += 1;
+            } else if (futureIndicators.populationChangePercent <= std.tier2.populationOutflowPercent) {
+              futureDelta += std.tier2.populationOutflowDelta;
+              hasNegativeWarning = true;
+            }
+          }
+          if (typeof futureIndicators.rebSupplyDemandIndex === 'number') {
+            if (futureIndicators.rebSupplyDemandIndex >= std.tier3.rebIndexHigh) {
+              futureDelta += std.tier3.rebIndexHighDelta;
+              confirmedPositiveCount += 1;
+            } else if (futureIndicators.rebSupplyDemandIndex < std.tier3.rebIndexLow) {
+              futureDelta += std.tier3.rebIndexLowDelta;
+              hasNegativeWarning = true;
+            }
           }
         }
 
+        const cappedCurrentDelta = clampCurrentAdjustmentTotal(dataDelta);
+        const cappedFutureDelta = clampFutureAdjustmentTotal(futureDelta);
+
         const baseCurrent = Number.isFinite(item.estimatedScore) ? item.estimatedScore : 70;
-        const calibratedCurrent = Math.max(52, Math.min(89, Math.round(baseCurrent + dataDelta)));
+        const calibratedCurrent = Math.max(52, Math.min(89, Math.round(baseCurrent + cappedCurrentDelta)));
         const rawFuture5Y = Math.round(
           Number.isFinite(item.futureScore5Y) ? item.futureScore5Y : calibratedCurrent + 4
         );
@@ -421,7 +460,7 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
           rawFuture10Y: rawFuture5Y + 4,
           confirmedPositiveCount,
           hasNegativeWarning,
-          netMeasuredDelta: futureDelta,
+          netMeasuredDelta: cappedFutureDelta,
         });
 
         // 국토부 실거래 시세가 있으면 참고 문구에 병기 (아파트 84㎡ + 비아파트 토지/상가 평당가)

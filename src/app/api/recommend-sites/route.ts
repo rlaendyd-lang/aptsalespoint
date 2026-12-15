@@ -23,6 +23,11 @@ import {
   calibrateRealisticFutureScores,
   SCORING_MODEL_VERSION,
 } from '@/lib/precisionScoring';
+import {
+  clampCurrentAdjustmentTotal,
+  clampFutureAdjustmentTotal,
+  SCORE_WEIGHT_STANDARD,
+} from '@/lib/scoringStandards';
 import { encryptPayload } from '@/lib/payloadCipher';
 import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
 import { PropertyType, RecommendedSite } from '@/types/analysis';
@@ -400,12 +405,19 @@ ${scaleInstruction}`;
               : 0
             : 0;
 
-        // 비아파트 포함 전 유형에 대해 국토부 실거래·브이월드 용도지역/인프라 실데이터 보정 일괄 반영
+        // 비아파트 포함 전 유형에 대해 국토부 실거래·브이월드 용도지역/인프라 실데이터 보정 일괄 반영 (단일 가중치 기준표)
+        const std = SCORE_WEIGHT_STANDARD;
         let typeDataDelta = 0;
         if (propertyType === 'villa' || propertyType === 'officetel') {
           if (official?.jeonseRatioPercent != null) {
-            if (official.jeonseRatioPercent >= 80) typeDataDelta -= 3;
-            else if (official.jeonseRatioPercent >= 55 && official.jeonseRatioPercent <= 72) typeDataDelta += 2;
+            if (official.jeonseRatioPercent >= std.tier1.jeonseDangerRatioPercent) {
+              typeDataDelta += std.tier1.jeonseDangerDelta;
+            } else if (
+              official.jeonseRatioPercent >= std.tier1.jeonseSafeMinPercent &&
+              official.jeonseRatioPercent <= std.tier1.jeonseSafeMaxPercent
+            ) {
+              typeDataDelta += std.tier1.jeonseSafeDelta;
+            }
           }
         } else if (
           propertyType === 'land' ||
@@ -419,8 +431,11 @@ ${scaleInstruction}`;
             vworld.officialLandPricePerPyeongManwon > 0
           ) {
             const multiple = official.landAvgPerPyeongManwon / vworld.officialLandPricePerPyeongManwon;
-            if (multiple >= 5.0) typeDataDelta -= 2;
-            else if (multiple <= 3.0) typeDataDelta += 2;
+            if (multiple >= std.tier1.landOverpricedMultiple) {
+              typeDataDelta += std.tier1.landOverpricedDelta;
+            } else if (multiple <= std.tier1.landValueMultiple) {
+              typeDataDelta += std.tier1.landValueDelta;
+            }
           }
         }
 
@@ -439,8 +454,11 @@ ${scaleInstruction}`;
         }
 
         if (official?.tradeVolumeChangePercent != null) {
-          if (official.tradeVolumeChangePercent >= 20) typeDataDelta += 2;
-          else if (official.tradeVolumeChangePercent <= -25) typeDataDelta -= 1;
+          if (official.tradeVolumeChangePercent >= std.tier3.tradeVolumeSurgePercent) {
+            typeDataDelta += std.tier3.tradeVolumeSurgeDelta;
+          } else if (official.tradeVolumeChangePercent <= std.tier3.tradeVolumeDropPercent) {
+            typeDataDelta += std.tier3.tradeVolumeDropDelta;
+          }
         }
 
         // 5대 미래가치 선행지표 및 국토부·브이월드·청약홈 실측 긍정 근거 집계
@@ -458,39 +476,39 @@ ${scaleInstruction}`;
           confirmedPositiveCount += 1;
         }
         if (vworld?.urbanPlanSummary?.districtUnitPlanCount && vworld.urbanPlanSummary.districtUnitPlanCount > 0) {
-          futureLeadDelta += 1;
+          futureLeadDelta += std.tier3.districtUnitPlanDelta;
           confirmedPositiveCount += 1;
           futureLeadNotes.push(
             `지구단위계획 고시(${vworld.urbanPlanSummary.districtUnitPlanCount}건)`
           );
         }
         if (futureIndicators?.supplyPressureStatus === '공급공백수혜') {
-          futureLeadDelta += 2;
+          futureLeadDelta += std.tier2.supplyGapDelta;
           confirmedPositiveCount += 1;
           futureLeadNotes.push('건축HUB 인허가 공급공백');
         } else if (futureIndicators?.supplyPressureStatus === '공급과잉경고') {
-          futureLeadDelta -= 2;
+          futureLeadDelta += std.tier2.supplyExcessDelta;
           hasNegativeWarning = true;
           futureLeadNotes.push('건축HUB 인허가 과잉주의');
         }
         if (futureIndicators?.populationChangePercent != null) {
-          if (futureIndicators.populationChangePercent >= 1.0) {
-            futureLeadDelta += 2;
+          if (futureIndicators.populationChangePercent >= std.tier2.populationInflowPercent) {
+            futureLeadDelta += std.tier2.populationInflowDelta;
             confirmedPositiveCount += 1;
             futureLeadNotes.push(`행안부 인구유입(+${futureIndicators.populationChangePercent}%)`);
-          } else if (futureIndicators.populationChangePercent <= -1.5) {
-            futureLeadDelta -= 2;
+          } else if (futureIndicators.populationChangePercent <= std.tier2.populationOutflowPercent) {
+            futureLeadDelta += std.tier2.populationOutflowDelta;
             hasNegativeWarning = true;
             futureLeadNotes.push(`행안부 인구감소(${futureIndicators.populationChangePercent}%)`);
           }
         }
         if (futureIndicators?.unsoldHousingCount != null && !futureIndicators.unsoldIsSidoFallback) {
-          if (futureIndicators.unsoldHousingCount >= 2000) {
-            futureLeadDelta -= 2;
+          if (futureIndicators.unsoldHousingCount >= std.tier2.unsoldHighCount) {
+            futureLeadDelta += std.tier2.unsoldHighDelta;
             hasNegativeWarning = true;
             futureLeadNotes.push(`KOSIS 미분양(${futureIndicators.unsoldHousingCount}호)`);
-          } else if (futureIndicators.unsoldHousingCount <= 200) {
-            futureLeadDelta += 1;
+          } else if (futureIndicators.unsoldHousingCount <= std.tier2.unsoldLowCount) {
+            futureLeadDelta += std.tier2.unsoldLowDelta;
             confirmedPositiveCount += 1;
             futureLeadNotes.push(`KOSIS 미분양 희소(${futureIndicators.unsoldHousingCount}호)`);
           }
@@ -498,19 +516,19 @@ ${scaleInstruction}`;
         if (
           futureIndicators?.afterCompletionUnsoldCount != null &&
           !futureIndicators.unsoldIsSidoFallback &&
-          futureIndicators.afterCompletionUnsoldCount >= 500
+          futureIndicators.afterCompletionUnsoldCount >= std.tier2.afterCompletionUnsoldHighCount
         ) {
-          futureLeadDelta -= 1;
+          futureLeadDelta += std.tier2.afterCompletionUnsoldDelta;
           hasNegativeWarning = true;
           futureLeadNotes.push(`준공후 악성 미분양(${futureIndicators.afterCompletionUnsoldCount}호)`);
         }
         if (futureIndicators?.rebSupplyDemandIndex != null) {
-          if (futureIndicators.rebSupplyDemandIndex >= 102) {
-            futureLeadDelta += 1;
+          if (futureIndicators.rebSupplyDemandIndex >= std.tier3.rebIndexHigh) {
+            futureLeadDelta += std.tier3.rebIndexHighDelta;
             confirmedPositiveCount += 1;
             futureLeadNotes.push(`R-ONE 매매수급지수(${futureIndicators.rebSupplyDemandIndex})`);
-          } else if (futureIndicators.rebSupplyDemandIndex < 85) {
-            futureLeadDelta -= 1;
+          } else if (futureIndicators.rebSupplyDemandIndex < std.tier3.rebIndexLow) {
+            futureLeadDelta += std.tier3.rebIndexLowDelta;
             hasNegativeWarning = true;
             futureLeadNotes.push(`R-ONE 매매수급 위축(${futureIndicators.rebSupplyDemandIndex})`);
           }
@@ -563,19 +581,18 @@ ${scaleInstruction}`;
           futureLeadNotes.push(plannedIcEval.notes[0]);
         }
 
+        const cappedCurrentDelta = clampCurrentAdjustmentTotal(
+          histDelta +
+            typeDataDelta +
+            onbidEval.delta +
+            infraEval.locDelta +
+            nationalPlan.policyDelta
+        );
+        const cappedFutureDelta = clampFutureAdjustmentTotal(futureLeadDelta);
+
         const calibratedCurrent = Math.min(
           78,
-          Math.max(
-            0,
-            Math.round(
-              site.currentScore +
-                histDelta +
-                typeDataDelta +
-                onbidEval.delta +
-                infraEval.locDelta +
-                nationalPlan.policyDelta
-            )
-          )
+          Math.max(0, Math.round(site.currentScore + cappedCurrentDelta))
         );
         const calibratedFuture = calibrateRealisticFutureScores({
           currentScore: calibratedCurrent,
@@ -583,7 +600,7 @@ ${scaleInstruction}`;
           rawFuture10Y: site.futureScore10Y || site.futureScore5Y,
           confirmedPositiveCount,
           hasNegativeWarning,
-          netMeasuredDelta: futureLeadDelta + onbidEval.delta,
+          netMeasuredDelta: cappedFutureDelta + onbidEval.delta,
         });
         const calibratedFuture5Y = calibratedFuture.score5Y;
         const calibratedFuture10Y = calibratedFuture.score10Y;
