@@ -39,7 +39,7 @@ import {
   decryptSensitiveDealVault,
   encryptSensitiveDealVault,
 } from '@/lib/partnerCrypto';
-import { decryptPayload } from '@/lib/payloadCipher';
+import { parseEncryptedResponse } from '@/lib/payloadCipher';
 import {
   type AssemblyParcelItem,
   type AttachedMaterialItem,
@@ -318,10 +318,13 @@ export default function PartnerWorkspace({
           propertyType: mapPartnerCategoryToPropertyType(cat),
         }),
       });
-      const rawJson = (await res.json()) as unknown;
-      const json = decryptPayload<RegionAnalysisResult & { error?: string }>(rawJson);
+      const payload = await parseEncryptedResponse<{
+        result?: RegionAnalysisResult;
+        error?: string;
+      }>(res);
+      const json = payload?.result;
       if (!res.ok || !json?.scores) {
-        setDbFetchError(json?.error || 'DB 점수 조회 중 일시적인 오류가 발생했습니다.');
+        setDbFetchError(payload?.error || 'DB 점수 조회 중 일시적인 오류가 발생했습니다.');
         return;
       }
       setDbAnalysisData(json);
