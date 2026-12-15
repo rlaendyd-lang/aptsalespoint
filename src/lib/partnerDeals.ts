@@ -156,6 +156,10 @@ export interface PartnerDealCard {
   landInsightScore: number;
   /** 랜드 인사이트 등급 */
   landInsightGrade: string;
+  /** 국토부·VWorld·국가계획 DB 실측 점수 연동 여부 */
+  isDbVerifiedScore?: boolean;
+  /** 적용된 DB 채점 엔진 버전 */
+  dbScoringVersion?: string;
   /** 지주 동의율 (매도의향 + 약정확보 면적 비율 %) */
   consentRatePercent: number;
   /** 추천 개발 유형 카테고리 (필터링용) */

@@ -27,7 +27,7 @@ import {
   Unlock,
   Wallet,
 } from 'lucide-react';
-import type { RegionAnalysisResult } from '@/types/analysis';
+import type { PropertyType, RegionAnalysisResult } from '@/types/analysis';
 import {
   type MemberAccount,
   type MemberVerificationType,
@@ -161,6 +161,9 @@ export default function PartnerWorkspace({
   );
   const [landInsightScore, setLandInsightScore] = useState<number>(82);
   const [landInsightGrade, setLandInsightGrade] = useState<string>('A등급 (우수)');
+  const [dbAnalysisData, setDbAnalysisData] = useState<RegionAnalysisResult | null>(currentData);
+  const [isFetchingDbScore, setIsFetchingDbScore] = useState<boolean>(false);
+  const [dbFetchError, setDbFetchError] = useState<string | null>(null);
   const [pmFeeRatePercent, setPmFeeRatePercent] = useState<number>(5);
   const [landownerSharePercent, setLandownerSharePercent] = useState<number>(25);
 
@@ -274,16 +277,85 @@ export default function PartnerWorkspace({
 
   useEffect(() => {
     if (!currentData) return;
+    setDbAnalysisData(currentData);
     setRegionName(currentData.region);
     setExactAddress(
       currentData.lotAddress ? `${currentData.lotAddress} 외 연접 필지` : `${currentData.region} 핵심 연접 필지`
     );
     setLandInsightScore(currentData.scores.totalScore);
-    setLandInsightGrade(`${currentData.scores.grade}등급`);
+    setLandInsightGrade(`${currentData.scores.grade}등급 (${currentData.scores.gradeDescription})`);
     if (currentData.priceBenchmark?.defaultTargetPrice84 > 0) {
       setPresalePrice84(currentData.priceBenchmark.defaultTargetPrice84);
     }
   }, [currentData]);
+
+  /** 공동개발 유형을 백엔드 DB 채점 엔진 PropertyType으로 매핑 */
+  const mapPartnerCategoryToPropertyType = (cat: PartnerPropertyCategory): PropertyType => {
+    if (cat === 'officetel') return 'officetel';
+    if (cat === 'commercial') return 'commercial';
+    if (cat === 'industrial') return 'factory_warehouse';
+    return 'apt_large';
+  };
+
+  /** 국토부·VWorld·국가계획 DB 기반 실시간 점수 및 규제 조회 */
+  const fetchPartnerDbScore = async (
+    targetRegion: string,
+    targetLot: string,
+    cat: PartnerPropertyCategory
+  ) => {
+    const cleanedRegion = targetRegion.trim();
+    if (!cleanedRegion) return;
+    setIsFetchingDbScore(true);
+    setDbFetchError(null);
+    try {
+      const res = await fetch('/api/analyze-region', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          region: cleanedRegion,
+          lotAddress: targetLot.trim(),
+          propertyType: mapPartnerCategoryToPropertyType(cat),
+        }),
+      });
+      const json = (await res.json()) as RegionAnalysisResult & { error?: string };
+      if (!res.ok || !json?.scores) {
+        setDbFetchError(json?.error || 'DB 점수 조회 중 일시적인 오류가 발생했습니다.');
+        return;
+      }
+      setDbAnalysisData(json);
+      setLandInsightScore(json.scores.totalScore);
+      setLandInsightGrade(`${json.scores.grade}등급 (${json.scores.gradeDescription})`);
+      if (json.priceBenchmark?.defaultTargetPrice84 > 0) {
+        setPresalePrice84(json.priceBenchmark.defaultTargetPrice84);
+      }
+      const detectedZone = json.officialData?.vworldLandInfo?.landUseZones?.[0];
+      const detectedLandPrice =
+        json.officialData?.landAvgPerPyeongManwon ||
+        (json.officialData?.vworldLandInfo?.officialLandPricePerPyeongManwon
+          ? Math.round(json.officialData.vworldLandInfo.officialLandPricePerPyeongManwon * 1.4)
+          : null);
+      if (detectedZone || detectedLandPrice) {
+        setParcels((prev) =>
+          prev.map((p, idx) =>
+            idx === 0
+              ? {
+                  ...p,
+                  landUse: p.jibun.trim() === '' && detectedZone ? detectedZone : p.landUse,
+                  pricePerPyeongManwon:
+                    p.pricePerPyeongManwon === 4500 && detectedLandPrice
+                      ? detectedLandPrice
+                      : p.pricePerPyeongManwon,
+                }
+              : p
+          )
+        );
+      }
+    } catch {
+      setDbFetchError('네트워크 오류로 DB 점수를 불러오지 못했습니다.');
+    } finally {
+      setIsFetchingDbScore(false);
+    }
+  };
 
   const currentPreset = PARTNER_PROPERTY_PRESETS[propertyCategory];
 
@@ -336,14 +408,16 @@ export default function PartnerWorkspace({
 
   const metrics = useMemo(() => calculateAssemblyMetrics(parcels), [parcels]);
 
+  const activeSourceData = dbAnalysisData || currentData;
+
   const regulatoryCheck = useMemo(
     () =>
       evaluatePartnerDealFeasibility({
         propertyCategory,
         parcels,
         allContiguous: metrics.allContiguous,
-        vworldZones: currentData?.officialData?.vworldLandInfo?.landUseZones,
-        vworldAlerts: currentData?.officialData?.vworldLandInfo?.regulatoryAlerts,
+        vworldZones: activeSourceData?.officialData?.vworldLandInfo?.landUseZones,
+        vworldAlerts: activeSourceData?.officialData?.vworldLandInfo?.regulatoryAlerts,
         claimOverride,
         overrideReason,
       }),
@@ -351,8 +425,8 @@ export default function PartnerWorkspace({
       propertyCategory,
       parcels,
       metrics.allContiguous,
-      currentData?.officialData?.vworldLandInfo?.landUseZones,
-      currentData?.officialData?.vworldLandInfo?.regulatoryAlerts,
+      activeSourceData?.officialData?.vworldLandInfo?.landUseZones,
+      activeSourceData?.officialData?.vworldLandInfo?.regulatoryAlerts,
       claimOverride,
       overrideReason,
     ]
@@ -482,7 +556,7 @@ export default function PartnerWorkspace({
     }
   };
 
-  /** Step 1 -> Step 2 게이트 검증 */
+  /** Step 1 -> Step 2 게이트 검증 + DB 실측 점수 자동 조회 */
   const handleGoStep2 = () => {
     setStep1Error(null);
     if (!regionName.trim() || !exactAddress.trim()) {
@@ -490,6 +564,7 @@ export default function PartnerWorkspace({
       return;
     }
     setProposeStep(2);
+    void fetchPartnerDbScore(regionName.trim(), exactAddress.trim(), propertyCategory);
   };
 
   /** Step 2 -> Step 3 게이트 검증 (헛걸음 방지) */
@@ -574,6 +649,8 @@ export default function PartnerWorkspace({
               : effectiveScore >= 60
                 ? 'B등급 (주의)'
                 : 'C등급 (고위험)',
+        isDbVerifiedScore: Boolean(dbAnalysisData),
+        dbScoringVersion: dbAnalysisData?.scoringVersion,
         consentRatePercent: Math.round(metrics.committedAreaPercent / 5) * 5,
         propertyCategory,
         regionGroup: inferRegionGroup(regionName),
@@ -1229,6 +1306,47 @@ export default function PartnerWorkspace({
               {/* ---------------- STEP 2: 필지 · 수익 조건 ---------------- */}
               {proposeStep === 2 && (
                 <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
+                  {/* 국토부·VWorld·국가계획 DB 실측 점수 연동 바 */}
+                  <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div className="space-y-0.5">
+                      <div className="font-extrabold text-indigo-950 flex items-center gap-1.5">
+                        {isFetchingDbScore ? (
+                          <span>⏳ 국토부·VWorld·국가계획 DB 점수 조회 중...</span>
+                        ) : dbAnalysisData ? (
+                          <span>
+                            ✓ DB 실측 점수 연동됨: {landInsightScore}점 ({landInsightGrade})
+                          </span>
+                        ) : (
+                          <span>기본 추정 점수: {landInsightScore}점 (실데이터 조회 버튼으로 DB 연동)</span>
+                        )}
+                      </div>
+                      {dbAnalysisData?.officialData?.vworldLandInfo && (
+                        <div className="text-[11px] text-indigo-800">
+                          VWorld 용도지역:{' '}
+                          <strong>
+                            {dbAnalysisData.officialData.vworldLandInfo.landUseZones.join(', ') || '확인됨'}
+                          </strong>
+                          {dbAnalysisData.officialData.vworldLandInfo.regulatoryAlerts &&
+                            dbAnalysisData.officialData.vworldLandInfo.regulatoryAlerts.length > 0 && (
+                              <span className="text-rose-700 font-bold">
+                                {' '}
+                                · 규제: {dbAnalysisData.officialData.vworldLandInfo.regulatoryAlerts.join(', ')}
+                              </span>
+                            )}
+                        </div>
+                      )}
+                      {dbFetchError && <div className="text-[11px] font-bold text-rose-600">{dbFetchError}</div>}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isFetchingDbScore}
+                      onClick={() => void fetchPartnerDbScore(regionName, exactAddress, propertyCategory)}
+                      className="shrink-0 rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-[11px] font-extrabold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 transition"
+                    >
+                      {isFetchingDbScore ? '조회 중...' : 'DB 점수 다시 조회'}
+                    </button>
+                  </div>
+
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="text-xs font-extrabold text-indigo-700">땅(필지) 정보 입력</div>
@@ -1892,6 +2010,11 @@ export default function PartnerWorkspace({
                             <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-extrabold text-white whitespace-nowrap">
                               {deal.landInsightScore}점 · {deal.landInsightGrade}
                             </span>
+                            {(deal.isDbVerifiedScore || deal.isSample) && (
+                              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800 whitespace-nowrap">
+                                ✓ DB 실측
+                              </span>
+                            )}
                             <span
                               className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
                                 deal.authorIsVerified || deal.isSample
