@@ -29,6 +29,7 @@ import HistoryTrendChart from '@/components/HistoryTrendChart';
 import InteractiveSimulator from '@/components/InteractiveSimulator';
 import MassingPlanner from '@/components/MassingPlanner';
 import ModeSelectorModal, { type UserMode } from '@/components/ModeSelectorModal';
+import PartnerWorkspace from '@/components/partner/PartnerWorkspace';
 import MonitoringReportModal from '@/components/MonitoringReportModal';
 import MyManagementTab from '@/components/MyManagementTab';
 import PersonalLifestyleCard from '@/components/PersonalLifestyleCard';
@@ -160,7 +161,7 @@ export default function HomePage() {
   useEffect(() => {
     try {
       const savedMode = localStorage.getItem('land_insight_user_mode');
-      if (savedMode === 'personal' || savedMode === 'pro') {
+      if (savedMode === 'personal' || savedMode === 'pro' || savedMode === 'partner') {
         // 직전 선택 모드는 모달 하이라이트 기본값으로만 활용하고, 진입 시 선택 화면은 항상 노출
         setUserMode(savedMode);
       }
@@ -651,7 +652,8 @@ export default function HomePage() {
   return (
     <main className="min-h-screen bg-[#F4F6FA] text-slate-900 overflow-x-clip pt-[env(safe-area-inset-top)] pb-8 sm:pb-10">
       <div className="mx-auto max-w-3xl px-3 py-3 sm:p-4 space-y-3 sm:space-y-4">
-        {/* ① 상단 지역 검색 & 즐겨찾기 바 */}
+        {/* ① 상단 지역 검색 & 즐겨찾기 바 (공동개발 모드에서는 완전히 숨김) */}
+            {userMode !== 'partner' && (
             <RegionSearchBar
               currentRegion={currentData?.region || ''}
               currentLotAddress={currentData?.lotAddress || ''}
@@ -679,6 +681,7 @@ export default function HomePage() {
               personalAssetLabel={`${getPersonalAssetMeta(assetType).emoji} ${getPersonalAssetMeta(assetType).label}`}
               onOpenModeSelector={() => setIsModeSelectorOpen(true)}
             />
+            )}
 
             {/* 개인용 AI 말로·글로 맞춤 동네 찾기 (연속 추가 검색 지원) */}
             {userMode === 'personal' && (
@@ -740,7 +743,7 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* ①-1 유형 선택 바 (개인 모드: 분석 결과나 체크 탭 진입 시에만 노출하여 첫 화면 20고개 위저드에 집중) */}
+            {/* ①-1 유형 선택 바 (공동개발 모드에서는 숨김; 개인 모드: 첫 화면 위저드 집중) */}
             {userMode === 'personal' ? (
               (Boolean(currentData) || activeChapter !== 1) && (
               <div className="rounded-2xl border border-sky-200/80 bg-white px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_4px_16px_rgba(2,132,199,0.06)] space-y-2">
@@ -832,7 +835,7 @@ export default function HomePage() {
                 </div>
               </div>
               )
-            ) : (
+            ) : userMode === 'pro' ? (
             <div className="rounded-2xl border border-slate-200/80 bg-white px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)] space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="hidden sm:flex items-center gap-2 min-w-0">
@@ -891,7 +894,7 @@ export default function HomePage() {
                 <div className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-white to-transparent" />
               </div>
             </div>
-            )}
+            ) : null}
 
         {/* 에러 알림 배너 + 재시도 버튼 */}
         {errorMessage && (
@@ -1083,9 +1086,18 @@ export default function HomePage() {
           </nav>
         )}
 
-        {/* 로딩 중 스켈레톤 / 미검색 첫 화면 (개인용 vs 기업용 완전 분리) / 5~6단계 챕터 본문 */}
+        {/* 로딩 중 스켈레톤 / 토지작업·공동개발(partner) / 미검색 첫 화면 / 5~6단계 챕터 본문 */}
         {isLoading ? (
           <DashboardSkeleton stepIndex={loadingStep} />
+        ) : userMode === 'partner' ? (
+          <PartnerWorkspace
+            currentData={currentData}
+            onOpenModeSelector={() => setIsModeSelectorOpen(true)}
+            onGoToManagement={(targetMode) => {
+              handleSelectUserMode(targetMode);
+              setActiveChapter(5);
+            }}
+          />
         ) : !currentData && activeChapter !== 5 && activeChapter !== 6 ? (
           userMode === 'personal' ? (
             <PersonalWizardHero
@@ -1558,6 +1570,7 @@ export default function HomePage() {
                   handleSelectChapter(1);
                 }}
                 onRecordTodaySnapshot={handleRecordTodaySnapshot}
+                onGoToPartnerMode={() => handleSelectUserMode('partner')}
                 onOpenReport={() => setIsReportOpen(true)}
                 onOpenRecommend={() => setIsRecommendOpen(true)}
               />
@@ -1769,7 +1782,7 @@ export default function HomePage() {
       <VideoGuideModal
         isOpen={isGuideOpen}
         onClose={() => setIsGuideOpen(false)}
-        userMode={userMode}
+        userMode={userMode === 'personal' ? 'personal' : 'pro'}
       />
 
       {/* API 키 유효기간 · 1개월 전 사전 알림 관리 모달 */}

@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
+  Handshake,
   Home,
   KeyRound,
   PlayCircle,
@@ -65,6 +66,7 @@ export default function RegionSearchBar({
   onOpenModeSelector,
 }: RegionSearchBarProps) {
   const isPersonal = userMode === 'personal';
+  const isPartner = userMode === 'partner';
   const [query, setQuery] = useState(isSampleData ? '' : currentRegion);
   const [lotAddress, setLotAddress] = useState(currentLotAddress);
   const [isLotOpen, setIsLotOpen] = useState(Boolean(currentLotAddress));
@@ -131,14 +133,18 @@ export default function RegionSearchBar({
         <div className="flex items-center gap-2.5 min-w-0">
           <div
             className={`h-9 w-9 shrink-0 overflow-hidden rounded-xl shadow-sm ${
-              isPersonal ? 'ring-1 ring-sky-200' : ''
+              isPersonal ? 'ring-1 ring-sky-200' : isPartner ? 'ring-1 ring-amber-300' : ''
             }`}
           >
             <img
               src="/assets/brand-logo.jpg"
               alt="랜드 인사이트 로고"
               className={`h-full w-full object-cover scale-[1.08] transition ${
-                isPersonal ? 'hue-rotate-[68deg] saturate-[1.35] brightness-[1.02]' : ''
+                isPersonal
+                  ? 'hue-rotate-[68deg] saturate-[1.35] brightness-[1.02]'
+                  : isPartner
+                    ? 'hue-rotate-[-78deg] saturate-[1.35] brightness-[1.04]'
+                    : ''
               }`}
             />
           </div>
@@ -155,12 +161,14 @@ export default function RegionSearchBar({
             </div>
             <p
               className={`text-[10px] sm:text-[11px] font-bold truncate ${
-                isPersonal ? 'text-sky-700' : 'text-emerald-700'
+                isPersonal ? 'text-sky-700' : isPartner ? 'text-amber-700' : 'text-emerald-700'
               }`}
             >
               {isPersonal
                 ? '집값 · 전세안전 · 학군 · 대출 · 미래가치 AI 진단'
-                : '부동산 개발 · 입지 · 분양성 · 사업수지 AI'}
+                : isPartner
+                  ? '토지작업 · 지주공동 · 블라인드 딜 · 성과보수 AI'
+                  : '부동산 개발 · 입지 · 분양성 · 사업수지 AI'}
             </p>
           </div>
         </div>
@@ -173,14 +181,21 @@ export default function RegionSearchBar({
               className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-extrabold active:scale-95 transition ${
                 isPersonal
                   ? 'border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100'
-                  : 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  : isPartner
+                    ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                    : 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
               }`}
-              title="개인용 / 기업·개발자용 모드 전환"
+              title="개인용 / 기업·개발자용 / 토지작업·공동개발 모드 전환"
             >
               {isPersonal ? (
                 <>
                   <Home className="h-3 w-3 shrink-0" />
                   <span>개인용</span>
+                </>
+              ) : isPartner ? (
+                <>
+                  <Handshake className="h-3 w-3 shrink-0" />
+                  <span>공동개발</span>
                 </>
               ) : (
                 <>

@@ -1,8 +1,8 @@
 'use client';
 
-import { ArrowRight, Building2, Home, X } from 'lucide-react';
+import { ArrowRight, Building2, Handshake, Home, X } from 'lucide-react';
 
-export type UserMode = 'personal' | 'pro';
+export type UserMode = 'personal' | 'pro' | 'partner';
 
 interface ModeSelectorModalProps {
   isOpen: boolean;
@@ -13,7 +13,7 @@ interface ModeSelectorModalProps {
 
 /**
  * 광고 모달 종료 후 또는 상단 전환 버튼 클릭 시 나타나는
- * [일반 개인용] vs [기업·개발자용] 진입 모드 선택 모달 (Tripo 3D 에셋 프리뷰 포함)
+ * [일반 개인용] vs [기업·개발자용] vs [토지작업·공동개발] 진입 모드 선택 모달 (Tripo 3D 에셋 프리뷰 포함)
  */
 export default function ModeSelectorModal({
   isOpen,
@@ -30,7 +30,7 @@ export default function ModeSelectorModal({
       aria-label="이용 목적 모드 선택"
       className="fixed inset-0 z-[1400] flex items-center justify-center bg-slate-900/65 backdrop-blur-sm p-4 overflow-y-auto"
     >
-      <div className="relative w-full max-w-2xl rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl space-y-4 my-auto">
+      <div className="relative w-full max-w-4xl rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl space-y-4 my-auto">
         {onClose && (
           <button
             type="button"
@@ -48,7 +48,7 @@ export default function ModeSelectorModal({
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           {/* 1. 일반 개인용 모드 (스카이블루 테마) */}
           <button
             type="button"
@@ -123,6 +123,45 @@ export default function ModeSelectorModal({
 
             <div className="pt-0.5 flex items-center justify-between text-xs font-extrabold text-emerald-700">
               <span>기업·개발자 모드로 시작</span>
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </div>
+          </button>
+
+          {/* 3. 토지작업 · 공동개발 모드 (앰버·골드 테마) */}
+          <button
+            type="button"
+            onClick={() => onSelectMode('partner')}
+            className={`group text-left rounded-2xl border-2 p-4 transition-all hover:shadow-lg active:scale-[0.99] space-y-2.5 ${
+              currentMode === 'partner'
+                ? 'border-amber-500 bg-amber-50/50 shadow-md'
+                : 'border-slate-200 bg-white hover:border-amber-400'
+            }`}
+          >
+            <div className="relative h-36 sm:h-40 w-full overflow-hidden rounded-xl border border-amber-200/80 bg-amber-50">
+              <img
+                src="/assets/mode-partner.jpg"
+                alt="토지작업·공동개발 3D 일러스트"
+                className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-amber-950/15 via-transparent to-transparent" />
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-base font-extrabold text-amber-950 whitespace-nowrap">
+                <Handshake className="h-4 w-4 text-amber-600 shrink-0" />
+                토지작업·공동개발
+              </span>
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 whitespace-nowrap shrink-0">
+                지주·중개·시행
+              </span>
+            </div>
+
+            <p className="text-[11px] font-semibold text-slate-500">
+              합필 작업·지주공동·블라인드 딜·성과보수
+            </p>
+
+            <div className="pt-0.5 flex items-center justify-between text-xs font-extrabold text-amber-700">
+              <span>공동개발 모드로 시작</span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </div>
           </button>

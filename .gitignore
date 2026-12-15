@@ -42,3 +42,4 @@ next-env.d.ts
 
 # temp backtest checkpoints
 tmp-*.json
+backups/

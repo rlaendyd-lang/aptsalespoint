@@ -23,7 +23,7 @@ export const DEFAULT_PROJECT_OPTIONS: ProjectOptionConfig = {
 /** 점수(0~100)에 따른 등급 및 설명 반환 */
 export function getScoreGradeInfo(
   totalScore: number,
-  userMode: 'personal' | 'pro' = 'pro'
+  userMode: 'personal' | 'pro' | 'partner' = 'pro'
 ): {
   grade: ScoreGrade;
   description: string;
