@@ -806,20 +806,20 @@ export default function PartnerWorkspace({
   return (
     <section className="space-y-4">
       {/* 1줄 전용 헤더 */}
-      <div className="rounded-2xl border border-amber-200/90 bg-white px-3.5 py-2.5 shadow-sm flex items-center justify-between gap-2">
+      <div className="rounded-2xl border border-indigo-200/80 bg-white px-3.5 py-2.5 shadow-[0_4px_16px_rgba(79,70,229,0.06)] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl ring-1 ring-amber-300 shadow-sm">
+          <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl ring-1 ring-indigo-200 shadow-sm">
             <img
               src="/assets/brand-logo.jpg"
               alt="랜드 인사이트 로고"
-              className="h-full w-full object-cover scale-[1.08] hue-rotate-[-78deg] saturate-[1.35] brightness-[1.04]"
+              className="h-full w-full object-cover scale-[1.08] hue-rotate-[110deg] saturate-[1.15] brightness-[1.02]"
             />
           </div>
           <div className="min-w-0">
             <h1 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
               랜드 인사이트 · 공동개발 제안
             </h1>
-            <p className="text-[10px] sm:text-[11px] font-bold text-amber-700 truncate">
+            <p className="text-[10px] sm:text-[11px] font-bold text-indigo-700 truncate">
               중개사·지주 땅 제안 ↔ 개발사 부지 찾기 (안전거래 중계)
             </p>
           </div>
@@ -840,7 +840,7 @@ export default function PartnerWorkspace({
             <button
               type="button"
               onClick={onOpenModeSelector}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-extrabold text-amber-800 hover:bg-amber-100 active:scale-95 transition"
+              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-[11px] font-extrabold text-indigo-700 hover:bg-indigo-100 active:scale-95 transition"
             >
               <Handshake className="h-3.5 w-3.5 shrink-0" />
               <span>모드 전환</span>
@@ -851,9 +851,9 @@ export default function PartnerWorkspace({
 
       {/* 미가입 시: 체험용 예시 1클릭 가입·인증 과정 안내 + 정식 가입은 관리 탭 유도 */}
       {memberLoaded && !memberAccount ? (
-        <div className="rounded-3xl border-2 border-amber-200 bg-white p-5 sm:p-7 shadow-sm space-y-5 text-center">
+        <div className="rounded-3xl border border-indigo-200/80 bg-white p-5 sm:p-7 shadow-[0_6px_24px_rgba(15,23,42,0.05)] space-y-5 text-center">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-extrabold text-amber-800">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200 px-3 py-1 text-[11px] font-extrabold text-indigo-700">
               <Sparkles className="h-3.5 w-3.5" />
               시연 · 체험 모드 (가입/인증 과정 바로 체험)
             </div>
@@ -871,10 +871,10 @@ export default function PartnerWorkspace({
               onClick={() =>
                 handleQuickDemoEnter('agent', '행복공인중개사 (예시)', '010-1234-5678', '11650-2025-00099')
               }
-              className="rounded-2xl border-2 border-emerald-200 bg-emerald-50/40 hover:border-emerald-500 p-4 transition space-y-1.5"
+              className="rounded-2xl border border-slate-200 bg-slate-50/50 hover:border-indigo-500 hover:bg-indigo-50/40 p-4 transition space-y-1.5"
             >
-              <div className="text-sm font-extrabold text-emerald-950 flex items-center gap-1.5">
-                <Handshake className="h-4 w-4 text-emerald-600" />
+              <div className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                <Handshake className="h-4 w-4 text-indigo-600" />
                 <span>공인중개사 예시로 시작</span>
               </div>
               <p className="text-[11px] text-slate-600">
@@ -887,9 +887,9 @@ export default function PartnerWorkspace({
               onClick={() =>
                 handleQuickDemoEnter('developer', '(주)드림개발 (예시)', '02-555-1234', '123-81-45678')
               }
-              className="rounded-2xl border-2 border-indigo-200 bg-indigo-50/40 hover:border-indigo-500 p-4 transition space-y-1.5"
+              className="rounded-2xl border border-slate-200 bg-slate-50/50 hover:border-indigo-500 hover:bg-indigo-50/40 p-4 transition space-y-1.5"
             >
-              <div className="text-sm font-extrabold text-indigo-950 flex items-center gap-1.5">
+              <div className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
                 <Building2 className="h-4 w-4 text-indigo-600" />
                 <span>개발사 예시로 시작</span>
               </div>
@@ -903,10 +903,10 @@ export default function PartnerWorkspace({
               onClick={() =>
                 handleQuickDemoEnter('landowner', '김대지주 (예시)', '010-9876-5432', '1101-2025-004321')
               }
-              className="rounded-2xl border-2 border-amber-200 bg-amber-50/40 hover:border-amber-500 p-4 transition space-y-1.5"
+              className="rounded-2xl border border-slate-200 bg-slate-50/50 hover:border-indigo-500 hover:bg-indigo-50/40 p-4 transition space-y-1.5"
             >
-              <div className="text-sm font-extrabold text-amber-950 flex items-center gap-1.5">
-                <Home className="h-4 w-4 text-amber-600" />
+              <div className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                <Home className="h-4 w-4 text-indigo-600" />
                 <span>대지주 예시로 시작</span>
               </div>
               <p className="text-[11px] text-slate-600">
@@ -921,7 +921,7 @@ export default function PartnerWorkspace({
               <button
                 type="button"
                 onClick={() => onGoToManagement('pro')}
-                className="font-extrabold text-amber-700 hover:underline"
+                className="font-extrabold text-indigo-700 hover:underline"
               >
                 기업용 관리 탭에서 가입·인증하기 →
               </button>
@@ -937,14 +937,14 @@ export default function PartnerWorkspace({
               onClick={() => setMainTab('propose')}
               className={`rounded-2xl border-2 p-3.5 sm:p-4 text-left transition-all ${
                 mainTab === 'propose'
-                  ? 'border-amber-500 bg-gradient-to-br from-amber-50 to-white shadow-md ring-2 ring-amber-200/50'
-                  : 'border-slate-200 bg-white hover:border-amber-300'
+                  ? 'border-indigo-600 bg-indigo-50/50 shadow-sm'
+                  : 'border-slate-200 bg-white hover:border-indigo-300'
               }`}
             >
               <div className="flex items-center gap-2">
                 <span
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                    mainTab === 'propose' ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-500'
+                    mainTab === 'propose' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-500'
                   }`}
                 >
                   <Handshake className="h-4 w-4" />
@@ -965,15 +965,15 @@ export default function PartnerWorkspace({
               onClick={() => setMainTab('seek')}
               className={`rounded-2xl border-2 p-3.5 sm:p-4 text-left transition-all ${
                 mainTab === 'seek'
-                  ? 'border-amber-500 bg-gradient-to-br from-amber-50 to-white shadow-md ring-2 ring-amber-200/50'
-                  : 'border-slate-200 bg-white hover:border-amber-300'
+                  ? 'border-indigo-600 bg-indigo-50/50 shadow-sm'
+                  : 'border-slate-200 bg-white hover:border-indigo-300'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span
                     className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                      mainTab === 'seek' ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-500'
+                      mainTab === 'seek' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-500'
                     }`}
                   >
                     <Building2 className="h-4 w-4" />
@@ -987,7 +987,7 @@ export default function PartnerWorkspace({
                     </div>
                   </div>
                 </div>
-                <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-extrabold text-white shrink-0">
+                <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-extrabold text-white shrink-0">
                   {boardDeals.length}건
                 </span>
               </div>
@@ -1003,7 +1003,7 @@ export default function PartnerWorkspace({
 
           {copiedNotice && (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 flex items-center gap-2">
-              <ClipboardCheck className="h-4 w-4 shrink-0 text-amber-600" />
+              <ClipboardCheck className="h-4 w-4 shrink-0 text-indigo-600" />
               <span>{copiedNotice}</span>
             </div>
           )}
@@ -1038,19 +1038,19 @@ export default function PartnerWorkspace({
               {/* STEP 1 & 2 */}
               <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
                 <div className="space-y-2">
-                  <div className="text-xs font-extrabold text-amber-700">1단계 · 내 상황 선택</div>
+                  <div className="text-xs font-extrabold text-indigo-700">1단계 · 내 상황 선택</div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       onClick={() => setProposerRole('landowner')}
                       className={`rounded-2xl border-2 p-3 text-left transition ${
                         proposerRole === 'landowner'
-                          ? 'border-amber-500 bg-amber-50/50'
-                          : 'border-slate-200 hover:border-amber-300'
+                          ? 'border-indigo-500 bg-indigo-50/50'
+                          : 'border-slate-200 hover:border-indigo-300'
                       }`}
                     >
                       <div className="flex items-center gap-1.5 text-sm font-extrabold text-slate-900">
-                        <Home className="h-4 w-4 text-amber-600" />
+                        <Home className="h-4 w-4 text-indigo-600" />
                         <span>내 땅이 있음 (대지주)</span>
                       </div>
                       <p className="mt-1 text-[11px] text-slate-500">
@@ -1063,12 +1063,12 @@ export default function PartnerWorkspace({
                       onClick={() => setProposerRole('agent_pm')}
                       className={`rounded-2xl border-2 p-3 text-left transition ${
                         proposerRole === 'agent_pm'
-                          ? 'border-amber-500 bg-amber-50/50'
-                          : 'border-slate-200 hover:border-amber-300'
+                          ? 'border-indigo-500 bg-indigo-50/50'
+                          : 'border-slate-200 hover:border-indigo-300'
                       }`}
                     >
                       <div className="flex items-center gap-1.5 text-sm font-extrabold text-slate-900">
-                        <Handshake className="h-4 w-4 text-amber-600" />
+                        <Handshake className="h-4 w-4 text-indigo-600" />
                         <span>땅을 모아서 제안 (공인중개사)</span>
                       </div>
                       <p className="mt-1 text-[11px] text-slate-500">
@@ -1079,7 +1079,7 @@ export default function PartnerWorkspace({
                 </div>
 
                 <div className="space-y-2 pt-1">
-                  <div className="text-xs font-extrabold text-amber-700">2단계 · 무엇을 지을 땅인가요?</div>
+                  <div className="text-xs font-extrabold text-indigo-700">2단계 · 무엇을 지을 땅인가요?</div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {(Object.keys(PARTNER_PROPERTY_PRESETS) as PartnerPropertyCategory[]).map((catKey) => {
                       const preset = PARTNER_PROPERTY_PRESETS[catKey];
@@ -1091,8 +1091,8 @@ export default function PartnerWorkspace({
                           onClick={() => handleSelectPropertyCategory(catKey)}
                           className={`rounded-xl border px-3 py-2 text-left transition ${
                             isSelected
-                              ? 'border-amber-500 bg-amber-50 text-amber-950 shadow-sm'
-                              : 'border-slate-200 bg-white text-slate-600 hover:border-amber-300'
+                              ? 'border-indigo-500 bg-indigo-50 text-indigo-950 shadow-sm'
+                              : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300'
                           }`}
                         >
                           <div className="text-xs font-extrabold">{preset.label}</div>
@@ -1113,7 +1113,7 @@ export default function PartnerWorkspace({
                       placeholder="예: 경기도 성남시 분당구 정자동"
                       value={regionName}
                       onChange={(e) => setRegionName(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 focus:border-amber-500 focus:outline-none"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none"
                     />
                   </label>
 
@@ -1135,7 +1135,7 @@ export default function PartnerWorkspace({
                       placeholder="예: 행복공인중개사"
                       value={authorAlias}
                       onChange={(e) => setAuthorAlias(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 focus:border-amber-500 focus:outline-none"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none"
                     />
                   </label>
                 </div>
@@ -1145,16 +1145,16 @@ export default function PartnerWorkspace({
               <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="text-xs font-extrabold text-amber-700">3단계 · 땅(필지) 정보 입력</div>
+                    <div className="text-xs font-extrabold text-indigo-700">3단계 · 땅(필지) 정보 입력</div>
                     <div className="text-xs text-slate-500 mt-0.5">
                       총 <strong>{metrics.totalAreaSqm.toLocaleString()}㎡</strong> (약 {metrics.totalAreaPyeong}평) · 지주 동의율{' '}
-                      <strong className="text-amber-700">{metrics.committedAreaPercent}%</strong>
+                      <strong className="text-indigo-700">{metrics.committedAreaPercent}%</strong>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={handleAddParcel}
-                    className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-amber-600 transition"
+                    className="inline-flex items-center gap-1 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-indigo-700 transition"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     필지 추가
@@ -1244,7 +1244,7 @@ export default function PartnerWorkspace({
                             type="checkbox"
                             checked={parcel.isContiguous}
                             onChange={(e) => handleUpdateParcel(parcel.id, 'isContiguous', e.target.checked)}
-                            className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                            className="rounded border-slate-300 text-indigo-600 focus:ring-amber-500"
                           />
                           <span>붙음</span>
                         </label>
@@ -1374,7 +1374,7 @@ export default function PartnerWorkspace({
                       type="checkbox"
                       checked={sellerExclusivityAgreed}
                       onChange={(e) => setSellerExclusivityAgreed(e.target.checked)}
-                      className="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                      className="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-amber-500"
                     />
                     <span>
                       선택한 <strong>{exclusivityDays}일 보호 기간</strong> 동안 타처 이중 제안을 자제하며, 정식 미팅이 시작된 후에는 플랫폼 안심 중계를 통해 성실히 협의하겠습니다.
@@ -1385,14 +1385,14 @@ export default function PartnerWorkspace({
 
               {/* STEP 5: 수수료·수익 확인, 법규 검증, 버튼 위 에러 표시 */}
               <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
-                <div className="text-xs font-extrabold text-amber-700">5단계 · 보수 조건 · 법규 확인 후 올리기</div>
+                <div className="text-xs font-extrabold text-indigo-700">5단계 · 보수 조건 · 법규 확인 후 올리기</div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {proposerRole === 'agent_pm' ? (
                     <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-3.5 space-y-2">
                       <div className="flex items-center justify-between text-xs font-extrabold text-slate-800">
                         <span>토지작업 성공보수율 (개발이익 연동)</span>
-                        <span className="text-amber-700">{pmFeeRatePercent}%</span>
+                        <span className="text-indigo-700">{pmFeeRatePercent}%</span>
                       </div>
                       <input
                         type="range"
@@ -1401,7 +1401,7 @@ export default function PartnerWorkspace({
                         step={0.5}
                         value={pmFeeRatePercent}
                         onChange={(e) => setPmFeeRatePercent(Number(e.target.value))}
-                        className="w-full accent-amber-500"
+                        className="w-full accent-indigo-600"
                       />
                       <div className="text-[11px] font-bold text-amber-900">
                         법정 중개보수 {economics.statutoryBrokerageManwon.toLocaleString()}만원 + 작업 성공보수{' '}
@@ -1442,7 +1442,7 @@ export default function PartnerWorkspace({
                 {/* 제안서 미리보기 접이식 */}
                 <details className="rounded-2xl border border-slate-200 bg-slate-50/50 p-3.5">
                   <summary className="cursor-pointer text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
-                    <FileText className="h-4 w-4 text-amber-600" />
+                    <FileText className="h-4 w-4 text-indigo-600" />
                     <span>자동 생성된 지주용 · 시행사용 제안서 미리보기 / 복사</span>
                   </summary>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
@@ -1523,7 +1523,7 @@ export default function PartnerWorkspace({
                           type="checkbox"
                           checked={claimOverride}
                           onChange={(e) => setClaimOverride(e.target.checked)}
-                          className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                          className="rounded border-slate-300 text-indigo-600 focus:ring-amber-500"
                         />
                         <span>
                           &ldquo;현장에서 인허가·종상향을 뚫을 수 있는&rdquo; 조건부 부지입니다 (개발사 카드에 사유 명기 + 감점 반영)
@@ -1559,7 +1559,7 @@ export default function PartnerWorkspace({
                     type="button"
                     disabled={isEncrypting || regulatoryCheck.status === 'blocked'}
                     onClick={handlePublishToBoard}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 px-6 py-3.5 text-sm font-extrabold text-white shadow-md hover:from-amber-600 hover:to-orange-600 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 px-6 py-3.5 text-sm font-extrabold text-white shadow-sm disabled:opacity-40 disabled:cursor-not-allowed transition"
                   >
                     <Lock className="h-4 w-4" />
                     <span>
@@ -1584,13 +1584,13 @@ export default function PartnerWorkspace({
               <div className="rounded-3xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 p-4 text-white shadow-md space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300">
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-[10px] font-extrabold text-indigo-300">
                       <Coins className="h-3 w-3" />
                       부지 1건 상세 열람 {DEAL_UNLOCK_COST_CREDITS} 크레딧 (구독제 부담 없는 초기 종량제)
                     </div>
                     <div className="flex items-baseline gap-2">
                       <span className="text-xs font-bold text-slate-300">내 보유 크레딧</span>
-                      <span className="text-2xl font-extrabold text-amber-400 tabular-nums">
+                      <span className="text-2xl font-extrabold text-indigo-400 tabular-nums">
                         {creditBalance.toLocaleString()}
                       </span>
                       <span className="text-xs font-bold text-slate-400">
@@ -1603,7 +1603,7 @@ export default function PartnerWorkspace({
                     <button
                       type="button"
                       onClick={() => setIsCreditModalOpen('charge')}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-400 transition"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-indigo-500 transition"
                     >
                       <Wallet className="h-3.5 w-3.5" />
                       <span>크레딧 충전</span>
@@ -1644,7 +1644,7 @@ export default function PartnerWorkspace({
               )}
 
               {/* 개발사용 3단 필터 패널 */}
-              <div className="rounded-3xl border border-amber-200 bg-white p-4 shadow-sm space-y-3">
+              <div className="rounded-3xl border border-indigo-200 bg-white p-4 shadow-sm space-y-3">
                 <div className="space-y-1.5">
                   <div className="text-[11px] font-extrabold text-slate-500">지역별 보기</div>
                   <div className="flex flex-wrap gap-1.5">
@@ -1675,8 +1675,8 @@ export default function PartnerWorkspace({
                         onClick={() => setBoardThemeFilter(tf.id)}
                         className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
                           boardThemeFilter === tf.id
-                            ? 'bg-amber-600 text-white shadow-sm'
-                            : 'bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100'
+                            ? 'bg-indigo-600 text-white shadow-sm'
+                            : 'bg-indigo-50 text-indigo-900 border border-indigo-200 hover:bg-indigo-100'
                         }`}
                       >
                         {tf.label}
@@ -1693,8 +1693,8 @@ export default function PartnerWorkspace({
                       onClick={() => setBoardCategoryFilter('all')}
                       className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
                         boardCategoryFilter === 'all'
-                          ? 'bg-emerald-600 text-white shadow-sm'
-                          : 'bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100'
+                          ? 'bg-indigo-600 text-white shadow-sm'
+                          : 'bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100'
                       }`}
                     >
                       전체 유형
@@ -1706,8 +1706,8 @@ export default function PartnerWorkspace({
                         onClick={() => setBoardCategoryFilter(catKey)}
                         className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
                           boardCategoryFilter === catKey
-                            ? 'bg-emerald-600 text-white shadow-sm'
-                            : 'bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100'
+                            ? 'bg-indigo-600 text-white shadow-sm'
+                            : 'bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100'
                         }`}
                       >
                         {PARTNER_PROPERTY_PRESETS[catKey].label}
@@ -1778,7 +1778,7 @@ export default function PartnerWorkspace({
                           <div className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-50 p-2.5 text-center">
                             <div>
                               <div className="text-[10px] font-bold text-slate-400">지주 동의율</div>
-                              <div className="text-sm font-extrabold text-amber-700">{deal.consentRatePercent}%대</div>
+                              <div className="text-sm font-extrabold text-indigo-700">{deal.consentRatePercent}%대</div>
                             </div>
                             <div>
                               <div className="text-[10px] font-bold text-slate-400">예상 개발이익</div>
@@ -1933,7 +1933,7 @@ export default function PartnerWorkspace({
                               setNcndaAgreed(false);
                               setDecryptError(null);
                             }}
-                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 py-2.5 text-xs font-extrabold text-amber-900 hover:bg-amber-100 transition"
+                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 py-2.5 text-xs font-extrabold text-indigo-900 hover:bg-indigo-100 transition"
                           >
                             <Lock className="h-3.5 w-3.5" />
                             <span>
@@ -1960,7 +1960,7 @@ export default function PartnerWorkspace({
         >
           <div className="w-full max-w-md rounded-3xl border border-amber-200 bg-white p-5 sm:p-6 shadow-2xl space-y-4">
             <div className="flex items-center gap-2 text-amber-800">
-              <ShieldCheck className="h-5 w-5 text-amber-600" />
+              <ShieldCheck className="h-5 w-5 text-indigo-600" />
               <h3 className="text-base font-extrabold">비밀유지 약정 · 상세 지번 열람</h3>
             </div>
 
@@ -1987,7 +1987,7 @@ export default function PartnerWorkspace({
                 placeholder="예: (주)드림개발 / 홍길동 팀장"
                 value={developerSignatureInput}
                 onChange={(e) => setDeveloperSignatureInput(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-900 focus:border-amber-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
               />
             </div>
 
@@ -2002,7 +2002,7 @@ export default function PartnerWorkspace({
                 type="checkbox"
                 checked={ncndaAgreed}
                 onChange={(e) => setNcndaAgreed(e.target.checked)}
-                className="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                className="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-amber-500"
               />
               <span>위 비밀유지 및 안심 중계 원칙에 동의합니다.</span>
             </label>
@@ -2019,7 +2019,7 @@ export default function PartnerWorkspace({
                 type="button"
                 disabled={!ncndaAgreed}
                 onClick={handleConfirmNcndaAndDecrypt}
-                className="flex-1 rounded-xl bg-amber-500 py-2.5 text-xs font-extrabold text-white hover:bg-amber-600 disabled:opacity-40 transition"
+                className="flex-1 rounded-xl bg-indigo-600 py-2.5 text-xs font-extrabold text-white hover:bg-indigo-700 disabled:opacity-40 transition"
               >
                 {DEAL_UNLOCK_COST_CREDITS}크레딧 차감 · 지번 보기
               </button>

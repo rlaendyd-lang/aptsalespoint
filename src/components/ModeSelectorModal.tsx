@@ -127,31 +127,31 @@ export default function ModeSelectorModal({
             </div>
           </button>
 
-          {/* 3. 토지작업 · 공동개발 모드 (앰버·골드 테마) */}
+          {/* 3. 토지작업 · 공동개발 모드 (로얄 인디고 테마) */}
           <button
             type="button"
             onClick={() => onSelectMode('partner')}
             className={`group text-left rounded-2xl border-2 p-4 transition-all hover:shadow-lg active:scale-[0.99] space-y-2.5 ${
               currentMode === 'partner'
-                ? 'border-amber-500 bg-amber-50/50 shadow-md'
-                : 'border-slate-200 bg-white hover:border-amber-400'
+                ? 'border-indigo-600 bg-indigo-50/40 shadow-md'
+                : 'border-slate-200 bg-white hover:border-indigo-400'
             }`}
           >
-            <div className="relative h-36 sm:h-40 w-full overflow-hidden rounded-xl border border-amber-200/80 bg-amber-50">
+            <div className="relative h-36 sm:h-40 w-full overflow-hidden rounded-xl border border-indigo-200/80 bg-slate-50">
               <img
                 src="/assets/mode-partner.jpg"
                 alt="토지작업·공동개발 3D 일러스트"
                 className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-amber-950/15 via-transparent to-transparent" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-indigo-950/15 via-transparent to-transparent" />
             </div>
 
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-base font-extrabold text-amber-950 whitespace-nowrap">
-                <Handshake className="h-4 w-4 text-amber-600 shrink-0" />
+              <span className="inline-flex items-center gap-1.5 text-base font-extrabold text-indigo-950 whitespace-nowrap">
+                <Handshake className="h-4 w-4 text-indigo-600 shrink-0" />
                 토지작업·공동개발
               </span>
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 whitespace-nowrap shrink-0">
+              <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700 whitespace-nowrap shrink-0">
                 지주·중개·시행
               </span>
             </div>
@@ -160,7 +160,7 @@ export default function ModeSelectorModal({
               중개사·지주 땅 제안 ↔ 개발사 부지 찾기
             </p>
 
-            <div className="pt-0.5 flex items-center justify-between text-xs font-extrabold text-amber-700">
+            <div className="pt-0.5 flex items-center justify-between text-xs font-extrabold text-indigo-700">
               <span>공동개발 모드로 시작</span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </div>
