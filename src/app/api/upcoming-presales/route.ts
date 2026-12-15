@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
+import { findHistoricalRegionStats } from '@/lib/historicalLookup';
+import { getRegionalPulseForRegion } from '@/lib/liveMarketCalibration';
 import { encryptPayload } from '@/lib/payloadCipher';
 
 export const maxDuration = 45;
@@ -266,13 +268,37 @@ function attachPersonalStrategy(
     budgetManwon,
   } = params;
 
+  const hist = findHistoricalRegionStats(item.location);
+  const pulse = getRegionalPulseForRegion(item.location);
+  const recent2Y = hist?.yearlyStats ? [...hist.yearlyStats].sort((a, b) => a.year - b.year).slice(-2) : [];
+  const recentModels = recent2Y.reduce((s, y) => s + y.models, 0);
+  const recentCloseRate =
+    recentModels > 0
+      ? recent2Y.reduce((s, y) => s + y.closeRate * y.models, 0) / recentModels
+      : hist?.overallCloseRate ?? null;
+  const effectiveCloseRate = pulse?.rank1CloseRate ?? recentCloseRate;
+  const isHotMarket = effectiveCloseRate !== null && effectiveCloseRate >= 85;
+  const isSlowMarket =
+    (effectiveCloseRate !== null && effectiveCloseRate < 45) ||
+    (pulse?.remndrCount != null && pulse.remndrCount >= 5 && (effectiveCloseRate ?? 100) < 60);
+
   let recommendedTrack = '일반공급 · 추첨제';
   let strategyText = '';
 
   if (item.category === 'additional') {
-    recommendedTrack = '무순위·추가모집 (가점 무관)';
-    strategyText =
-      '청약통장 가점이나 다자녀 점수가 낮아도 추첨으로 당첨을 노릴 수 있는 추가모집입니다. 거주요건·유주택 허용 여부만 공고문에서 확인하세요.';
+    if (isHotMarket) {
+      recommendedTrack = '초고경쟁 로또 무순위 (추첨)';
+      strategyText =
+        '인기 권역 추가모집으로 수백~수천 대 1 경쟁이 예상됩니다. 가점보다 무주택·거주요건 및 잔금 현금 조달 가능 여부를 최우선으로 확인하세요.';
+    } else if (isSlowMarket) {
+      recommendedTrack = '미분양·잔여세대 선별 (할인 확인)';
+      strategyText =
+        '최근 권역 1순위 마감률이 낮아 미분양·선착순 물량 가능성이 있습니다. 계약금 완화·중도금 무이자·주변 악성 미분양을 비교한 뒤 보수적으로 접근하세요.';
+    } else {
+      recommendedTrack = '무순위·추가모집 (가점 무관)';
+      strategyText =
+        '청약통장 가점이나 다자녀 점수가 낮아도 추첨으로 당첨을 노릴 수 있는 추가모집입니다. 거주요건·유주택 허용 여부만 공고문에서 확인하세요.';
+    }
   } else if (hasNewborn) {
     recommendedTrack = '신생아 특공 · 우선공급';
     strategyText =
@@ -302,6 +328,10 @@ function attachPersonalStrategy(
     } else {
       strategyText += ` (84㎡ 기준 약 ${formatManwon(Math.abs(gap))}원 부족 → 59㎡ 소형 타입 검토)`;
     }
+  }
+
+  if (/상한제|분상제|공공/.test(item.supplyNature)) {
+    strategyText += ' (전매제한·실거주의무 기간 및 자금 계획 필수 확인)';
   }
 
   return {

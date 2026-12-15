@@ -65,15 +65,42 @@ const SIDO_SHORT_MAP: Array<[RegExp, string]> = [
   [/제주/, '제주'],
 ];
 
-/** 특례시·통합시 등 행정구역 명칭 변형을 동일 시/도 범위 내에서 정규화 */
+/** 특례시·통합시 등 행정구역 명칭 변형을 동일 시/도 범위 내에서 정규화 (광역시 자치구 훼손 방지) */
+const MULTI_GU_CITY_PREFIXES = [
+  '수원',
+  '성남',
+  '용인',
+  '고양',
+  '안산',
+  '안양',
+  '부천',
+  '화성',
+  '청주',
+  '천안',
+  '전주',
+  '포항',
+  '창원',
+];
+
 function normalizeSigunguName(sigungu: string, sido: string): string {
   const trimmed = sigungu.trim();
   if (!trimmed) return '';
   if (trimmed.endsWith('특례시')) {
     return `${trimmed.slice(0, -3)}시`;
   }
+  if (sido === '서울' && trimmed === '서울시') {
+    return '서울특별시';
+  }
+  if (sido === '인천' && (trimmed === '검단신도시' || trimmed === '인천검단시')) {
+    return '인천광역시';
+  }
   if (trimmed === '전남광주통합특별시' && sido === '광주') {
     return '광주광역시';
+  }
+  for (const city of MULTI_GU_CITY_PREFIXES) {
+    if (trimmed.startsWith(city) && trimmed.endsWith('구') && trimmed.length > city.length + 1) {
+      return `${city}시`;
+    }
   }
   return trimmed;
 }

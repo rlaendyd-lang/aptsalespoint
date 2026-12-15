@@ -19,8 +19,9 @@ import {
 } from '@/lib/liveMarketCalibration';
 import {
   applyDeterministicCalibration,
-  evaluateNearbyInfrastructureDelta,
 } from '@/lib/deterministicScoring';
+import { evaluatePlannedHighwayIcFutureDelta } from '@/lib/highwayIcScoring';
+import { resolveNationalPlanContext } from '@/lib/nationalPlans';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
 import { getPropertyTypeMeta } from '@/lib/propertyTypes';
 import { fetchFutureLeadingIndicators } from '@/lib/futureIndicatorsApi';
@@ -331,7 +332,7 @@ export async function POST(request: NextRequest) {
           vworldLandInfo?.admmCd,
           region
         ),
-        2400,
+        3500,
         null
       );
       if (publicSnapshotCache.size >= 50) {
@@ -428,7 +429,7 @@ ${propMeta.rubricPrompt}
 ${lotInstruction}
 ${targetPriceNote}
 
-${getCurrentPolicyPromptBlock()}
+${getCurrentPolicyPromptBlock(region, propertyType)}
 ${officialPromptBlock}
 ${vworldPromptBlock}
 ${futureIndicatorsPrompt}
@@ -582,27 +583,30 @@ ${histPromptBlock}
       ];
     }
 
+    sanitized.lotAddress = lotAddress || undefined;
+    sanitized.precisionLevel = lotAddress ? 'lot' : 'dong';
+    sanitized.propertyType = propertyType;
+
     // 3) 공식 API 수치 기반 유형별 고정 수학 공식 채점 보정
     const deterministic = applyDeterministicCalibration(
       sanitized,
       officialData,
       vworldLandInfo,
       regionalPulse,
-      propertyType
+      propertyType,
+      futureIndicators
     );
-
-    sanitized.propertyType = propertyType;
 
     // 4) 브이월드 도시계획 고시 + 건축HUB 공급 + 행안부 인구 순유입 기반 5년·10년 미래가치 정량 보정
     let futureDelta = 0;
     let confirmedPositiveCount = 0;
     let hasNegativeWarning = false;
     const futureNotes: string[] = [];
-    if (vworldLandInfo?.urbanPlanSummary && vworldLandInfo.urbanPlanSummary.highlights.length > 0) {
-      futureDelta += 2;
+    if (vworldLandInfo?.urbanPlanSummary?.districtUnitPlanCount && vworldLandInfo.urbanPlanSummary.districtUnitPlanCount > 0) {
+      futureDelta += 1;
       confirmedPositiveCount += 1;
       futureNotes.push(
-        `도시계획 공식고시(${vworldLandInfo.urbanPlanSummary.highlights.slice(0, 2).join(', ')})`
+        `지구단위계획 공식고시(${vworldLandInfo.urbanPlanSummary.districtUnitPlanCount}건)`
       );
     }
     if (futureIndicators?.supplyPressureStatus === '공급공백수혜') {
@@ -625,38 +629,72 @@ ${histPromptBlock}
         futureNotes.push(`행안부 인구감소(${futureIndicators.populationChangePercent}%)`);
       }
     }
-    if (
-      futureIndicators?.unsoldHousingCount != null &&
-      !futureIndicators.unsoldIsSidoFallback
-    ) {
-      if (futureIndicators.unsoldHousingCount >= 2000) {
-        futureDelta -= 2;
+    let sentPostHocDeduction = 0;
+    const applySentPostHocDeduction = (pts: number) => {
+      if (pts <= 0 || sentPostHocDeduction >= 3) return 0;
+      const allowed = Math.min(pts, 3 - sentPostHocDeduction);
+      sanitized.scores.sentimentMomentum.score = Math.max(
+        0,
+        sanitized.scores.sentimentMomentum.score - allowed
+      );
+      sentPostHocDeduction += allowed;
+      return allowed;
+    };
+
+    if (futureIndicators?.unsoldHousingCount != null) {
+      if (!futureIndicators.unsoldIsSidoFallback) {
+        if (futureIndicators.unsoldHousingCount >= 2000) {
+          futureDelta -= 2;
+          hasNegativeWarning = true;
+          // 미분양 적체는 현재 가격·심리 점수에도 보수적으로 반영 (이중 감점 방지를 위해 -1점 한도)
+          sanitized.scores.priceSupply.score = Math.max(0, sanitized.scores.priceSupply.score - 1);
+          futureNotes.push(
+            `KOSIS 미분양 누적(${futureIndicators.unsoldHousingCount.toLocaleString('ko-KR')}호)`
+          );
+        } else if (futureIndicators.unsoldHousingCount <= 200) {
+          futureDelta += 1;
+          confirmedPositiveCount += 1;
+          futureNotes.push('KOSIS 미분양 희소');
+        }
+      } else if (futureIndicators.unsoldHousingCount >= 3000) {
+        // 시/도 폴백이라도 광역 미분양 적체가 심각하면 보수적으로 참고 경고 및 -1점 한도 반영
         hasNegativeWarning = true;
-        // 미분양 적체는 현재 가격·심리 점수에도 보수적으로 반영 (이중 감점 방지를 위해 -1점 한도)
         sanitized.scores.priceSupply.score = Math.max(0, sanitized.scores.priceSupply.score - 1);
         futureNotes.push(
-          `KOSIS 미분양 누적(${futureIndicators.unsoldHousingCount.toLocaleString('ko-KR')}호)`
+          `광역 시·도 미분양 참고(${futureIndicators.unsoldHousingCount.toLocaleString('ko-KR')}호 · 시군구 미매칭)`
         );
-      } else if (futureIndicators.unsoldHousingCount <= 200) {
-        futureDelta += 1;
-        confirmedPositiveCount += 1;
-        futureNotes.push('KOSIS 미분양 희소');
       }
     }
     if (
       futureIndicators?.afterCompletionUnsoldCount != null &&
-      !futureIndicators.unsoldIsSidoFallback &&
       futureIndicators.afterCompletionUnsoldCount >= 500
     ) {
-      futureDelta -= 1;
+      if (!futureIndicators.unsoldIsSidoFallback) {
+        futureDelta -= 1;
+        hasNegativeWarning = true;
+        applySentPostHocDeduction(1);
+        futureNotes.push(
+          `준공 후 악성 미분양(${futureIndicators.afterCompletionUnsoldCount.toLocaleString('ko-KR')}호) 주의`
+        );
+      } else {
+        hasNegativeWarning = true;
+        futureNotes.push(
+          `광역 준공 후 악성 미분양(${futureIndicators.afterCompletionUnsoldCount.toLocaleString('ko-KR')}호 · 시군구 미매칭 참고)`
+        );
+      }
+    }
+    // 인구감소 + 시군구 미분양 + 공급과잉 동시 충족 시 복합위기 1회 교차 경고
+    if (
+      futureIndicators?.populationChangePercent != null &&
+      futureIndicators.populationChangePercent <= -1.0 &&
+      futureIndicators?.unsoldHousingCount != null &&
+      !futureIndicators.unsoldIsSidoFallback &&
+      futureIndicators.unsoldHousingCount >= 1500 &&
+      futureIndicators?.supplyPressureStatus === '공급과잉경고'
+    ) {
+      futureDelta -= 2;
       hasNegativeWarning = true;
-      sanitized.scores.sentimentMomentum.score = Math.max(
-        0,
-        sanitized.scores.sentimentMomentum.score - 1
-      );
-      futureNotes.push(
-        `준공 후 악성 미분양(${futureIndicators.afterCompletionUnsoldCount.toLocaleString('ko-KR')}호) 주의`
-      );
+      futureNotes.push('복합위기(인구감소·미분양·공급과잉 동시 발생) 경보');
     }
     if (futureIndicators?.rebSupplyDemandIndex != null) {
       if (futureIndicators.rebSupplyDemandIndex >= 102) {
@@ -685,30 +723,54 @@ ${histPromptBlock}
       typeof sanitized.schoolCapacity?.academyAccessScore === 'number' &&
       sanitized.schoolCapacity.academyAccessScore >= 8
     ) {
-      sanitized.scores.locationInfra.score = Math.min(25, sanitized.scores.locationInfra.score + 1);
-      confirmedPositiveCount += 1;
+      sanitized.scores.locationInfra.score = Math.min(30, sanitized.scores.locationInfra.score + 1);
       deterministic.notes.push(
         `[중·고교 학군·학원가 우수] 학원가 접근성 ${sanitized.schoolCapacity.academyAccessScore}/10점 반영 (입지 +1점)`
       );
     }
     if (sanitized.tab3Strategy?.unsoldDiscountStatus === '적극할인') {
       hasNegativeWarning = true;
-      sanitized.scores.sentimentMomentum.score = Math.max(
-        0,
-        sanitized.scores.sentimentMomentum.score - 1
-      );
-      deterministic.notes.push(
-        '[미분양 할인 분양 포착] 계약금 완화·중도금 무이자 등 적극 할인 조건 확인으로 심리 -1점 보수 조정'
-      );
+      const deducted = applySentPostHocDeduction(1);
+      if (deducted > 0) {
+        deterministic.notes.push(
+          '[미분양 할인 분양 포착] 계약금 완화·중도금 무이자 등 적극 할인 조건 확인으로 심리 -1점 보수 조정'
+        );
+      }
     }
-    if (
-      sanitized.tab3Strategy?.sentiment?.negative >= 65 &&
-      sanitized.scores.sentimentMomentum.score > 12
-    ) {
-      sanitized.scores.sentimentMomentum.score = 12;
-      deterministic.notes.push(
-        `[여론 정합성 교정] 부정 여론 비중 ${sanitized.tab3Strategy.sentiment.negative}% 반영으로 심리 점수 상한(12점) 제한`
-      );
+    const negSent = sanitized.tab3Strategy?.sentiment?.negative;
+    const posSent = sanitized.tab3Strategy?.sentiment?.positive ?? 0;
+    if (typeof negSent === 'number') {
+      if (negSent >= 65) {
+        applySentPostHocDeduction(2);
+        if (sanitized.scores.sentimentMomentum.score > 10) {
+          sanitized.scores.sentimentMomentum.score = 10;
+        }
+        deterministic.notes.push(
+          `[여론 정합성 교정] 부정 여론 ${negSent}% 압도 반영으로 심리 상한(10점) 제한`
+        );
+      } else if (negSent >= 50 && negSent > posSent) {
+        applySentPostHocDeduction(1);
+        if (sanitized.scores.sentimentMomentum.score > 13) {
+          sanitized.scores.sentimentMomentum.score = 13;
+        }
+        deterministic.notes.push(
+          `[여론 정합성 교정] 부정 여론(${negSent}%) 과반 우세 반영으로 심리 상한(13점) 제한`
+        );
+      }
+      // 시군구 직접 실측 미분양과 낙관 여론 간 괴리 경보
+      if (
+        posSent >= 55 &&
+        futureIndicators?.unsoldHousingCount != null &&
+        !futureIndicators.unsoldIsSidoFallback &&
+        futureIndicators.unsoldHousingCount >= 2000
+      ) {
+        if (sanitized.scores.sentimentMomentum.score > 13) {
+          sanitized.scores.sentimentMomentum.score = 13;
+        }
+        deterministic.notes.push(
+          '[여론-실데이터 괴리 경보] 낙관 여론 대비 시군구 미분양 적체가 커 심리 상한(13점) 보수 제한'
+        );
+      }
     }
     if (futureIndicators?.populationStatNote) {
       deterministic.populationTrend = {
@@ -723,38 +785,47 @@ ${histPromptBlock}
         note: futureIndicators.populationStatNote,
       };
     }
+
+    // 4-1) 대한민국 상위 국가계획(제5차 국토종합·제4차 수도권정비·국가철도망·국가산단·도심융합특구) 반영
+    const nationalPlanCtx = resolveNationalPlanContext(region, propertyType);
+    if (nationalPlanCtx.futureDelta !== 0) {
+      futureDelta += nationalPlanCtx.futureDelta;
+    }
+    if (nationalPlanCtx.hasStrategicCatalyst) {
+      confirmedPositiveCount += 1;
+      futureNotes.push(nationalPlanCtx.matchedPlans[nationalPlanCtx.matchedPlans.length - 1]);
+    }
+    if (nationalPlanCtx.hasRegulatoryCaution) {
+      hasNegativeWarning = true;
+    }
+    // 4-2) 개통 예정 고속도로 IC(다른 색 핀) 미래가치 가산점 반영
+    const plannedIcEval = evaluatePlannedHighwayIcFutureDelta(
+      vworldLandInfo?.highwayICs,
+      propertyType
+    );
+    if (plannedIcEval.futureDelta > 0) {
+      futureDelta += plannedIcEval.futureDelta;
+      confirmedPositiveCount += 1;
+    }
+    if (plannedIcEval.notes.length > 0) {
+      futureNotes.push(plannedIcEval.notes[0]);
+      deterministic.notes.push(plannedIcEval.notes[0]);
+    }
     if (futureNotes.length > 0 && sanitized.forecast5Y) {
       sanitized.forecast5Y.catalyst = `${sanitized.forecast5Y.catalyst} [${futureNotes.join(' · ')}]`;
     }
     if (futureNotes.length > 0 && sanitized.forecast10Y) {
       sanitized.forecast10Y.catalyst = `${sanitized.forecast10Y.catalyst} [${futureNotes.join(' · ')}]`;
     }
-
-    // 브이월드 실측 선호·기피 인프라 입지 가감점 집계 (AI 기피시설 감점과 중복 차감 방지)
-    let measuredInfraDelta = 0;
-    if (vworldLandInfo?.nearbyMeasuredFacilities?.length) {
-      const existingAiNimby = (sanitized.nimbyFactors || []).reduce(
-        (sum, f) => sum + (f.deductionPoints < 0 ? f.deductionPoints : 0),
-        0
-      );
-      const infraEval = evaluateNearbyInfrastructureDelta(
-        vworldLandInfo.nearbyMeasuredFacilities,
-        propertyType,
-        existingAiNimby
-      );
-      measuredInfraDelta = infraEval.locDelta;
-      if (infraEval.locDelta > 0) confirmedPositiveCount += 1;
-      if (infraEval.hasUnmitigatedDirectNimby) hasNegativeWarning = true;
+    if (deterministic.infraEval.hasUnmitigatedDirectNimby) {
+      hasNegativeWarning = true;
     }
 
     // 캠코 온비드 공매 감정평가·유찰률 실측 보정 (현재 점수 + 5·10년 미래 예측 동시 반영)
     const onbidEval = evaluateOnbidScoreDelta(onbidAuction);
     if (onbidEval.delta < 0) {
       hasNegativeWarning = true;
-      sanitized.scores.sentimentMomentum.score = Math.max(
-        0,
-        sanitized.scores.sentimentMomentum.score + onbidEval.delta
-      );
+      applySentPostHocDeduction(Math.abs(onbidEval.delta));
     } else if (onbidEval.delta > 0) {
       confirmedPositiveCount += 1;
       sanitized.scores.priceSupply.score = Math.min(
@@ -902,7 +973,7 @@ ${histPromptBlock}
           (sanitized.forecast5Y?.targetScore ?? sanitized.scores.totalScore),
         confirmedPositiveCount,
         hasNegativeWarning,
-        netMeasuredDelta: futureDelta + measuredInfraDelta + onbidEval.delta,
+        netMeasuredDelta: futureDelta + onbidEval.delta,
       });
       if (sanitized.forecast5Y) {
         sanitized.forecast5Y = {
@@ -941,6 +1012,11 @@ ${histPromptBlock}
       futureIndicators: futureIndicators || undefined,
       onbidAuction,
       courtAuction,
+      nationalPlanContext: {
+        capitalZone: nationalPlanCtx.capitalZone,
+        matchedPlans: nationalPlanCtx.matchedPlans,
+        summaryNotes: nationalPlanCtx.summaryNotes,
+      },
     };
     if (sanitized.forecast5Y) {
       sanitized.forecast5Y = {

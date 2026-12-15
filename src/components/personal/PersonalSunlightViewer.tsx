@@ -64,7 +64,7 @@ export default function PersonalSunlightViewer({
         </div>
       </div>
 
-      <Mini3DAssetPreview modelPath={modelPath} tone="sky" height={180} />
+      <Mini3DAssetPreview modelPath={modelPath} tone="sky" height={180} sunSlot={slotIdx} />
 
       <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-slate-700">
         <strong className="text-amber-800">{current.label} 채광 팁:</strong>{' '}

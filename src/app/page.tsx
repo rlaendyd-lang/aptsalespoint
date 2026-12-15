@@ -142,7 +142,8 @@ export default function HomePage() {
     DEFAULT_SUBSCRIPTION_PROFILE
   );
   const [subscriptionFocusHint, setSubscriptionFocusHint] = useState<string | null>(null);
-  const [hasPickedUserMode, setHasPickedUserMode] = useState<boolean>(true);
+  // 프로그램 진입 시마다 개인/기업 선택 화면을 반드시 띄우기 위해 초기값은 항상 false 유지
+  const [hasPickedUserMode, setHasPickedUserMode] = useState<boolean>(false);
   const [isModeSelectorOpen, setIsModeSelectorOpen] = useState<boolean>(false);
   const [isSourcesOpen, setIsSourcesOpen] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -160,10 +161,8 @@ export default function HomePage() {
     try {
       const savedMode = localStorage.getItem('land_insight_user_mode');
       if (savedMode === 'personal' || savedMode === 'pro') {
+        // 직전 선택 모드는 모달 하이라이트 기본값으로만 활용하고, 진입 시 선택 화면은 항상 노출
         setUserMode(savedMode);
-        setHasPickedUserMode(true);
-      } else {
-        setHasPickedUserMode(false);
       }
 
       const savedPins = localStorage.getItem(PINNED_STORAGE_KEY);
@@ -929,9 +928,9 @@ export default function HomePage() {
         {userMode === 'personal' && !isLoading && (Boolean(currentData) || activeChapter !== 1) && (
           <nav
             aria-label="개인용 분석 메뉴 이동"
-            className="sticky top-2 z-30 rounded-2xl border border-sky-200/90 bg-white/95 backdrop-blur-md p-1 sm:p-1.5 shadow-[0_6px_24px_rgba(2,132,199,0.08)]"
+            className="sticky top-2 z-30 rounded-2xl border border-sky-200/90 bg-white/95 backdrop-blur-md px-1.5 py-2 sm:p-1.5 shadow-[0_6px_24px_rgba(2,132,199,0.08)]"
           >
-            <div className="grid grid-cols-6 gap-0.5 sm:gap-1.5">
+            <div className="flex flex-nowrap overflow-x-auto no-scrollbar gap-1 sm:grid sm:grid-cols-6 sm:gap-1.5">
               {[
                 {
                   id: 1 as const,
@@ -1034,7 +1033,7 @@ export default function HomePage() {
                     key={ch.id}
                     type="button"
                     onClick={() => handleSelectChapter(ch.id)}
-                    className={`relative flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 rounded-xl px-1 py-2 sm:px-2 sm:py-2.5 text-center sm:text-left transition ${
+                    className={`relative shrink-0 min-w-[66px] min-h-[44px] sm:min-w-0 flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 rounded-xl px-2 py-1.5 sm:px-2 sm:py-2.5 text-center sm:text-left transition ${
                       active
                         ? 'bg-sky-600 text-white shadow-sm'
                         : isTabDisabled
@@ -1566,7 +1565,7 @@ export default function HomePage() {
 
             {/* 하단 맥락형 책장 넘기기 (데스크톱: 이전/다음, 모바일: 5장에서 PDF 저장 버튼 표시) */}
             {currentData && (
-              <div className="hidden sm:grid grid-cols-3 gap-3 pt-1">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-1">
                 <button
                   type="button"
                   disabled={activeChapter === 1}

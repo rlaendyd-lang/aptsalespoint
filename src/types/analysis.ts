@@ -335,8 +335,23 @@ export interface RegionAnalysisResult {
         name: string;
         category: '학교' | '교통' | '상업·생활' | '기피시설';
         distanceMeters: number;
+        /** 지도 마커 및 버퍼 시각화용 실측 위·경도 */
+        lat?: number;
+        lng?: number;
         /** 지하화·옥내화·공원화 등 친환경 완화 시설 여부 */
         mitigated?: boolean;
+      }>;
+      /** 반경 약 10km 내 GIS 실측(기존 개통 + 개통 예정) 고속도로 IC·JC 핀 및 거리별 가중치 목록 */
+      highwayICs?: Array<{
+        name: string;
+        lat: number;
+        lng: number;
+        distanceMeters: number;
+        distanceTier?: '초근접' | '핵심접근권' | '유효생활권' | '원거리';
+        weightScore?: number;
+        status?: 'open' | 'planned';
+        routeName?: string;
+        expectedOpenYear?: string;
       }>;
       /** 국토부 도시계획시설·지구단위계획 고시 요약 */
       urbanPlanSummary?: {
@@ -370,6 +385,12 @@ export interface RegionAnalysisResult {
     onbidAuction?: OnbidAuctionBenchmark;
     /** 대법원 법원 경매 실시간 웹 리서치 요약 및 주요 진행·유찰 사건 */
     courtAuction?: CourtAuctionSummary;
+    /** 대한민국 상위 국가계획(제5차 국토종합계획·제4차 수도권정비계획·국가철도망·국가산단·도심융합특구) 매핑 */
+    nationalPlanContext?: {
+      capitalZone: string;
+      matchedPlans: string[];
+      summaryNotes: string[];
+    };
   };
   /** 서버 캐시 응답 여부 */
   isCached?: boolean;

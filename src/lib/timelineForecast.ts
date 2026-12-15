@@ -64,17 +64,31 @@ export function buildFiveYearTimelineAndForecast(
   const curSent = data.scores.sentimentMomentum.score;
   const curTotal = data.scores.totalScore;
 
-  // 공급 추세 분석 (마지막 연도 입주물량이 첫해보다 줄어들면 수급 개선)
-  const supply = data.tab2Market.supplyForecast || [];
-  const firstSupply = supply[0]?.households ?? 2000;
-  const lastSupply = supply[supply.length - 1]?.households ?? 1800;
-  const supplyImproving = lastSupply < firstSupply;
+  // 공급 추세 분석 (빈 배열·NaN 방어 + 중간 연도 입주 피크 스파이크 검사)
+  const supply = (data.tab2Market.supplyForecast || []).filter(
+    (s) => Number.isFinite(s.households) && s.households >= 0
+  );
+  const supplyAvg =
+    supply.length > 0
+      ? supply.reduce((acc, s) => acc + s.households, 0) / supply.length
+      : 2000;
+  const supplyPeak =
+    supply.length > 0 ? Math.max(...supply.map((s) => s.households)) : 2000;
+  const lastSupply = supply[supply.length - 1]?.households ?? supplyAvg;
+  const hasMidSupplySpike = supplyAvg > 0 && supplyPeak > supplyAvg * 1.45;
+  const supplyImproving =
+    supply.length >= 2 && lastSupply < supplyAvg && !hasMidSupplySpike && lastSupply > 0;
 
-  // 미분양 추세 분석
-  const unsold = data.tab2Market.unsoldStats || [];
-  const unsoldFirst = unsold[0]?.count ?? 1000;
-  const unsoldLast = unsold[unsold.length - 1]?.count ?? 900;
-  const unsoldDecreasing = unsoldLast < unsoldFirst;
+  // 미분양 추세 분석 (평균 대비 말기 감소 여부)
+  const unsold = (data.tab2Market.unsoldStats || []).filter(
+    (u) => Number.isFinite(u.count) && u.count >= 0
+  );
+  const unsoldAvg =
+    unsold.length > 0
+      ? unsold.reduce((acc, u) => acc + u.count, 0) / unsold.length
+      : 1000;
+  const unsoldLast = unsold[unsold.length - 1]?.count ?? unsoldAvg;
+  const unsoldDecreasing = unsold.length >= 2 && unsoldLast < unsoldAvg;
 
   // 인프라 평균 진척률
   const avgInfraProgress =

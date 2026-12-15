@@ -9,15 +9,20 @@ import {
 } from '@/lib/historicalLookup';
 import { getRegionalPulseForRegion } from '@/lib/liveMarketCalibration';
 import { getCurrentPolicyPromptBlock } from '@/lib/policyTimeline';
+import { resolveNationalPlanContext } from '@/lib/nationalPlans';
 import { getPropertyTypeMeta } from '@/lib/propertyTypes';
 import { evaluateNearbyInfrastructureDelta } from '@/lib/deterministicScoring';
+import { evaluatePlannedHighwayIcFutureDelta } from '@/lib/highwayIcScoring';
 import { fetchFutureLeadingIndicators } from '@/lib/futureIndicatorsApi';
 import {
   evaluateOnbidScoreDelta,
   fetchOnbidAuctionBenchmark,
 } from '@/lib/onbidAuctionApi';
 import { fetchOfficialPublicData } from '@/lib/publicDataApi';
-import { calibrateRealisticFutureScores } from '@/lib/precisionScoring';
+import {
+  calibrateRealisticFutureScores,
+  SCORING_MODEL_VERSION,
+} from '@/lib/precisionScoring';
 import { encryptPayload } from '@/lib/payloadCipher';
 import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
 import { PropertyType, RecommendedSite } from '@/types/analysis';
@@ -177,7 +182,7 @@ export async function POST(request: NextRequest) {
           .filter((r: unknown): r is string => typeof r === 'string' && r.trim().length > 0)
           .slice(0, 30)
       : [];
-    const cacheKey = `${userMode}__${propertyType}__${areaScope}__${focus}__b${budgetBucket}`;
+    const cacheKey = `${SCORING_MODEL_VERSION}__${userMode}__${propertyType}__${areaScope}__${focus}__b${budgetBucket}`;
 
     if (!body.forceRefresh && excludedRegions.length === 0) {
       const cached = recommendMemoryCache.get(cacheKey);
@@ -449,11 +454,11 @@ ${scaleInstruction}`;
         ) {
           confirmedPositiveCount += 1;
         }
-        if (vworld?.urbanPlanSummary && vworld.urbanPlanSummary.highlights.length > 0) {
-          futureLeadDelta += 2;
+        if (vworld?.urbanPlanSummary?.districtUnitPlanCount && vworld.urbanPlanSummary.districtUnitPlanCount > 0) {
+          futureLeadDelta += 1;
           confirmedPositiveCount += 1;
           futureLeadNotes.push(
-            `도시계획 고시(${vworld.urbanPlanSummary.highlights.slice(0, 2).join(', ')})`
+            `지구단위계획 고시(${vworld.urbanPlanSummary.districtUnitPlanCount}건)`
           );
         }
         if (futureIndicators?.supplyPressureStatus === '공급공백수혜') {
@@ -518,17 +523,41 @@ ${scaleInstruction}`;
           );
         }
 
-        // 브이월드 실측 선호·기피 인프라(14개 키워드, 거리 차등) 동일 기준 반영
-        const infraEval = vworld?.nearbyMeasuredFacilities?.length
-          ? evaluateNearbyInfrastructureDelta(
-              vworld.nearbyMeasuredFacilities,
-              propertyType
-            )
-          : { locDelta: 0, notes: [], hasUnmitigatedDirectNimby: false };
-        if (infraEval.locDelta > 0) confirmedPositiveCount += 1;
+        const nationalPlan = resolveNationalPlanContext(site.region, propertyType);
+        futureLeadDelta += nationalPlan.futureDelta;
+        if (nationalPlan.hasStrategicCatalyst) {
+          confirmedPositiveCount += 1;
+          futureLeadNotes.push(nationalPlan.matchedPlans[nationalPlan.matchedPlans.length - 1]);
+        }
+        if (nationalPlan.hasRegulatoryCaution) {
+          hasNegativeWarning = true;
+        }
+
+        // 브이월드 실측 선호·기피 인프라(14개 키워드) 및 고속도로 IC 거리 가중치 동일 기준 반영
+        const infraEval =
+          vworld?.nearbyMeasuredFacilities?.length || vworld?.highwayICs?.length
+            ? evaluateNearbyInfrastructureDelta(
+                vworld.nearbyMeasuredFacilities || [],
+                propertyType,
+                0,
+                vworld.highwayICs
+              )
+            : { locDelta: 0, notes: [], hasUnmitigatedDirectNimby: false };
         if (infraEval.hasUnmitigatedDirectNimby) hasNegativeWarning = true;
         if (infraEval.locDelta !== 0 && infraEval.notes.length > 0) {
-          futureLeadNotes.push(infraEval.notes[0]);
+          const icNote = infraEval.notes.find((n) => n.includes('고속도로 IC'));
+          futureLeadNotes.push(icNote || infraEval.notes[0]);
+        }
+        const plannedIcEval = evaluatePlannedHighwayIcFutureDelta(
+          vworld?.highwayICs,
+          propertyType
+        );
+        if (plannedIcEval.futureDelta > 0) {
+          futureLeadDelta += plannedIcEval.futureDelta;
+          confirmedPositiveCount += 1;
+        }
+        if (plannedIcEval.notes.length > 0) {
+          futureLeadNotes.push(plannedIcEval.notes[0]);
         }
 
         const calibratedCurrent = Math.min(
@@ -540,7 +569,8 @@ ${scaleInstruction}`;
                 histDelta +
                 typeDataDelta +
                 onbidEval.delta +
-                infraEval.locDelta
+                infraEval.locDelta +
+                nationalPlan.policyDelta
             )
           )
         );
@@ -550,7 +580,7 @@ ${scaleInstruction}`;
           rawFuture10Y: site.futureScore10Y || site.futureScore5Y,
           confirmedPositiveCount,
           hasNegativeWarning,
-          netMeasuredDelta: futureLeadDelta + onbidEval.delta + infraEval.locDelta,
+          netMeasuredDelta: futureLeadDelta + onbidEval.delta,
         });
         const calibratedFuture5Y = calibratedFuture.score5Y;
         const calibratedFuture10Y = calibratedFuture.score10Y;

@@ -190,9 +190,11 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
           <span className="mt-0.5 block text-sm sm:text-base font-extrabold text-amber-600 tabular-nums">
             {onbidRateDisplay}
           </span>
-          <span className="mt-0.5 block text-[10px] text-slate-400 truncate">
-            인도명령 없음 · 압류/신탁 확인
-          </span>
+          {(data.officialData?.onbidAuction?.sampleCount ?? 0) > 0 && (
+            <span className="mt-0.5 block text-[10px] text-slate-400 truncate">
+              보증금=입찰가10% · 인도명령 없음
+            </span>
+          )}
         </div>
         <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm">
           <span className="block text-[11px] font-semibold text-slate-500">용도지역</span>
@@ -202,8 +204,8 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
         </div>
       </div>
 
-      {/* 세그먼트 3탭 네비게이션 */}
-      <div className="sticky top-2 z-20 rounded-2xl border border-slate-200/90 bg-white/95 p-1 backdrop-blur-md shadow-[0_6px_20px_rgba(15,23,42,0.06)]">
+      {/* 세그먼트 3탭 네비게이션 (모바일은 챕터 상단바와 sticky 충돌 방지를 위해 static 처리) */}
+      <div className="static sm:sticky sm:top-[76px] z-20 rounded-2xl border border-slate-200/90 bg-white/95 p-1 backdrop-blur-md shadow-[0_6px_20px_rgba(15,23,42,0.06)]">
         <div className="grid grid-cols-3 gap-1">
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -325,6 +327,42 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
             </AccordionCard>
           )}
 
+
+          {/* 상위 국가 국토·수도권정비·철도·국가산단 계획 매핑 */}
+          {data.officialData?.nationalPlanContext &&
+            data.officialData.nationalPlanContext.matchedPlans.length > 0 && (
+              <AccordionCard
+                title="국가 국토 · 수도권정비 · 철도 · 산단 계획"
+                badge={data.officialData.nationalPlanContext.capitalZone}
+                badgeTone={
+                  data.officialData.nationalPlanContext.capitalZone === '자연보전권역'
+                    ? 'rose'
+                    : data.officialData.nationalPlanContext.capitalZone === '과밀억제권역'
+                    ? 'amber'
+                    : 'sky'
+                }
+                icon={<Layers className="h-4 w-4 text-sky-600 shrink-0" />}
+              >
+                <div className="flex flex-wrap gap-1.5">
+                  {data.officialData.nationalPlanContext.matchedPlans.map((plan, idx) => (
+                    <span
+                      key={idx}
+                      className="rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-800"
+                    >
+                      {plan}
+                    </span>
+                  ))}
+                </div>
+                {data.officialData.nationalPlanContext.summaryNotes.length > 0 && (
+                  <ul className="space-y-1 text-xs text-slate-700 leading-relaxed pt-1">
+                    {data.officialData.nationalPlanContext.summaryNotes.map((note, idx) => (
+                      <li key={idx}>· {note}</li>
+                    ))}
+                  </ul>
+                )}
+              </AccordionCard>
+            )}
+
           {/* 정부·지자체 공고 타임라인 (기본 접힘) */}
           <AccordionCard
             title="정부·지자체 주요 공고 타임라인"
@@ -445,6 +483,7 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
               </p>
             </AccordionCard>
           )}
+
         </div>
       )}
 
@@ -521,6 +560,7 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
             </AccordionCard>
           )}
 
+
           {(data.officialData?.futureIndicators ||
             data.officialData?.vworldLandInfo?.urbanPlanSummary) && (
             <AccordionCard
@@ -557,6 +597,7 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
               </div>
             </AccordionCard>
           )}
+
 
           {data.officialData?.onbidAuction && (
             <AccordionCard
@@ -720,6 +761,7 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
             </AccordionCard>
           )}
 
+
           {data.officialData?.courtAuction && (
             <AccordionCard
               title="법원 경매 현황 · 진행·가격인하(유찰) 물건"
@@ -770,6 +812,7 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
               </p>
             </AccordionCard>
           )}
+
 
           {!isPersonal &&
             data.officialData?.deterministicNotes &&
@@ -822,6 +865,7 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
               </div>
             </AccordionCard>
           )}
+
 
           <AccordionCard
             title="인근 비교 단지 분양가 · 실거래가"

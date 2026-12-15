@@ -22,6 +22,8 @@ export interface LoanProgramPreset {
   avgUtilizationRatio: number;
   /** 자금 취급·주선 수수료율 (%) */
   originationFeePercent: number;
+  /** 대출 단계 구분 (개발·분양 PF vs 준공후 장기 보유 담보) */
+  loanPhase?: 'development_pf' | 'long_term_hold';
 }
 
 // 현재 한국은행 기준금리 참고 기준 (%)
@@ -137,6 +139,7 @@ export function getLoanProgramsForPropertyType(
           baseSpreadPercent: 2.0,
           avgUtilizationRatio: 1.0,
           originationFeePercent: 0.5,
+          loanPhase: 'long_term_hold',
         },
       ];
 
@@ -157,6 +160,7 @@ export function getLoanProgramsForPropertyType(
           baseSpreadPercent: 1.1,
           avgUtilizationRatio: 1.0,
           originationFeePercent: 0.2,
+          loanPhase: 'long_term_hold',
         },
         {
           id: 'factory_bank_mortgage',
@@ -173,6 +177,7 @@ export function getLoanProgramsForPropertyType(
           baseSpreadPercent: 1.8,
           avgUtilizationRatio: 1.0,
           originationFeePercent: 0.4,
+          loanPhase: 'long_term_hold',
         },
         {
           id: 'warehouse_pf',
@@ -210,6 +215,7 @@ export function getLoanProgramsForPropertyType(
           baseSpreadPercent: 2.0,
           avgUtilizationRatio: 1.0,
           originationFeePercent: 0.5,
+          loanPhase: 'long_term_hold',
         },
         {
           id: 'commercial_build_loan',
@@ -263,6 +269,7 @@ export function getLoanProgramsForPropertyType(
           baseSpreadPercent: 1.2,
           avgUtilizationRatio: 1.0,
           originationFeePercent: 0.3,
+          loanPhase: 'long_term_hold',
         },
       ];
 
@@ -284,6 +291,7 @@ export function getLoanProgramsForPropertyType(
           baseSpreadPercent: 2.3,
           avgUtilizationRatio: 1.0,
           originationFeePercent: 0.5,
+          loanPhase: 'long_term_hold',
         },
         {
           id: 'land_bridge',

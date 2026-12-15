@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Calculator, CheckCircle2, Info, Wallet } from 'lucide-react';
+import { Calculator, CheckCircle2, ChevronDown, Info, Wallet } from 'lucide-react';
+import { calculateStressDsrProfile } from '@/lib/loanPrograms';
 import { RegionAnalysisResult } from '@/types/analysis';
 
 interface PersonalBudgetLoanCardProps {
@@ -37,6 +38,8 @@ export default function PersonalBudgetLoanCard({
 }: PersonalBudgetLoanCardProps) {
   const [isSpecialBenefit, setIsSpecialBenefit] = useState(true);
   const [interestRate, setInterestRate] = useState(3.8);
+  const [rateTypeUi, setRateTypeUi] = useState<'variable' | 'mixed' | 'fixed'>('variable');
+  const [showDsrDetail, setShowDsrDetail] = useState(false);
 
   const nearbyMedian84 =
     data.officialData?.aptTradeAvg84 ||
@@ -47,25 +50,35 @@ export default function PersonalBudgetLoanCard({
   const realJeonseRatio = data.officialData?.jeonseRatioPercent;
 
   const calc = useMemo(() => {
-    // 스트레스 DSR 40% 기준 연간 원리금 한도 (특례 시 금리 소폭 우대/DSR 유연 가정)
-    const effectiveRate = Math.max(2.2, interestRate - (isSpecialBenefit ? 0.5 : 0));
-    const monthlyRate = effectiveRate / 100 / 12;
+    // 9억 초과 고가 주택은 생애최초·신혼 특례 LTV 80% 및 금리 우대 자동 제외
+    const specialEligible = isSpecialBenefit && nearbyMedian84 <= 90000;
+    const effectiveRate = Math.max(2.2, interestRate - (specialEligible ? 0.5 : 0));
+    const dsrProfile = calculateStressDsrProfile({
+      region: data.region,
+      rateType: rateTypeUi === 'variable' ? 'variable' : 'fixed',
+      nominalRatePercent: effectiveRate,
+      propertyPriceManwon: nearbyMedian84,
+    });
+
     const months = 360; // 30년 만기
     const maxAnnualPayment = annualIncomeManwon * 0.4;
     const maxMonthlyPayment = maxAnnualPayment / 12;
 
-    // 원리금균등 역산: P = PMT * (1 - (1+r)^-n) / r
-    const factor =
-      (1 - Math.pow(1 + monthlyRate, -months)) / monthlyRate;
-    const dsrLoanLimit = Math.round(maxMonthlyPayment * factor);
-    const ltvLimit = Math.round(nearbyMedian84 * (isSpecialBenefit ? 0.8 : 0.7));
+    // 한도 산출(DSR 심사금리) vs 실제 월 상환액(명목 적용금리) 분리 계산
+    const dsrMonthlyRate = dsrProfile.dsrScreeningRatePercent / 100 / 12;
+    const nominalMonthlyRate = effectiveRate / 100 / 12;
+    const dsrFactor = (1 - Math.pow(1 + dsrMonthlyRate, -months)) / dsrMonthlyRate;
+    const nominalFactor = (1 - Math.pow(1 + nominalMonthlyRate, -months)) / nominalMonthlyRate;
+
+    const dsrLoanLimit = Math.round(maxMonthlyPayment * dsrFactor);
+    const ltvLimit = Math.round(nearbyMedian84 * (specialEligible ? 0.8 : 0.7));
     const maxLoan = Math.min(dsrLoanLimit, ltvLimit);
     const totalPower = cashManwon + maxLoan;
 
-    // 실제 목표 매수 시 필요 대출액 기준 월 상환액
+    // 실제 목표 매수 시 필요 대출액 기준 월 상환액 (명목금리 기준)
     const neededLoan = Math.max(0, nearbyMedian84 - cashManwon);
     const actualLoan = Math.min(neededLoan, maxLoan);
-    const expectedMonthly = Math.round(actualLoan / factor);
+    const expectedMonthly = Math.round(actualLoan / nominalFactor);
 
     const gap = totalPower - nearbyMedian84;
     const smallAptEstimate = Math.round(nearbyMedian84 * 0.72);
@@ -122,13 +135,28 @@ export default function PersonalBudgetLoanCard({
 
     return {
       effectiveRate,
+      specialEligible,
+      dsrProfile,
+      dsrLoanLimit,
+      ltvLimit,
       maxLoan,
       totalPower,
       expectedMonthly,
       verdict,
       jeonseEstimate,
     };
-  }, [annualIncomeManwon, cashManwon, interestRate, isSpecialBenefit, nearbyMedian84]);
+  }, [
+    annualIncomeManwon,
+    cashManwon,
+    interestRate,
+    isSpecialBenefit,
+    nearbyMedian84,
+    assetType,
+    transactionType,
+    realJeonseRatio,
+    data.region,
+    rateTypeUi,
+  ]);
 
   const verdictStyle = {
     emerald: 'border-emerald-200 bg-emerald-50 text-emerald-900',
@@ -151,17 +179,43 @@ export default function PersonalBudgetLoanCard({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsSpecialBenefit((prev) => !prev)}
-          className={`rounded-full border px-3 py-1 text-[11px] font-extrabold transition ${
-            isSpecialBenefit
-              ? 'border-sky-600 bg-sky-600 text-white'
-              : 'border-slate-200 bg-slate-50 text-slate-600'
-          }`}
-        >
-          {isSpecialBenefit ? '✓ 생애최초·신혼 특례 적용' : '일반 주담대 기준'}
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {/* 금리유형 1행 컴팩트 세그먼트 */}
+          <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-0.5 text-[10px] font-bold">
+            {(
+              [
+                { id: 'variable', label: '변동' },
+                { id: 'mixed', label: '혼합' },
+                { id: 'fixed', label: '고정' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setRateTypeUi(opt.id)}
+                className={`rounded-full px-2.5 py-1 transition ${
+                  rateTypeUi === opt.id
+                    ? 'bg-sky-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsSpecialBenefit((prev) => !prev)}
+            className={`rounded-full border px-3 py-1 text-[11px] font-extrabold transition ${
+              isSpecialBenefit
+                ? 'border-sky-600 bg-sky-600 text-white'
+                : 'border-slate-200 bg-slate-50 text-slate-600'
+            }`}
+          >
+            {isSpecialBenefit ? '✓ 특례(≤9억)' : '일반 주담대'}
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
@@ -226,6 +280,9 @@ export default function PersonalBudgetLoanCard({
           <span className="text-sm sm:text-base font-black text-sky-700 tabular-nums">
             {formatMoney(calc.maxLoan)}원
           </span>
+          <span className="mt-0.5 block text-[10px] font-bold text-amber-700">
+            DSR +{calc.dsrProfile.appliedStressSpreadPercent}%p 반영
+          </span>
         </div>
         <div className="rounded-2xl border border-sky-100 bg-sky-50/60 p-3">
           <span className="block text-[10px] font-bold text-slate-500">총 가용 예산</span>
@@ -249,11 +306,40 @@ export default function PersonalBudgetLoanCard({
         <p className="text-xs leading-relaxed opacity-90">{calc.verdict.detail}</p>
       </div>
 
-      <p className="flex items-center gap-1 text-[11px] text-slate-500">
-        <Info className="h-3.5 w-3.5 shrink-0 text-sky-600" />
-        <Calculator className="h-3.5 w-3.5 shrink-0 text-sky-600" />
-        DSR 40%·30년 원리금균등·적용금리 {calc.effectiveRate.toFixed(1)}% 기준 참고용 추정치입니다.
-      </p>
+      <div className="space-y-1.5">
+        <button
+          type="button"
+          onClick={() => setShowDsrDetail((prev) => !prev)}
+          className="w-full flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-left text-[11px] text-slate-600 hover:bg-slate-100/70 transition"
+        >
+          <span className="flex items-center gap-1.5 font-semibold truncate">
+            <Info className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+            <Calculator className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+            <span>
+              스트레스 DSR 심사 {calc.dsrProfile.dsrScreeningRatePercent}% · 월납 {calc.effectiveRate.toFixed(1)}%
+            </span>
+          </span>
+          <ChevronDown
+            className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${
+              showDsrDetail ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+        {showDsrDetail && (
+          <div className="rounded-xl border border-sky-100 bg-sky-50/50 px-3 py-2 text-[11px] text-slate-600 space-y-0.5">
+            <p>
+              • {calc.dsrProfile.summaryNote} · DSR 한도 {formatMoney(calc.dsrLoanLimit)}원 / LTV 한도{' '}
+              {formatMoney(calc.ltvLimit)}원 중 낮은 금액 적용
+            </p>
+            <p>
+              • 금리 ±0.5%p 변동 시 한도 및 월 상환액이 약 5~8% 달라질 수 있습니다.
+              {isSpecialBenefit && !calc.specialEligible
+                ? ' (시세 9억 초과로 특례 LTV 80% 미적용)'
+                : ''}
+            </p>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

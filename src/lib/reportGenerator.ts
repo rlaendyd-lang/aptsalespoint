@@ -70,32 +70,20 @@ export function buildBaselineDailySnapshots(data: RegionAnalysisResult): DailySn
 
   for (let daysAgo = 364; daysAgo >= 0; daysAgo--) {
     const d = new Date(today.getTime() - daysAgo * 24 * 60 * 60 * 1000);
-    const progress = (364 - daysAgo) / 364;
-    const drift = Math.round((1 - progress) * -6);
-    const wave = Math.round(Math.sin(daysAgo / 18) * 1);
-
-    const loc = Math.min(30, Math.max(5, baseLoc + Math.round(drift * 0.3)));
-    const price = Math.min(30, Math.max(5, basePrice + Math.round(drift * 0.3) + wave));
-    const policy = Math.min(20, Math.max(4, basePolicy + Math.round(drift * 0.2)));
-    const sent = Math.min(20, Math.max(4, baseSent + Math.round(drift * 0.2)));
-    const total = Math.min(100, Math.max(20, loc + price + policy + sent));
+    // 실측 스냅샷이 쌓이기 전 구간에는 인위적 사인파/드리프트 없이 현재 기준선 원값을 평탄하게 유지
+    const loc = baseLoc;
+    const price = basePrice;
+    const policy = basePolicy;
+    const sent = baseSent;
+    const total = baseTotal;
     const gradeInfo = getScoreGradeInfo(total);
 
-    let note = '일일 시장 모니터링 기준선 유지';
+    let note = '실측 스냅샷 축적 전 기준선 유지';
     const reasons: string[] = [];
     if (daysAgo === 0) {
       note = data.summary;
       if (ann[0]) reasons.push(`[최신 공고] ${ann[0].title}`);
       reasons.push(locHighlight, priceHighlight, sentHighlight);
-    } else if (daysAgo === 180) {
-      note = ann[2]?.title || '반기 인프라·도시개발 고시 반영 구간';
-      reasons.push(note);
-    } else if (daysAgo === 90) {
-      note = ann[1]?.title || '분기 산업단지·교통망 추진 보도 반영';
-      reasons.push(note);
-    } else if (daysAgo === 30) {
-      note = `월간 수급·여론 변동 반영 (${priceHighlight})`;
-      reasons.push(note);
     }
 
     snapshots.push({

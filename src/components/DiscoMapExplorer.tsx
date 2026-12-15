@@ -64,6 +64,8 @@ export default function DiscoMapExplorer({
   const baseParcelLayerRef = useRef<LType.LayerGroup | null>(null);
   const highlightLayerRef = useRef<LType.LayerGroup | null>(null);
   const auctionLayerRef = useRef<LType.LayerGroup | null>(null);
+  const icLayerRef = useRef<LType.LayerGroup | null>(null);
+  const icRadiusLayerRef = useRef<LType.LayerGroup | null>(null);
   const radiusLayerRef = useRef<LType.LayerGroup | null>(null);
 
   const [mapMode, setMapMode] = useState<'satellite' | 'base'>('satellite');
@@ -71,13 +73,32 @@ export default function DiscoMapExplorer({
   const [showCadastral, setShowCadastral] = useState(true);
   const [showZoning, setShowZoning] = useState(false);
   const [showAuctionPins, setShowAuctionPins] = useState(true);
+  const [showIcPins, setShowIcPins] = useState(true);
+  const [selectedIcForRadius, setSelectedIcForRadius] = useState<{
+    name: string;
+    lat: number;
+    lng: number;
+    distanceMeters: number;
+    weightScore?: number;
+    status?: 'open' | 'planned';
+    expectedOpenYear?: string;
+    routeName?: string;
+  } | null>(null);
   const [showRadiusOverlay, setShowRadiusOverlay] = useState(false);
   const [isLayerDrawerOpen, setIsLayerDrawerOpen] = useState(false);
   const [isSheetExpanded, setIsSheetExpanded] = useState(false);
   const [isFetchingParcel, setIsFetchingParcel] = useState(false);
   const [selectedParcel, setSelectedParcel] = useState<ParcelAtPointResult | null>(null);
+  const [selectedFeatureInfo, setSelectedFeatureInfo] = useState<{
+    kind: 'auction' | 'facility';
+    title: string;
+    subtitle: string;
+    detail: string;
+  } | null>(null);
   const [clickHintMsg, setClickHintMsg] = useState<string | null>(null);
   const [hasTileError, setHasTileError] = useState(false);
+  const hasSwitchedToTileProxyRef = useRef(false);
+  const facilityLayerRef = useRef<LType.LayerGroup | null>(null);
   const [vworldClientConfig, setVworldClientConfig] = useState<{
     key: string;
     domain: string;
@@ -93,8 +114,17 @@ export default function DiscoMapExplorer({
   }, [vworldClientConfig]);
 
   const vworldInfo = data.officialData?.vworldLandInfo;
-  const centerLat = vworldInfo?.lat ?? geocodedCenter?.lat ?? 37.0435;
-  const centerLng = vworldInfo?.lng ?? geocodedCenter?.lng ?? 127.1525;
+  const resolvedLat =
+    typeof vworldInfo?.lat === 'number' && Number.isFinite(vworldInfo.lat)
+      ? vworldInfo.lat
+      : geocodedCenter?.lat ?? null;
+  const resolvedLng =
+    typeof vworldInfo?.lng === 'number' && Number.isFinite(vworldInfo.lng)
+      ? vworldInfo.lng
+      : geocodedCenter?.lng ?? null;
+  const hasValidCenter = resolvedLat !== null && resolvedLng !== null;
+  const centerLat = resolvedLat ?? 36.5;
+  const centerLng = resolvedLng ?? 127.8;
   // map.on('click') 마운트 1회 클로저에서 최신 기준 좌표를 참조하기 위한 ref 동기화
   const centerRef = useRef({ lat: centerLat, lng: centerLng });
   useEffect(() => {
@@ -169,8 +199,8 @@ export default function DiscoMapExplorer({
 
       const map = L.map(mapContainerRef.current, {
         center: [centerLat, centerLng],
-        zoom: 17,
-        minZoom: 11,
+        zoom: hasValidCenter ? 17 : 7,
+        minZoom: 6,
         maxZoom: 19,
         zoomControl: true,
       });
@@ -204,6 +234,14 @@ export default function DiscoMapExplorer({
       let consecutiveTileErrors = 0;
       const onTileError = () => {
         consecutiveTileErrors += 1;
+        if (consecutiveTileErrors >= 3 && !hasSwitchedToTileProxyRef.current) {
+          hasSwitchedToTileProxyRef.current = true;
+          satellite.setUrl('/api/vworld-tile?layer=Satellite&z={z}&y={y}&x={x}');
+          hybrid.setUrl('/api/vworld-tile?layer=Hybrid&z={z}&y={y}&x={x}');
+          base.setUrl('/api/vworld-tile?layer=Base&z={z}&y={y}&x={x}');
+          consecutiveTileErrors = 0;
+          return;
+        }
         if (isMounted && consecutiveTileErrors >= 3) {
           setHasTileError(true);
         }
@@ -257,13 +295,19 @@ export default function DiscoMapExplorer({
       const baseParcelLayer = L.layerGroup().addTo(map);
       const highlightLayer = L.layerGroup().addTo(map);
       const auctionLayer = L.layerGroup().addTo(map);
+      const icLayer = L.layerGroup().addTo(map);
+      const icRadiusLayer = L.layerGroup().addTo(map);
       const radiusLayer = L.layerGroup().addTo(map);
 
       baseLayersRef.current = { satellite, hybrid, base, cadastral, zoning };
       baseParcelLayerRef.current = baseParcelLayer;
       highlightLayerRef.current = highlightLayer;
       auctionLayerRef.current = auctionLayer;
+      icLayerRef.current = icLayer;
+      icRadiusLayerRef.current = icRadiusLayer;
       radiusLayerRef.current = radiusLayer;
+      const facilityLayer = L.layerGroup().addTo(map);
+      facilityLayerRef.current = facilityLayer;
       mapInstanceRef.current = map;
       if (isMounted) setMapReady(true);
 
@@ -354,10 +398,16 @@ export default function DiscoMapExplorer({
     const highlight = highlightLayerRef.current;
     if (!map || !L || !baseParcelLayer || !highlight) return;
 
-    map.setView([centerLat, centerLng], vworldInfo || geocodedCenter ? 17 : 14);
+    if (hasValidCenter) {
+      map.setView([centerLat, centerLng], 17);
+    } else {
+      map.setView([36.5, 127.8], 7);
+    }
     baseParcelLayer.clearLayers();
     highlight.clearLayers();
     setSelectedParcel(null);
+    setSelectedFeatureInfo(null);
+    setSelectedIcForRadius(null);
     setIsSheetExpanded(false);
 
     if (vworldInfo || geocodedCenter) {
@@ -505,18 +555,211 @@ export default function DiscoMapExplorer({
         fillColor: '#F97316',
         fillOpacity: 0.95,
       });
-      marker.bindPopup(
-        `<div style="min-width:190px;font-size:12px;line-height:1.45;color:#0f172a;">
-          <div style="font-weight:800;color:#c2410c;margin-bottom:3px;">[공매] ${item.categoryLabel || '부동산'}</div>
-          <div style="font-weight:700;margin-bottom:4px;">${item.name}</div>
-          <div>감정가: <b>${item.appraisalManwon.toLocaleString('ko-KR')}만 원</b></div>
-          <div>최저가: <b style="color:#0369a1;">${item.minBidManwon.toLocaleString('ko-KR')}만 원</b> (${item.minBidRatePercent}%)</div>
-          <div>유찰: ${item.failedCount}회${item.bidCloseDate ? ` · 마감 ${item.bidCloseDate}` : ''}</div>
-        </div>`
-      );
+      marker.on('click', (ev: LType.LeafletMouseEvent) => {
+        L.DomEvent.stopPropagation(ev);
+        setSelectedParcel(null);
+        setSelectedFeatureInfo({
+          kind: 'auction',
+          title: `[공매] ${item.name}`,
+          subtitle: `${item.categoryLabel || '부동산'} · 유찰 ${item.failedCount}회${item.bidCloseDate ? ` · 마감 ${item.bidCloseDate}` : ''}`,
+          detail: `감정가 ${item.appraisalManwon.toLocaleString('ko-KR')}만 / 최저가 ${item.minBidManwon.toLocaleString('ko-KR')}만 (${item.minBidRatePercent}%) · 보증금=입찰가 10% (인도명령 없음)`,
+        });
+      });
       marker.addTo(auctionLayer);
     }
   }, [mapReady, data.officialData?.onbidAuction?.sampleItems, showAuctionPins]);
+
+  // 브이월드 실측 선호·기피시설 마커 및 기피시설 500m 버퍼 렌더링
+  useEffect(() => {
+    const L = leafletRef.current;
+    const facilityLayer = facilityLayerRef.current;
+    if (!L || !facilityLayer || !mapReady) return;
+
+    facilityLayer.clearLayers();
+    if (!hasValidCenter) return;
+
+    const facilities = vworldInfo?.nearbyMeasuredFacilities || [];
+    for (const fac of facilities) {
+      if (typeof fac.lat !== 'number' || typeof fac.lng !== 'number') continue;
+      const isNimby = fac.category === '기피시설';
+      const fillColor = isNimby ? '#E11D48' : fac.category === '학교' ? '#0284C7' : '#10B981';
+
+      if (isNimby && !fac.mitigated) {
+        L.circle([fac.lat, fac.lng], {
+          radius: 500,
+          color: '#E11D48',
+          weight: 1.5,
+          dashArray: '4 4',
+          fillColor: '#E11D48',
+          fillOpacity: 0.08,
+          interactive: false,
+        }).addTo(facilityLayer);
+      }
+
+      const marker = L.circleMarker([fac.lat, fac.lng], {
+        radius: isNimby ? 8 : 6,
+        color: '#FFFFFF',
+        weight: 2,
+        fillColor,
+        fillOpacity: 0.95,
+      });
+      marker.on('click', (ev: LType.LeafletMouseEvent) => {
+        L.DomEvent.stopPropagation(ev);
+        setSelectedParcel(null);
+        setSelectedFeatureInfo({
+          kind: 'facility',
+          title: `[${fac.category}] ${fac.name}`,
+          subtitle: `중심점 직선거리 ${fac.distanceMeters.toLocaleString('ko-KR')}m${fac.mitigated ? ' · 친환경 완화 시설' : ''}`,
+          detail: isNimby
+            ? '기피시설 반경 500m 버퍼가 표시되었습니다. 입지 감점(최대 2km)에 실측 반영됩니다.'
+            : '브이월드 공간정보 API 실측 선호 생활 인프라입니다.',
+        });
+      });
+      marker.addTo(facilityLayer);
+    }
+  }, [mapReady, hasValidCenter, vworldInfo?.nearbyMeasuredFacilities]);
+
+  // 반경 약 10km 내 GIS 실측 고속도로 IC·나들목 파란색 핀 + 상시 가중치 라벨 + 클릭 시 반경 원 토글
+  useEffect(() => {
+    const L = leafletRef.current;
+    const icLayer = icLayerRef.current;
+    if (!L || !icLayer || !mapReady) return;
+
+    icLayer.clearLayers();
+    if (!showIcPins) {
+      setSelectedIcForRadius(null);
+      return;
+    }
+
+    const ics = vworldInfo?.highwayICs || [];
+    for (const ic of ics) {
+      if (typeof ic.lat !== 'number' || typeof ic.lng !== 'number' || (ic.lat === 0 && ic.lng === 0)) {
+        continue;
+      }
+      const distText =
+        ic.distanceMeters >= 1000
+          ? `${(ic.distanceMeters / 1000).toFixed(1)}km`
+          : `${ic.distanceMeters}m`;
+      const weightText = typeof ic.weightScore === 'number' ? ` · ${ic.weightScore}점` : '';
+      const isPlanned = ic.status === 'planned';
+      const isActive = selectedIcForRadius?.name === ic.name;
+
+      const handleSelectIc = (ev: LType.LeafletMouseEvent) => {
+        L.DomEvent.stopPropagation(ev);
+        setSelectedIcForRadius((prev) => (prev?.name === ic.name ? null : ic));
+      };
+
+      const pinFill = isPlanned
+        ? isActive
+          ? '#EA580C'
+          : '#F59E0B'
+        : isActive
+        ? '#1D4ED8'
+        : '#2563EB';
+      const marker = L.circleMarker([ic.lat, ic.lng], {
+        radius: isActive ? 10 : 8,
+        color: '#FFFFFF',
+        weight: 2.5,
+        fillColor: pinFill,
+        fillOpacity: 0.95,
+      });
+      marker.bindPopup(
+        isPlanned
+          ? `<div style="min-width:205px;font-size:12px;line-height:1.45;color:#0f172a;">
+              <div style="font-weight:800;color:#c2410c;margin-bottom:3px;">[개통 예정 IC] ${ic.name}</div>
+              ${ic.routeName ? `<div>노선: <b>${ic.routeName}</b></div>` : ''}
+              ${ic.expectedOpenYear ? `<div>개통 목표: <b style="color:#d97706;">${ic.expectedOpenYear}</b></div>` : ''}
+              <div>직선거리: <b>${distText}</b> (${ic.distanceTier || '접근권'})</div>
+              <div>미래 가중치: <b style="color:#d97706;">${ic.weightScore ?? '-'}점 / 100점</b></div>
+              <div style="margin-top:4px;font-size:11px;color:#475569;">핀을 누르면 미래가치 반경(1.5·3·6km)이 표시됩니다.</div>
+            </div>`
+          : `<div style="min-width:190px;font-size:12px;line-height:1.45;color:#0f172a;">
+              <div style="font-weight:800;color:#1d4ed8;margin-bottom:3px;">[고속도로 IC] ${ic.name}</div>
+              <div>직선거리: <b>${distText}</b> (${ic.distanceTier || '접근권'})</div>
+              <div>거리 가중치: <b style="color:#059669;">${ic.weightScore ?? '-'}점 / 100점</b></div>
+              <div style="margin-top:4px;font-size:11px;color:#475569;">핀을 누르면 1.5·3·6km 가중치 반경이 표시됩니다.</div>
+            </div>`
+      );
+      marker.on('click', handleSelectIc);
+      marker.addTo(icLayer);
+
+      // 모바일에서도 호버 없이 바로 읽히는 상시 가중치 알약 라벨 (개통 예정은 주황/앰버 구분)
+      const badgeBg = isPlanned
+        ? isActive
+          ? '#EA580C'
+          : 'rgba(255,251,235,0.96)'
+        : isActive
+        ? '#1D4ED8'
+        : 'rgba(255,255,255,0.95)';
+      const badgeBorder = isPlanned ? '#EA580C' : '#2563EB';
+      const badgeTextColor = isActive ? '#FFFFFF' : isPlanned ? '#9A3412' : '#1E3A8A';
+      const badgeLabel = isPlanned
+        ? `[예정] ${ic.name.replace('(예정)', '')}${ic.expectedOpenYear ? `(${ic.expectedOpenYear})` : ''} · ${distText}`
+        : `${ic.name} · ${distText}${weightText}`;
+
+      const badgeIcon = L.divIcon({
+        className: 'ic-pin-badge',
+        html: `<div style="display:inline-flex;align-items:center;gap:3px;white-space:nowrap;transform:translate(-50%,-135%);padding:2px 7px;border-radius:9999px;background:${badgeBg};border:1.5px ${
+          isPlanned ? 'dashed' : 'solid'
+        } ${badgeBorder};color:${badgeTextColor};font-size:10px;font-weight:800;box-shadow:0 2px 6px rgba(15,23,42,0.18);cursor:pointer;">${badgeLabel}</div>`,
+        iconSize: [0, 0],
+      });
+      const badgeMarker = L.marker([ic.lat, ic.lng], { icon: badgeIcon });
+      badgeMarker.on('click', handleSelectIc);
+      badgeMarker.addTo(icLayer);
+    }
+  }, [mapReady, vworldInfo?.highwayICs, showIcPins, selectedIcForRadius]);
+
+  // 선택된 IC 중심 1.5km(초근접) · 3km(핵심접근권) · 6km(유효생활권) 가중치 반경 원 렌더링
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const L = leafletRef.current;
+    const icRadiusLayer = icRadiusLayerRef.current;
+    if (!map || !L || !icRadiusLayer || !mapReady) return;
+
+    icRadiusLayer.clearLayers();
+    if (!selectedIcForRadius) return;
+
+    const ic = selectedIcForRadius;
+    const midLat = (centerLat + ic.lat) / 2;
+    const midLng = (centerLng + ic.lng) / 2;
+    map.setView([midLat, midLng], 12, { animate: true });
+
+    const isPlanned = ic.status === 'planned';
+    const icRings = isPlanned
+      ? [
+          { radius: 1500, color: '#EA580C', bg: '#FFF7ED', text: '#C2410C', label: '미래 1.5km 초근접(+2점)' },
+          { radius: 3000, color: '#F59E0B', bg: '#FFFBEB', text: '#B45309', label: '미래 3km 핵심접근(+1~2점)' },
+          { radius: 6000, color: '#A855F7', bg: '#FAF5FF', text: '#7E22CE', label: '미래 6km 수혜생활권' },
+        ]
+      : [
+          { radius: 1500, color: '#2563EB', bg: '#EFF6FF', text: '#1D4ED8', label: '1.5km 초근접(95~100점)' },
+          { radius: 3000, color: '#059669', bg: '#ECFDF5', text: '#047857', label: '3km 핵심접근(75~94점)' },
+          { radius: 6000, color: '#D97706', bg: '#FFFBEB', text: '#B45309', label: '6km 생활권(45~74점)' },
+        ];
+    for (const r of icRings) {
+      L.circle([ic.lat, ic.lng], {
+        radius: r.radius,
+        color: r.color,
+        weight: 2,
+        dashArray: '6 5',
+        fillColor: r.color,
+        fillOpacity: 0.04,
+        interactive: false,
+      }).addTo(icRadiusLayer);
+
+      const labelLat = ic.lat + r.radius / 111320;
+      const labelIcon = L.divIcon({
+        className: 'ic-radius-ring-label',
+        html: `<div style="display:inline-block;white-space:nowrap;transform:translate(-50%,-50%);padding:2px 7px;border-radius:9999px;background:${r.bg};border:1.5px solid ${r.color};color:${r.text};font-size:10px;font-weight:800;box-shadow:0 1px 4px rgba(15,23,42,0.18);">${r.label}</div>`,
+        iconSize: [0, 0],
+      });
+      L.marker([labelLat, ic.lng], {
+        icon: labelIcon,
+        interactive: false,
+      }).addTo(icRadiusLayer);
+    }
+  }, [mapReady, selectedIcForRadius, centerLat, centerLng]);
 
   // 기피·입지 영향권 반경(300m / 500m / 1km) 서클 오버레이 렌더링 + 자동 줌 아웃 및 상시 라벨
   useEffect(() => {
@@ -526,6 +769,7 @@ export default function DiscoMapExplorer({
     if (!map || !L || !radiusLayer || !mapReady) return;
 
     radiusLayer.clearLayers();
+    if (!hasValidCenter) return;
     if (!showRadiusOverlay) {
       if (map.getZoom() <= 14) {
         map.setView([centerLat, centerLng], 17, { animate: true });
@@ -652,6 +896,11 @@ export default function DiscoMapExplorer({
                 공매 {data.officialData?.onbidAuction?.sampleItems?.length}
               </span>
             )}
+            {(vworldInfo?.highwayICs?.length ?? 0) > 0 && showIcPins && (
+              <span className="rounded-full bg-blue-600 px-1.5 text-[10px] font-extrabold text-white tabular-nums">
+                IC {vworldInfo?.highwayICs?.length}
+              </span>
+            )}
           </button>
 
           {isLayerDrawerOpen && (
@@ -688,6 +937,17 @@ export default function DiscoMapExplorer({
               </button>
               <button
                 type="button"
+                onClick={() => setShowIcPins((v) => !v)}
+                className={`min-h-[36px] inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-bold transition ${
+                  showIcPins
+                    ? 'border-blue-400 bg-blue-50 text-blue-800'
+                    : 'border-slate-200 bg-slate-50 text-slate-600'
+                }`}
+              >
+                고속도로 IC ({vworldInfo?.highwayICs?.length ?? 0})
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowRadiusOverlay((v) => !v)}
                 className={`min-h-[36px] inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-bold transition ${
                   showRadiusOverlay
@@ -704,12 +964,50 @@ export default function DiscoMapExplorer({
 
       {/* 실제 Leaflet 지도 캔버스 */}
       <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
-        <div ref={mapContainerRef} className="h-[340px] sm:h-[420px] w-full z-0" />
+        <div ref={mapContainerRef} className="h-[300px] sm:h-[420px] w-full z-0" />
+
+        {!hasValidCenter && (
+          <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-[405] rounded-full border border-amber-200 bg-white/95 px-3.5 py-1.5 text-[11px] font-bold text-amber-800 shadow-md">
+            위치 좌표 확인 중입니다 (지번을 입력하면 정밀 위치로 이동합니다)
+          </div>
+        )}
 
         {isFetchingParcel && (
           <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[400] inline-flex items-center gap-2 rounded-full border border-amber-200 bg-white/95 px-3.5 py-1.5 text-xs font-bold text-amber-700 shadow-lg">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             필지·공시지가·용도지역 조회 중...
+          </div>
+        )}
+
+        {selectedIcForRadius && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`absolute top-3 left-1/2 -translate-x-1/2 z-[415] inline-flex items-center gap-2 rounded-full border bg-white/95 px-3 py-1 text-[11px] font-extrabold shadow-lg backdrop-blur-sm ${
+              selectedIcForRadius.status === 'planned'
+                ? 'border-orange-300 text-orange-800'
+                : 'border-blue-300 text-blue-800'
+            }`}
+          >
+            <span>
+              {selectedIcForRadius.name}{' '}
+              {selectedIcForRadius.status === 'planned'
+                ? `미래반경(${selectedIcForRadius.expectedOpenYear || '개통예정'})`
+                : '가중치 반경(1.5·3·6km)'}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedIcForRadius(null);
+                mapInstanceRef.current?.setView([centerLat, centerLng], 16, { animate: true });
+              }}
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                selectedIcForRadius.status === 'planned'
+                  ? 'bg-orange-100 hover:bg-orange-200 text-orange-900'
+                  : 'bg-blue-100 hover:bg-blue-200 text-blue-900'
+              }`}
+            >
+              닫기 ✕
+            </button>
           </div>
         )}
 
@@ -733,21 +1031,51 @@ export default function DiscoMapExplorer({
           </div>
         )}
 
-        {!selectedParcel && (
+        {!selectedParcel && !selectedFeatureInfo && (
           <div className="pointer-events-none absolute bottom-7 left-3 z-[400] rounded-lg bg-white/90 border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-800 flex items-center gap-1.5 shadow-sm backdrop-blur-sm">
             <MousePointerClick className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-            <span>지도 위 필지를 클릭하면 상세 정보가 열립니다</span>
+            <span>지도 위 필지·핀을 클릭하면 상세 정보가 열립니다</span>
           </div>
         )}
 
-        {/* 지도 내 접이식 미니 바텀시트 (터치 이벤트 전파 차단으로 하부 지도 오클릭 방지) */}
+        {/* 공매·인프라 핀 선택 시 통합 싱크 바텀시트 */}
+        {selectedFeatureInfo && !selectedParcel && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            className="relative mt-2 sm:mt-0 sm:absolute sm:inset-x-2.5 sm:bottom-2.5 z-[430] rounded-2xl border border-sky-300 bg-white/95 backdrop-blur-md p-3 shadow-xl space-y-1"
+          >
+            <div className="sm:hidden mx-auto mb-1 h-1 w-10 rounded-full bg-slate-300" />
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                  {selectedFeatureInfo.title}
+                </p>
+                <p className="text-[11px] font-bold text-sky-700">{selectedFeatureInfo.subtitle}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="핀 정보 닫기"
+                onClick={() => setSelectedFeatureInfo(null)}
+                className="min-h-[32px] w-8 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-500 hover:text-slate-900"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-600 leading-relaxed">{selectedFeatureInfo.detail}</p>
+          </div>
+        )}
+
+        {/* 지도 내 접이식 미니 바텀시트 (모바일에서는 지도 아래 분리 카드로 0% 가림 유지) */}
         {selectedParcel && (
           <div
             onClick={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
-            className="absolute inset-x-2.5 bottom-2.5 z-[430] rounded-2xl border border-amber-300 bg-white/95 backdrop-blur-md p-3 shadow-xl space-y-2 max-h-[68%] overflow-y-auto"
+            className="relative mt-2 sm:mt-0 sm:absolute sm:inset-x-2.5 sm:bottom-2.5 z-[430] rounded-2xl border border-amber-300 bg-white/95 backdrop-blur-md p-3 shadow-xl space-y-2 sm:max-h-[62%] overflow-y-auto"
           >
+            <div className="sm:hidden mx-auto mb-1 h-1 w-10 rounded-full bg-slate-300" />
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">

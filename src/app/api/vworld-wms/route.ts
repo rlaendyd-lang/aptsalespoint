@@ -7,6 +7,11 @@ const ALLOWED_WMS_LAYERS = new Set([
   'lp_pa_cbnd_bonbun',
   'lp_pa_cbnd_bubun,lp_pa_cbnd_bonbun',
   'lt_c_uq111',
+  'lt_c_ud801',
+  'lt_c_um710',
+  'lt_c_uo301',
+  'lt_c_upisuq151',
+  'lt_c_upisuq161',
 ]);
 
 /**
@@ -30,7 +35,11 @@ export async function GET(request: NextRequest) {
     searchParams.get('CRS') ||
     'EPSG:3857';
 
-  if (!bbox || !ALLOWED_WMS_LAYERS.has(layers)) {
+  const isAllowedLayers =
+    layers.trim().length > 0 &&
+    layers.split(',').every((l) => ALLOWED_WMS_LAYERS.has(l.trim()));
+
+  if (!bbox || !isAllowedLayers) {
     return new NextResponse('Invalid WMS request', { status: 400 });
   }
 

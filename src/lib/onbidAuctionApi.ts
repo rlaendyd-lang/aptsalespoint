@@ -395,12 +395,26 @@ export async function fetchOnbidAuctionBenchmark(
     };
   }
 
-  // 공유지분·신탁 물건이 일반 매각 물건과 섞여 평균을 왜곡하지 않도록 일반(비지분) 표본 우선 집계
+  // 공유지분·신탁 물건이 일반 매각 물건과 섞여 평균을 왜곡하지 않도록 일반(비지분·비신탁) 표본만 집계
   const normalItems = collected.filter(
     (i) => !/지분/.test(i.name) && i.propertyDivision !== '신탁·기타'
   );
-  const metricPool = normalItems.length >= 2 ? normalItems : collected;
-  const sampleCount = collected.length;
+  if (normalItems.length === 0) {
+    return {
+      sampleCount: 0,
+      avgAppraisalManwon: 0,
+      avgMinBidManwon: 0,
+      avgMinBidRatePercent: 0,
+      avgFailedCount: 0,
+      appraisalPricePerPyeong: null,
+      minBidPricePerPyeong: null,
+      sampleItems: [],
+      sourceStatus: 'live_onbid',
+      summaryNote: `${regionName} 공매 ${collected.length}건이 모두 지분·신탁 물건이므로 시세 평균 산출에서 제외했습니다.`,
+    };
+  }
+  const metricPool = normalItems;
+  const sampleCount = normalItems.length;
   const metricCount = metricPool.length;
   const totalAppraisalManwon = metricPool.reduce(
     (acc, cur) => acc + cur.appraisalWon / 10000,
@@ -498,7 +512,12 @@ export async function fetchOnbidAuctionBenchmark(
 export function evaluateOnbidScoreDelta(
   benchmark: OnbidAuctionBenchmark | null | undefined
 ): { delta: number; note: string | null } {
-  if (!benchmark || benchmark.sourceStatus !== 'live_onbid' || benchmark.sampleCount === 0) {
+  if (
+    !benchmark ||
+    benchmark.sourceStatus !== 'live_onbid' ||
+    benchmark.sampleCount === 0 ||
+    benchmark.avgMinBidRatePercent <= 0
+  ) {
     return { delta: 0, note: null };
   }
 

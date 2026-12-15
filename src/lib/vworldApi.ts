@@ -1,3 +1,6 @@
+import { calcIcDistanceWeight, HighwayIcPoint } from '@/lib/highwayIcScoring';
+import { findNearbyPlannedHighwayICs } from '@/lib/plannedHighwayIcs';
+
 /**
  * 국토교통부 브이월드(V-World) 공간정보 Open API 연동 모듈
  * 1) 지오코더 API: 지번/도로명 주소 -> 정확한 위·경도(GPS) 좌표 변환
@@ -9,7 +12,10 @@ export interface MeasuredFacility {
   name: string;
   category: '학교' | '교통' | '상업·생활' | '기피시설';
   distanceMeters: number;
-  /** 지하화·옥내화·공원화 등 친환경 완화 시설 여부 */
+  /** 지도 마커 및 버퍼 시각화용 위·경도 */
+  lat?: number;
+  lng?: number;
+  /** 지하화·옥내화·공원화 등 친환경 완화 처리된 기피시설 여부 */
   mitigated?: boolean;
 }
 
@@ -49,6 +55,8 @@ export interface VWorldLandSnapshot {
   parcelAreaSqm?: number | null;
   /** 실제 GPS 직선거리(m) 측정 주요 시설 */
   nearbyMeasuredFacilities: MeasuredFacility[];
+  /** 반경 약 10km 내 GIS 실측 고속도로 IC·JC 핀 및 거리별 가중치 목록 */
+  highwayICs?: HighwayIcPoint[];
   /** 브이월드 법정동 5자리 코드 (건축HUB 인허가 조회용) */
   bjdongCd?: string;
   /** 브이월드 행정동 10자리 코드 (행안부 인구·세대현황 조회용) */
@@ -101,7 +109,7 @@ async function geocodeWithVWorld(
         format: 'json',
         type,
         key: apiKey,
-        domain: DEFAULT_DOMAIN,
+        domain: getVworldDomain(),
       });
 
       const res = await fetch(`https://api.vworld.kr/req/address?${params.toString()}`, {
@@ -160,7 +168,7 @@ async function geocodeWithVWorld(
         type: searchCfg.type,
         format: 'json',
         key: apiKey,
-        domain: DEFAULT_DOMAIN,
+        domain: getVworldDomain(),
       });
       if (searchCfg.category) {
         params.set('category', searchCfg.category);
@@ -262,6 +270,8 @@ async function fetchRegulatoryZones(
     { data: 'LT_C_UD801', label: '개발제한구역(그린벨트)' },
     { data: 'LT_C_UM710', label: '상수원보호구역' },
     { data: 'LT_C_UO301', label: '군사기지·시설보호구역' },
+    { data: 'LT_C_UPISUQ171', label: '개발행위허가제한지역' },
+    { data: 'LT_C_UPISUQ175', label: '토지거래허가구역' },
   ];
 
   const checks = await Promise.all(
@@ -466,7 +476,7 @@ async function searchNearbyFacilities(
 
         const items = json.response?.result?.items || [];
         return items
-          .map((item) => {
+          .map((item): MeasuredFacility | null => {
             const px = Number(item.point?.x);
             const py = Number(item.point?.y);
             if (!item.title || !Number.isFinite(px) || !Number.isFinite(py)) return null;
@@ -478,6 +488,8 @@ async function searchNearbyFacilities(
               name: cleanName,
               category,
               distanceMeters: calcDistanceMeters(lat, lng, py, px),
+              lat: py,
+              lng: px,
               ...(category === '기피시설' && MITIGATED_FACILITY_REGEX.test(cleanName)
                 ? { mitigated: true }
                 : {}),
@@ -510,6 +522,109 @@ async function searchNearbyFacilities(
     .slice(0, 4);
 
   return [...preferred, ...nimby].sort((a, b) => a.distanceMeters - b.distanceMeters);
+}
+
+/** 3-1. 브이월드 GIS 검색 API로 반경 약 10km 내 전국 고속도로 IC·나들목 좌표 전수 실측 */
+async function searchNearbyHighwayICs(
+  apiKey: string,
+  lat: number,
+  lng: number
+): Promise<HighwayIcPoint[]> {
+  const bboxSize = 0.09; // 약 반경 10km 내외
+  const bbox = `${lng - bboxSize},${lat - bboxSize},${lng + bboxSize},${lat + bboxSize}`;
+  const icKeywords = ['IC', '나들목', 'TG'];
+
+  const IC_VALID_REGEX = /(?:[가-힣0-9]IC|나들목|TG|요금소|JC|분기점)(?:\s*\([^)]*\))?$/i;
+  const IC_NOISE_REGEX =
+    /(카드|반도체|모텔|호텔|주유소|휴게소|정비|카센터|식당|카페|병원|약국|마트|부동산|공인중개|빌딩|아파트|오피스텔|주차장|세차|충전소)/;
+
+  const rawLists = await Promise.all(
+    icKeywords.map(async (query) => {
+      try {
+        const params = new URLSearchParams({
+          service: 'search',
+          request: 'search',
+          version: '2.0',
+          crs: 'EPSG:4326',
+          bbox,
+          size: '15',
+          page: '1',
+          query,
+          type: 'place',
+          format: 'json',
+          errorformat: 'json',
+          key: apiKey,
+          domain: getVworldDomain(),
+        });
+        const res = await fetch(`https://api.vworld.kr/req/search?${params.toString()}`, {
+          signal: AbortSignal.timeout(3200),
+          cache: 'no-store',
+        });
+        if (!res.ok) return [];
+        const json = (await res.json()) as {
+          response?: {
+            result?: {
+              items?: Array<{
+                title?: string;
+                category?: string;
+                point?: { x?: string; y?: string };
+              }>;
+            };
+          };
+        };
+        const items = json.response?.result?.items || [];
+        return items
+          .map((item): HighwayIcPoint | null => {
+            const px = Number(item.point?.x);
+            const py = Number(item.point?.y);
+            const cleanName = (item.title || '').replace(/<[^>]+>/g, '').trim();
+            if (!cleanName || !Number.isFinite(px) || !Number.isFinite(py)) return null;
+            if (IC_NOISE_REGEX.test(cleanName)) return null;
+            // 명칭 끝이 IC/나들목/TG/JC이거나 카테고리/명칭에 고속도로가 포함된 실제 출입시설만 허용
+            if (!IC_VALID_REGEX.test(cleanName) && !/고속도로/.test(cleanName)) return null;
+            const distanceMeters = calcDistanceMeters(lat, lng, py, px);
+            if (distanceMeters > 12000) return null;
+            const { tier, weightScore } = calcIcDistanceWeight(distanceMeters);
+            return {
+              name: cleanName,
+              lat: Number(py.toFixed(6)),
+              lng: Number(px.toFixed(6)),
+              distanceMeters,
+              distanceTier: tier,
+              weightScore,
+              status: 'open',
+            } as HighwayIcPoint;
+          })
+          .filter((x): x is HighwayIcPoint => x !== null);
+      } catch {
+        return [];
+      }
+    })
+  );
+
+  // 동일 IC 명칭(또는 150m 이내 중복 좌표) 병합
+  const dedup = new Map<string, HighwayIcPoint>();
+  for (const item of rawLists.flat()) {
+    const normName = item.name.replace(/\s+/g, '').replace(/(요금소|TG)$/i, 'IC');
+    const prev = dedup.get(normName);
+    if (!prev || item.distanceMeters < prev.distanceMeters) {
+      dedup.set(normName, item);
+    }
+  }
+
+  const openIcs = Array.from(dedup.values())
+    .sort((a, b) => a.distanceMeters - b.distanceMeters)
+    .slice(0, 10);
+
+  // 개통 예정 고속도로 IC(반경 12km 이내) 병행 조회 (기존 개통 IC와 300m 이내 중복 제외)
+  const plannedRaw = await findNearbyPlannedHighwayICs(lat, lng, (hint) =>
+    geocodeWithVWorld(apiKey, hint)
+  ).catch(() => []);
+  const plannedIcs = plannedRaw.filter(
+    (p) => !openIcs.some((o) => calcDistanceMeters(o.lat, o.lng, p.lat, p.lng) <= 300)
+  );
+
+  return [...openIcs, ...plannedIcs].sort((a, b) => a.distanceMeters - b.distanceMeters);
 }
 
 /**
@@ -582,6 +697,7 @@ export async function fetchVWorldLandSnapshot(
     primaryLandData,
     extraLandDatas,
     nearbyMeasuredFacilities,
+    highwayICs,
     urbanPlanSummary,
   ] = await Promise.all([
     fetchLandUseZones(apiKey, geo.lat, geo.lng),
@@ -595,6 +711,7 @@ export async function fetchVWorldLandSnapshot(
       )
     ),
     searchNearbyFacilities(apiKey, geo.lat, geo.lng),
+    searchNearbyHighwayICs(apiKey, geo.lat, geo.lng),
     fetchUrbanPlanSummary(apiKey, geo.lat, geo.lng),
   ]);
 
@@ -625,6 +742,7 @@ export async function fetchVWorldLandSnapshot(
     parcelPolygonsMeters: allPolygons.length > 0 ? allPolygons : undefined,
     parcelAreaSqm: totalAreaSqm > 0 ? totalAreaSqm : null,
     nearbyMeasuredFacilities,
+    highwayICs,
     bjdongCd: geo.bjdongCd,
     admmCd: geo.admmCd,
     urbanPlanSummary,
@@ -704,15 +822,15 @@ async function fetchUrbanPlanSummary(
     if (unexecutedSchoolPublicCount > 0) {
       const sampleName =
         schoolRes.items.find((i) => (i.exc_nam || '').includes('미집행'))?.dgm_nm || '학교·공공시설';
-      highlights.push(`신설예정 ${sampleName}(${unexecutedSchoolPublicCount}건)`);
+      highlights.push(`도시계획시설(미집행·고시확인) ${sampleName}(${unexecutedSchoolPublicCount}건)`);
     }
     if (unexecutedRoadCount > 0) {
       const sampleRoad =
         roadRes.items.find((i) => (i.exc_nam || '').includes('미집행'))?.dgm_nm || '도시계획도로';
-      highlights.push(`신설예정 ${sampleRoad}(${unexecutedRoadCount}건)`);
+      highlights.push(`도시계획시설(미집행·고시확인) ${sampleRoad}(${unexecutedRoadCount}건)`);
     }
     if (unexecutedParkCount > 0) {
-      highlights.push(`신설예정 공원·녹지(${unexecutedParkCount}건)`);
+      highlights.push(`도시계획시설(미집행·고시확인) 공원·녹지(${unexecutedParkCount}건)`);
     }
 
     if (

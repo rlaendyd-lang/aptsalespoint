@@ -70,7 +70,70 @@ const NON_DEVELOPABLE_JIMOK = ['도로', '하천', '구거', '제방', '묘지',
 const DEVELOPABLE_PRIORITY_JIMOK = ['대', '공장', '창고', '잡종', '주유소', '주차장', '체육'];
 
 /**
- * 토지·공장·상업·데이터센터 부지 평당가 계산:
+ * 상업·업무용(상가) 평당가 계산:
+ * - 토지 지목(jimok) 필터를 적용하지 않고 구분상가 소형 면적(10㎡ 이상)을 포함해
+ *   지분거래 제외 · 읍면동 우선 · 하위 20% 이상치 절사 평균을 산출합니다.
+ */
+function computeFilteredCommercialStats(
+  trades: ParsedTradeItem[],
+  targetEmd: string | null
+): {
+  avgPerPyeong: number;
+  rawAvgPerPyeong: number;
+  filterNote: string;
+} {
+  const sized = trades.filter((t) => t.area >= 10 && t.area <= 50000);
+  const baseList = sized.length > 0 ? sized : trades;
+  const rawRates = baseList.map((t) => (t.dealAmount / t.area) * 3.3058);
+  const rawAvgPerPyeong = Math.round(
+    rawRates.reduce((a, b) => a + b, 0) / Math.max(1, rawRates.length)
+  );
+
+  const noteParts: string[] = [];
+  let filtered = baseList.filter((t) => !t.isShareDeal);
+  if (filtered.length < 2) filtered = baseList;
+
+  if (targetEmd) {
+    const emdPrefix = targetEmd.replace(/(읍|면|동|가)$/, '');
+    const emdMatched = filtered.filter(
+      (t) =>
+        t.umdNm &&
+        (t.umdNm.includes(targetEmd) || (emdPrefix.length >= 2 && t.umdNm.includes(emdPrefix)))
+    );
+    if (emdMatched.length >= 2) {
+      filtered = emdMatched;
+      noteParts.push(`${targetEmd} 상가 실거래`);
+    } else {
+      noteParts.push('시군구 상가 권역');
+    }
+  } else {
+    noteParts.push('상업·업무용 연면적');
+  }
+
+  const sortedRates = filtered
+    .map((t) => (t.dealAmount / t.area) * 3.3058)
+    .sort((a, b) => a - b);
+
+  let trimmed = sortedRates;
+  if (sortedRates.length >= 5) {
+    const cut = Math.floor(sortedRates.length * 0.2);
+    trimmed = sortedRates.slice(cut);
+    noteParts.push('하위 20% 저가 제외');
+  } else if (sortedRates.length >= 3) {
+    trimmed = sortedRates.slice(1);
+    noteParts.push('최저가 1건 제외');
+  }
+
+  const avgPerPyeong = Math.round(
+    trimmed.reduce((a, b) => a + b, 0) / Math.max(1, trimmed.length)
+  );
+  const filterNote = `${noteParts.join(' · ')} 기준 (전체 단순평균 평당 ${rawAvgPerPyeong.toLocaleString('ko-KR')}만 원)`;
+
+  return { avgPerPyeong, rawAvgPerPyeong, filterNote };
+}
+
+/**
+ * 토지·공장·데이터센터 부지 평당가 계산:
  * 1) 읍·면·동 매칭 우선
  * 2) 지분거래 및 도로·하천 등 비개발 지목 제외
  * 3) 대지·공장·잡종지 등 개발 가능 지목 우선 (임야·농지 저가 왜곡 차단)
@@ -373,11 +436,22 @@ async function fetchSingleMonthTradeAvg(
       }
     }
 
+    if (propertyType === 'commercial') {
+      const commercialStats = computeFilteredCommercialStats(trades, targetEmd);
+      return {
+        avg84: Math.round(commercialStats.avgPerPyeong * (84 / 3.3058)),
+        count: totalCount,
+        aging20PlusRatioPercent: null,
+        landPerPyeong: commercialStats.avgPerPyeong,
+        landRawPerPyeong: commercialStats.rawAvgPerPyeong,
+        landFilterNote: commercialStats.filterNote,
+      };
+    }
+
     if (
       propertyType === 'land' ||
       propertyType === 'factory_warehouse' ||
-      propertyType === 'data_center' ||
-      propertyType === 'commercial'
+      propertyType === 'data_center'
     ) {
       const landStats = computeFilteredLandStats(trades, propertyType, targetEmd);
       return {
@@ -423,50 +497,63 @@ async function fetchSingleMonthJeonseAvg(
   const rentBase = getRentEndpoint(propertyType);
   if (!rentBase) return null;
 
-  try {
-    const url = `${rentBase}?serviceKey=${encodedKey}&LAWD_CD=${lawdCd}&DEAL_YMD=${dealYmd}&numOfRows=60&pageNo=1`;
+  const fetchMonthJeonse = async (targetYm: string, timeoutMs: number): Promise<number | null> => {
+    try {
+      const url = `${rentBase}?serviceKey=${encodedKey}&LAWD_CD=${lawdCd}&DEAL_YMD=${targetYm}&numOfRows=180&pageNo=1`;
 
-    const res = await fetch(url, {
-      method: 'GET',
-      signal: AbortSignal.timeout(2600),
-      cache: 'no-store',
-    });
+      const res = await fetch(url, {
+        method: 'GET',
+        signal: AbortSignal.timeout(timeoutMs),
+        cache: 'no-store',
+      });
 
-    if (!res.ok) return null;
-    const xmlText = await res.text();
-    if (isPublicApiXmlError(xmlText)) return null;
-    const itemRegex = /<item>([\s\S]*?)<\/item>/g;
-    let m: RegExpExecArray | null;
-    const jeonseList: Array<{ deposit: number; area: number }> = [];
+      if (!res.ok) return null;
+      const xmlText = await res.text();
+      if (isPublicApiXmlError(xmlText)) return null;
+      const itemRegex = /<item>([\s\S]*?)<\/item>/g;
+      let m: RegExpExecArray | null;
+      const jeonseList: Array<{ deposit: number; area: number }> = [];
 
-    while ((m = itemRegex.exec(xmlText)) !== null) {
-      const block = m[1];
-      const depMatch = block.match(/<deposit>\s*([^<]+?)\s*<\/deposit>/);
-      const rentMatch = block.match(/<monthlyRent>\s*([^<]+?)\s*<\/monthlyRent>/);
-      const areaMatch =
-        propertyType === 'house'
-          ? block.match(/<contractArea>\s*([^<]+?)\s*<\/contractArea>/) ||
-            block.match(/<totalFloorAr>\s*([^<]+?)\s*<\/totalFloorAr>/)
-          : block.match(/<excluUseAr>\s*([^<]+?)\s*<\/excluUseAr>/);
-      if (!depMatch || !areaMatch) continue;
+      while ((m = itemRegex.exec(xmlText)) !== null) {
+        const block = m[1];
+        const depMatch = block.match(/<deposit>\s*([^<]+?)\s*<\/deposit>/);
+        const rentMatch = block.match(/<monthlyRent>\s*([^<]+?)\s*<\/monthlyRent>/);
+        const areaMatch =
+          propertyType === 'house'
+            ? block.match(/<contractArea>\s*([^<]+?)\s*<\/contractArea>/) ||
+              block.match(/<totalFloorAr>\s*([^<]+?)\s*<\/totalFloorAr>/)
+            : block.match(/<excluUseAr>\s*([^<]+?)\s*<\/excluUseAr>/);
+        if (!depMatch || !areaMatch) continue;
 
-      const monthlyRent = rentMatch ? Number(rentMatch[1].replace(/,/g, '').trim()) : 0;
-      if (monthlyRent > 0) continue;
+        const monthlyRent = rentMatch ? Number(rentMatch[1].replace(/,/g, '').trim()) : 0;
+        if (monthlyRent > 0) continue;
 
-      const deposit = Number(depMatch[1].replace(/,/g, '').trim());
-      const area = Number(areaMatch[1].trim());
-      if (Number.isFinite(deposit) && deposit > 0 && Number.isFinite(area) && area >= 15) {
-        jeonseList.push({ deposit, area });
+        const deposit = Number(depMatch[1].replace(/,/g, '').trim());
+        const area = Number(areaMatch[1].trim());
+        if (Number.isFinite(deposit) && deposit > 0 && Number.isFinite(area) && area >= 15) {
+          jeonseList.push({ deposit, area });
+        }
       }
-    }
 
-    if (jeonseList.length === 0) return null;
-    return Math.round(
-      jeonseList.reduce((acc, j) => acc + (j.deposit / j.area) * 84, 0) / jeonseList.length
-    );
-  } catch {
-    return null;
-  }
+      if (jeonseList.length === 0) return null;
+      return Math.round(
+        jeonseList.reduce((acc, j) => acc + (j.deposit / j.area) * 84, 0) / jeonseList.length
+      );
+    } catch {
+      return null;
+    }
+  };
+
+  const primary = await fetchMonthJeonse(dealYmd, 2400);
+  if (primary !== null) return primary;
+
+  // 전월 전세 표본 0건 시 전전월(M-2) 1회 조건부 폴백
+  const y = Number(dealYmd.slice(0, 4));
+  const m = Number(dealYmd.slice(4, 6));
+  if (!Number.isFinite(y) || !Number.isFinite(m)) return null;
+  const prev2 = new Date(y, m - 2, 1);
+  const prev2Ymd = `${prev2.getFullYear()}${String(prev2.getMonth() + 1).padStart(2, '0')}`;
+  return await fetchMonthJeonse(prev2Ymd, 1600);
 }
 
 /**

@@ -4,7 +4,7 @@ import { RegionAnalysisResult } from '@/types/analysis';
  * 현재 보수적 정밀 채점 엔진 버전
  * - 채점 기준 개편 시 이 버전을 올리면 구버전 캐시·관심저장함 데이터도 자동으로 재보정/재분석됩니다.
  */
-export const SCORING_MODEL_VERSION = '2026-12-conservative-v4';
+export const SCORING_MODEL_VERSION = '2026-12-conservative-v8';
 
 /**
  * 과거 10년 실데이터(청약홈 56,614건·13,728개 주택형 백테스트 통계) 기반 초정밀 보수적 점수 보정 모듈.

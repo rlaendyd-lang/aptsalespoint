@@ -155,7 +155,14 @@ export function simulateScores(
   const totalScore = Math.min(100, Math.max(0, Math.round(wLoc + wPrice + wPolicy + wSent)));
 
   // 사업 조건(분양가 상한제 · 세대수 · 브랜드) 실전 보정치 반영
-  const priceCapBonus = projectOptions.isPriceCapApplied ? 4 : 0;
+  // 분상제는 기본형건축비 현실화·전매/실거주의무 부담을 감안해 시세 대비 안전마진 연동 차등 가점
+  const priceCapBonus = !projectOptions.isPriceCapApplied
+    ? 0
+    : Number.isFinite(priceGapPercent) && priceGapPercent <= -15
+    ? 3
+    : Number.isFinite(priceGapPercent) && priceGapPercent <= -5
+    ? 1
+    : 0;
   const scaleBonus =
     projectOptions.scaleTier === 'large'
       ? 4

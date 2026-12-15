@@ -528,45 +528,54 @@ export function evaluateUserSubscription(
     }
   }
 
-  // 트랙·점수대별 추천 청약 가능 지역 가이드
+  // 트랙·점수대별 추천 청약 가능 지역 가이드 (2026 초양극화·거주기간 요건 반영)
+  const residenceWarning =
+    p.residenceYears < 2
+      ? ' · ⚠️ 당해지역(1~2년) 거주요건 미충족 시 기타지역 경쟁(주소지 이전 선행 권장)'
+      : '';
   const recommendedTargetZones: SubscriptionEvaluationResult['recommendedTargetZones'] = [];
   if (track === 'public') {
     if (meetsPublicAssetLimit && (savingsTotalManwon >= 1800 || multiChildScore >= 75 || p.hasNewbornOrFetus)) {
       recommendedTargetZones.push({
         zone: '서울 마곡·수방사·고덕강일 · 과천 · 하남 교산',
-        reason: '저축총액 1,800만 원+ 또는 공공 다자녀·신생아 특공으로 시세차익 큰 서울·수도권 뉴:홈 도전 가능',
+        reason: `저축총액 1,800만 원+ 또는 공공 특공으로 시세차익 큰 서울·수도권 뉴:홈 도전 가능(실거주의무·현금 잔금 여력 확인 필수${residenceWarning})`,
         minRecommendedScore: '저축 1,800만+ / 다자녀 75점+ / 신생아',
       });
     }
     recommendedTargetZones.push({
       zone: '남양주 왕숙 · 인천 계양 · 부천 대장 · 고양 창릉',
-      reason: '3기 신도시 공공분양(국민주택) 본청약 물량이 풍부해 1,200만 원~1,800만 원대 및 특공 당첨 가능권',
+      reason: '3기 신도시 공공분양(국민주택) 본청약 물량이 풍부해 1,200만~1,800만 원대 및 특공 당첨 가능권',
       minRecommendedScore: '저축 1,200만+ / 공공 특공 가능',
     });
     recommendedTargetZones.push({
-      zone: '평택 · 파주 운정 · 지방 혁신도시 공공분양',
-      reason: '저축총액 600만~1,000만 원대나 생애최초 추첨으로도 당첨 기대가 높은 공공택지 권역',
-      minRecommendedScore: '저축 600만+ / 생애최초 추첨',
+      zone: '파주 운정 · 평택 · 지방 거점 공공분양 (선별 주의)',
+      reason: '저축총액 600만~1,000만 원대로 진입 장벽이 낮으나, 일부 외곽·지방은 미분양·입주물량을 반드시 함께 확인하세요.',
+      minRecommendedScore: '저축 600만+ / 입지 선별 필수',
     });
   } else {
     if (generalScore >= 65 || multiChildScore >= 75 || p.hasNewbornOrFetus) {
       recommendedTargetZones.push({
-        zone: '서울 핵심지 · 과천 · 판교 · 분당',
-        reason: '고득점 가점·신생아·다자녀 우선배정으로 강남3구/마용성/과천 등 분양가 상한제 인기 단지 도전 가능',
-        minRecommendedScore: '가점 65점+ / 다자녀 75점+ / 신생아',
+        zone: '서울 핵심지 · 과천 · 판교 · 분당 (현금부자 리그)',
+        reason: `강남3구/마용성/과천 등 분상제 인기 단지는 고득점(65~70점+)과 스트레스 DSR 대출 한도 축소에 따른 현금 여력이 필수입니다${residenceWarning}`,
+        minRecommendedScore: '가점 65점+ / 현금·DSR 확인',
       });
     }
     if (generalScore >= 52 || multiChildScore >= 60 || p.isFirstTimeBuyer || p.marriageYears <= 7) {
       recommendedTargetZones.push({
-        zone: '동탄2 · 평택 고덕 · 수원 · 인천 검단 · 하남',
-        reason: 'GTX·반도체 배후 신도시 중 50~60점대 또는 생애최초·신혼·다자녀 추첨/특공 당첨 사례가 가장 많은 권역',
-        minRecommendedScore: '가점 50~64점 / 특공 추첨 가능',
+        zone: '동탄2 · 수원 · 하남 · 인천 검단 (선별 경쟁권)',
+        reason: '반도체·GTX 배후 선호 신도시는 특공·추첨 당첨 사례가 많으나 단지·브랜드별 양극화가 커 실거래 안전마진 비교가 필요합니다.',
+        minRecommendedScore: '가점 50~64점 / 특공·브랜드 선별',
       });
     }
     recommendedTargetZones.push({
-      zone: '천안·아산 · 대전·세종 · 부산·대구 핵심지',
-      reason: '비규제지역 추첨제 비중이 높고 다자녀·신혼 특공 경쟁률이 상대적으로 완만해 실거주 진입 장벽이 낮음',
-      minRecommendedScore: '가점 35점+ / 추첨제 전 구간',
+      zone: '수도권 외곽 · 비규제 85㎡ 초과 추첨제 (김포·양주·평택 등)',
+      reason: '가점 50점 미만·1인가구도 추첨제로 진입 가능하나, 평택·양주 등 공급 적체 구간은 미달·할인분양 여부를 먼저 확인하세요.',
+      minRecommendedScore: '가점 50점 미만 / 추첨제 선별',
+    });
+    recommendedTargetZones.push({
+      zone: '천안·아산 · 대전·세종 · 부산·대구 (미달·양극화 경계)',
+      reason: '비규제 추첨제 문턱은 낮지만 2026년 기준 지방 미분양·준공 후 악성 미분양 적체가 심해 1군 브랜드·핵심지 외에는 보수적 접근이 필요합니다.',
+      minRecommendedScore: '가점 35점+ / 미분양 검증 필수',
     });
   }
 

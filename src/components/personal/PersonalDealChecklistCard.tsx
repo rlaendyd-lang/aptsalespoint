@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import {
   CheckSquare,
+  ChevronDown,
   ExternalLink,
   Search,
   ShieldAlert,
@@ -178,6 +179,7 @@ export default function PersonalDealChecklistCard({
   onSelectQuickRegion,
 }: PersonalDealChecklistCardProps) {
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>({});
+  const [showOnbidChecklist, setShowOnbidChecklist] = useState(false);
   const assetMeta = getPersonalAssetMeta(assetType);
   const txMeta =
     TRANSACTION_TYPES.find((t) => t.id === transactionType) || TRANSACTION_TYPES[1];
@@ -265,6 +267,38 @@ export default function PersonalDealChecklistCard({
           );
         })}
       </div>
+
+      {/* 토지·상가 경·공매 참여 시 접이식 필수 체크 */}
+      {(assetType === 'land' || assetType === 'commercial') && (
+        <div className="rounded-2xl border border-amber-200/90 bg-amber-50/40 p-3 space-y-2">
+          <button
+            type="button"
+            onClick={() => setShowOnbidChecklist((v) => !v)}
+            className="w-full flex items-center justify-between gap-2 text-left text-xs font-extrabold text-amber-900"
+          >
+            <span>온비드 공매·경매 참여 시 추가 필수 체크 (보증금 10% · 인도명령 부재)</span>
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 transition-transform ${
+                showOnbidChecklist ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+          {showOnbidChecklist && (
+            <ul className="space-y-1.5 text-[11px] text-slate-700 leading-relaxed pt-1 border-t border-amber-200/70">
+              <li>
+                • <b>보증금 기준 차이</b>: 법원 경매는 최저매각가격의 10%이지만, 온비드 공매는{' '}
+                <b>내가 써낸 입찰가의 10%</b>를 가상계좌에 입금해야 합니다.
+              </li>
+              <li>
+                • <b>인도명령 부재</b>: 공매는 인도명령 제도가 없어 점유자가 버틸 경우 명도소송이 필요합니다. 나대지·무점유 여부를 우선 확인하세요.
+              </li>
+              <li>
+                • <b>유찰 저감·감정시점</b>: 공매는 매주 10%씩 최대 50% 저감되므로 회차별 저감가와 감정평가 기준시점 시세 괴리를 비교하세요.
+              </li>
+            </ul>
+          )}
+        </div>
+      )}
 
       {/* 공적장부 바로가기 (토지이음·브이월드·인터넷등기소·건축물대장) */}
       <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">

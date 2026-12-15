@@ -1,7 +1,6 @@
 'use client';
 
 import { ArrowRight, Building2, Home, X } from 'lucide-react';
-import Mini3DAssetPreview from '@/components/Mini3DAssetPreview';
 
 export type UserMode = 'personal' | 'pro';
 
@@ -60,7 +59,14 @@ export default function ModeSelectorModal({
                 : 'border-slate-200 bg-white hover:border-sky-400'
             }`}
           >
-            <Mini3DAssetPreview modelPath="/models/apartment.glb" tone="sky" height={116} />
+            <div className="relative h-36 sm:h-40 w-full overflow-hidden rounded-xl border border-sky-200/80 bg-sky-50">
+              <img
+                src="/assets/mode-personal.jpg"
+                alt="일반 개인용 내집마련 3D 일러스트"
+                className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-sky-950/15 via-transparent to-transparent" />
+            </div>
 
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-base font-extrabold text-sky-900">
@@ -92,7 +98,14 @@ export default function ModeSelectorModal({
                 : 'border-slate-200 bg-white hover:border-emerald-400'
             }`}
           >
-            <Mini3DAssetPreview modelPath="/models/commercial.glb" tone="emerald" height={116} />
+            <div className="relative h-36 sm:h-40 w-full overflow-hidden rounded-xl border border-emerald-200/80 bg-emerald-50">
+              <img
+                src="/assets/mode-pro.jpg"
+                alt="기업·개발자용 3D 사업 분석 일러스트"
+                className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-emerald-950/15 via-transparent to-transparent" />
+            </div>
 
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-base font-extrabold text-emerald-950">

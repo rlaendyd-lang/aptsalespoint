@@ -168,20 +168,33 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
       }
     }
 
-    // 시/도별 무순위(줍줍) 잔여세대 공고 빈도 집계
+    // 시/도 및 시/군/구별 무순위(줍줍) 잔여세대 공고 빈도 집계 (동일 단지 재공고 중복 제거)
     const remndrBySido = new Map<string, number>();
+    const remndrBySigungu = new Map<string, number>();
+    const seenRemndrKey = new Set<string>();
     if (remndrRes && remndrRes.ok) {
       try {
         const remndrJson = (await remndrRes.json()) as {
           data?: Array<Record<string, unknown>>;
         };
         for (const r of remndrJson.data || []) {
+          const hKey = String(r.HOUSE_MANAGE_NO || r.PBLANC_NO || r.HOUSE_NM || '');
           const areaNm = String(r.SUBSCRPT_AREA_CODE_NM || r.HSSPLY_ADRES || '');
+          if (hKey && seenRemndrKey.has(hKey)) continue;
+          if (hKey) seenRemndrKey.add(hKey);
+
           const matchedSido = ['서울', '경기', '인천', '부산', '대구', '광주', '대전', '울산', '세종', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'].find((s) =>
             areaNm.includes(s)
           );
           if (matchedSido) {
             remndrBySido.set(matchedSido, (remndrBySido.get(matchedSido) || 0) + 1);
+          }
+          const resolvedLawd = areaNm ? resolveLawdCodeFromAll(areaNm) : null;
+          if (resolvedLawd?.code) {
+            remndrBySigungu.set(
+              resolvedLawd.code,
+              (remndrBySigungu.get(resolvedLawd.code) || 0) + 1
+            );
           }
         }
       } catch {
@@ -296,11 +309,18 @@ export async function syncLatestApplyhomeStats(): Promise<LiveBacktestPayload> {
         else if (meanWinScore < 35) adj = Math.max(-3, adj - 1);
       }
 
+      const remndrCount = remndrBySigungu.get(code) || 0;
+      // 시/군/구 단위 무순위는 단독 감점 금지: 1순위 마감률 미달(<60%)과 교차 시에만 보수 감점
+      if (remndrCount >= 3 && closeRate != null && closeRate < 60) {
+        adj = Math.max(-3, adj - 1);
+      }
+
       sigunguPulse[code] = {
         sido: label || code,
         sampleCount: v.count,
         rank1CloseRate: closeRate,
         avgCompetitionRate: avgComp,
+        remndrCount,
         scoreAdjustment: adj,
       };
     }

@@ -59,6 +59,8 @@ export interface FeasibilityResult {
   bepSaleRatePercent: number;
   /** 분리 산출된 PF/대출 금융비용 (억 원) */
   financeCostEok: number;
+  /** 장기 보유 담보대출 시 연간 이자·금융부담액 (억 원, 선택) */
+  annualDebtServiceEok?: number;
   /** 공사비 상승·분양가 하락 민감도 스트레스 테스트 결과 */
   stressScenarios: FeasibilityStressScenario[];
 }
@@ -126,18 +128,36 @@ export function calculateProjectFeasibility(
 
   let financeCostManwon = 0;
   let indirectAndFinanceManwon = 0;
+  let annualDebtServiceEok: number | undefined = undefined;
 
   if (input.loanProgram) {
     // 대출 프로그램 연동 시 간접비(10%)와 실제 PF 이자·취급수수료를 분리해 이중 계상 차단
     const ltv = (input.ltvPercent ?? input.loanProgram.defaultLtvPercent) / 100;
-    const annualRate = (input.annualRatePercent ?? (3.0 + input.loanProgram.baseSpreadPercent)) / 100;
+    const isNonResidential =
+      pType === 'commercial' ||
+      pType === 'officetel' ||
+      pType === 'factory_warehouse' ||
+      pType === 'data_center' ||
+      pType === 'land';
     const months = input.loanMonths ?? input.loanProgram.defaultMonths;
-    const effectiveYears = months >= 60 ? 1 : months / 12;
+    const loanPhase =
+      input.loanProgram.loanPhase ?? (months >= 60 ? 'long_term_hold' : 'development_pf');
+    // 비주거 개발 PF는 자기자본 규제 엄격 적용(+0.8%p 보수 가산)
+    const nonResRiskSpread = loanPhase === 'development_pf' && isNonResidential && ltv > 0.65 ? 0.8 : 0;
+    const annualRate =
+      ((input.annualRatePercent ?? (3.0 + input.loanProgram.baseSpreadPercent)) + nonResRiskSpread) /
+      100;
+    // 개발 PF는 전체 기간을 개발원가에 반영, 장기 보유 담보대출은 착공·안정화 기간 상한(최대 2년)만 개발비에 계상
+    const effectiveYears =
+      loanPhase === 'long_term_hold' ? Math.min(months / 12, 2) : months / 12;
     const loanAmountManwon = directCostManwon * ltv;
     const effectiveLoanManwon = loanAmountManwon * input.loanProgram.avgUtilizationRatio;
     const interestManwon = effectiveLoanManwon * annualRate * effectiveYears;
     const feeManwon = loanAmountManwon * (input.loanProgram.originationFeePercent / 100);
     financeCostManwon = Math.round(interestManwon + feeManwon);
+    if (loanPhase === 'long_term_hold') {
+      annualDebtServiceEok = toEok(Math.round(effectiveLoanManwon * annualRate));
+    }
     const indirectOnlyManwon = Math.round(directCostManwon * 0.1);
     indirectAndFinanceManwon = indirectOnlyManwon + financeCostManwon;
   } else {
@@ -190,10 +210,25 @@ export function calculateProjectFeasibility(
 
   const worstStressLoss = stressScenarios[2].netProfitEok < 0;
 
+  const isNonResidentialVerdict =
+    pType === 'commercial' ||
+    pType === 'officetel' ||
+    pType === 'factory_warehouse' ||
+    pType === 'data_center' ||
+    pType === 'land';
+  const minMarginForGood = isNonResidentialVerdict ? 18 : 15;
+  const maxBepForGood = isNonResidentialVerdict ? 74 : 80;
+  const minMarginForPass = isNonResidentialVerdict ? 11 : 8;
+  const maxBepForPass = isNonResidentialVerdict ? 84 : 90;
+
   let verdict: FeasibilityResult['verdict'] = '적정';
-  if (profitMarginPercent < 8 || bepSaleRatePercent > 90) {
+  if (profitMarginPercent < minMarginForPass || bepSaleRatePercent > maxBepForPass) {
     verdict = '부족';
-  } else if (profitMarginPercent >= 15 && bepSaleRatePercent <= 80 && !worstStressLoss) {
+  } else if (
+    profitMarginPercent >= minMarginForGood &&
+    bepSaleRatePercent <= maxBepForGood &&
+    !worstStressLoss
+  ) {
     verdict = '우수';
   }
 
@@ -208,6 +243,7 @@ export function calculateProjectFeasibility(
     verdict,
     bepSaleRatePercent,
     financeCostEok: toEok(financeCostManwon),
+    ...(annualDebtServiceEok !== undefined ? { annualDebtServiceEok } : {}),
     stressScenarios,
   };
 }

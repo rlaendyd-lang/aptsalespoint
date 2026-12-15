@@ -8,6 +8,9 @@ import { getRegionalPulseForRegion } from '@/lib/liveMarketCalibration';
 import { getPersonalAssetMeta } from '@/lib/propertyTypes';
 import { fetchFutureLeadingIndicators } from '@/lib/futureIndicatorsApi';
 import { fetchOfficialPublicData } from '@/lib/publicDataApi';
+import { evaluateNearbyInfrastructureDelta } from '@/lib/deterministicScoring';
+import { evaluatePlannedHighwayIcFutureDelta } from '@/lib/highwayIcScoring';
+import { resolveNationalPlanContext } from '@/lib/nationalPlans';
 import { calibrateRealisticFutureScores } from '@/lib/precisionScoring';
 import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
 import { PersonalAssetType, TransactionType } from '@/types/analysis';
@@ -315,8 +318,8 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
           dataEvidence.push(`최근 청약 펄스 ${pulse.avgCompetitionRate.toFixed(1)}:1`);
         }
 
-        // 3. 브이월드 용도지역·공시지가·규제 실측
-        if (vworld && (vworld.landUseZones.length > 0 || vworld.officialLandPricePerPyeongManwon)) {
+        // 3. 브이월드 용도지역·공시지가·규제·인프라·고속도로 IC 실측
+        if (vworld && (vworld.landUseZones.length > 0 || vworld.officialLandPricePerPyeongManwon || vworld.highwayICs?.length)) {
           verifiedCount += 1;
           if (vworld.landUseZones.length > 0) {
             dataEvidence.push(`용도지역: ${vworld.landUseZones[0]}`);
@@ -331,6 +334,51 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
             futureDelta += 2;
             confirmedPositiveCount += 1;
           }
+          const infraEval =
+            vworld.nearbyMeasuredFacilities?.length || vworld.highwayICs?.length
+              ? evaluateNearbyInfrastructureDelta(
+                  vworld.nearbyMeasuredFacilities || [],
+                  mappedPropertyType,
+                  0,
+                  vworld.highwayICs
+                )
+              : { locDelta: 0, notes: [], hasUnmitigatedDirectNimby: false };
+          if (infraEval.locDelta !== 0) {
+            dataDelta += infraEval.locDelta;
+            if (infraEval.locDelta > 0) confirmedPositiveCount += 1;
+            const icNote = infraEval.notes.find((n) => n.includes('고속도로 IC'));
+            if (icNote) dataEvidence.push(icNote);
+          }
+          if (infraEval.hasUnmitigatedDirectNimby) {
+            hasNegativeWarning = true;
+          }
+          const plannedIcEval = evaluatePlannedHighwayIcFutureDelta(
+            vworld.highwayICs,
+            mappedPropertyType
+          );
+          if (plannedIcEval.futureDelta > 0) {
+            futureDelta += plannedIcEval.futureDelta;
+            confirmedPositiveCount += 1;
+          }
+          if (plannedIcEval.notes.length > 0) {
+            dataEvidence.push(plannedIcEval.notes[0]);
+          }
+        }
+
+        // 3-1. 대한민국 상위 국가계획(제4차 수도권정비·국가산단·GTX 철도망) 보정
+        const nationalPlan = resolveNationalPlanContext(item.region, mappedPropertyType);
+        if (nationalPlan.policyDelta !== 0) {
+          dataDelta += nationalPlan.policyDelta;
+        }
+        if (nationalPlan.futureDelta !== 0) {
+          futureDelta += nationalPlan.futureDelta;
+        }
+        if (nationalPlan.hasStrategicCatalyst) {
+          confirmedPositiveCount += 1;
+          dataEvidence.push(nationalPlan.matchedPlans[nationalPlan.matchedPlans.length - 1]);
+        }
+        if (nationalPlan.hasRegulatoryCaution) {
+          hasNegativeWarning = true;
         }
 
         // 4. 미래 선행지표 (건축HUB 인허가/착공·미분양·인구증감)

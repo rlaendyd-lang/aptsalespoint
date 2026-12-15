@@ -1,3 +1,6 @@
+import { resolveNationalPlanContext } from '@/lib/nationalPlans';
+import { PropertyType } from '@/types/analysis';
+
 /**
  * 대한민국 10년 연도별 국토교통부 공시 및 핵심 부동산 정책 연표 (2016 ~ 2026)
  * - 과거 10년(-120개월) 시계열 채점 시 해당 연도의 실제 정책·금리·규제 환경 직접 반영
@@ -156,9 +159,15 @@ export function getPolicyContextForYear(
 /**
  * 현재 시점(2026년 12월) 실시간 AI 분석용 현행 부동산 정책 프롬프트 블록
  */
-export function getCurrentPolicyPromptBlock(): string {
+export function getCurrentPolicyPromptBlock(
+  region?: string,
+  propertyType: PropertyType = 'apt_large'
+): string {
+  const nationalBlock = region
+    ? `\n\n${resolveNationalPlanContext(region, propertyType).promptBlock}`
+    : '';
   return `[현행 국토부 공시 및 부동산 정책 필수 반영 사항 (2026년 12월 기준)]
 1. 금융·대출 규제: 스트레스 DSR 3단계 시행(수도권·규제지역 가산금리 상향 vs 지방 한시 완화) 및 고가 분양가 단지의 실수요자 자금 조달 부담 감점 요인 반영.
 2. 청약·분양가 고시·세제: 강남3구·용산 분양가상한제·전매제한·실거주의무, 지자체 분양가 심의·고시 적정성, 공사비 상승에 따른 사업성 압박, 지방 준공 후 미분양 감면·CR리츠 적용 여부.
-3. 최신 국토부·지자체 공시: 국가철도망 구축계획, GTX 연장·개통, 국가산업단지·특화단지 지정, 3기 신도시·도시개발구역 고시 현황을 반드시 Google Search로 확인해 [정책·개발 환경 20점]과 [가격·수급 30점]에 직접 반영하세요.`;
+3. 최신 국토부·지자체 국가계획·공시: 제5차 국토종합계획(균형·스마트국토), 제4차 수도권정비계획(과밀억제·성장관리·자연보전권역), 제4·5차 국가철도망(GTX-A~F 및 지방 광역·고속철도), 제2차 고속도로 건설계획(지하화·신설), 신규 국가산단 15곳, 기회발전특구·도심융합특구·교육발전특구, 토지거래허가구역·개발행위허가제한 고시 현황을 반드시 Google Search로 확인해 [정책·개발 환경 20점]과 [가격·수급 30점]에 직접 반영하세요.${nationalBlock}`;
 }

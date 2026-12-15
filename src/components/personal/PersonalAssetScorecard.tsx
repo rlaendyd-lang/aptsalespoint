@@ -90,12 +90,12 @@ export default function PersonalAssetScorecard({
 
   if (assetType === 'commercial') {
     signals.push(
-      onbid?.sampleCount && onbid.avgMinBidRatePercent < 70
+      onbid?.sampleCount && onbid.avgMinBidRatePercent > 0 && onbid.avgMinBidRatePercent < 70
         ? {
             title: '상권 공실 · 공매 위험',
             tone: 'rose',
             badge: `주의 · 최저가율 ${onbid.avgMinBidRatePercent}%`,
-            desc: '주변 상가 공매 유찰·할인이 감지됩니다. 고분양가·임대료 거품에 특히 유의하세요.',
+            desc: '주변 상가 공매 유찰·할인이 감지됩니다. 고분양가·임대료 거품과 공매 인도명령 부재(명도소송)에 유의하세요.',
           }
         : {
             title: '상권 활력 · 공실 방어',
@@ -225,12 +225,21 @@ export default function PersonalAssetScorecard({
             desc: '개인 토지 매입 전 지적도상 4m 이상 도로와 접해 있는지(맹지 아님) 반드시 확인하세요.',
           }
     );
-    signals.push({
-      title: '농취증 · 양도세·취득세',
-      tone: 'amber',
-      badge: '취득세 3.4~4.6%',
-      desc: '전·답은 농지취득자격증명, 임야는 경사도·산지전용 허가가 필요하며 비사업용 토지 세율을 체크하세요.',
-    });
+    signals.push(
+      onbid && onbid.sampleCount > 0 && onbid.avgMinBidRatePercent > 0
+        ? {
+            title: '공매 입찰가 · 인도명령 주의',
+            tone: onbid.avgMinBidRatePercent < 70 ? 'rose' : 'amber',
+            badge: '보증금=입찰가10% · 인도명령X',
+            desc: `주변 공매 ${onbid.sampleCount}건(평균 최저가율 ${onbid.avgMinBidRatePercent}%). 온비드는 내 입찰가의 10%가 보증금이며 인도명령이 없어 나대지·무점유 확인이 필수입니다.`,
+          }
+        : {
+            title: '농취증 · 양도세·취득세',
+            tone: 'amber',
+            badge: '취득세 3.4~4.6%',
+            desc: '전·답은 농지취득자격증명, 임야는 경사도·산지전용 허가가 필요하며 비사업용 토지 세율을 체크하세요.',
+          }
+    );
   } else if (assetType === 'house') {
     signals.push({
       title: '다가구 선순위 보증금 체크',

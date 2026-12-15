@@ -150,7 +150,7 @@ async function fetchPopulationFlow(
     try {
       const url = `https://apis.data.go.kr/1741000/admmPpltnHhStus/selectAdmmPpltnHhStus?serviceKey=${encodedKey}&admmCd=${admmCd}&srchFrYm=${frYm}&srchToYm=${toYm}&lv=3&regSeCd=1&type=json&numOfRows=5&pageNo=1`;
       const res = await fetch(url, {
-        signal: AbortSignal.timeout(4500),
+        signal: AbortSignal.timeout(2800),
         cache: 'no-store',
       });
       if (!res.ok) return null;
@@ -295,7 +295,7 @@ async function fetchKosisUnsoldHousing(regionName?: string): Promise<{
       )}&orgId=101&tblId=DT_1YL202004E&objL1=ALL&objL2=ALL&itmId=ALL&prdSe=M&newEstPrdCnt=12&format=json&jsonVD=Y`;
 
       const res = await fetch(url, {
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(2800),
         cache: 'no-store',
       });
       if (!res.ok) return null;
@@ -448,7 +448,8 @@ export async function fetchFutureLeadingIndicators(
   const activeSources: string[] = [];
 
   const sigunguToken = (regionName || '').split(/\s+/)[1] || (regionName || '').split(/\s+/)[0] || '';
-  const [permit, popFlow, factorySample, kosisUnsold, rebData] = await Promise.all([
+  // 개별 선행지표 API가 지연(예: KOSIS)되더라도 나머지 정상 지표가 함께 드롭되지 않도록 Promise.allSettled로 격리
+  const settled = await Promise.allSettled([
     hasDataGoKr && lawdCd
       ? fetchBuildingPermitSummary(encodedKey, lawdCd, bjdongCd)
       : Promise.resolve(null),
@@ -459,6 +460,11 @@ export async function fetchFutureLeadingIndicators(
     fetchKosisUnsoldHousing(regionName),
     fetchRebRoneSupplyDemand(),
   ]);
+  const permit = settled[0].status === 'fulfilled' ? settled[0].value : null;
+  const popFlow = settled[1].status === 'fulfilled' ? settled[1].value : null;
+  const factorySample = settled[2].status === 'fulfilled' ? settled[2].value : null;
+  const kosisUnsold = settled[3].status === 'fulfilled' ? settled[3].value : null;
+  const rebData = settled[4].status === 'fulfilled' ? settled[4].value : null;
 
   // 최근 3년 공동주택 인허가·착공 실적 기반 수급 압력 판정
   let supplyPressureStatus: FutureLeadingIndicators['supplyPressureStatus'] = null;
