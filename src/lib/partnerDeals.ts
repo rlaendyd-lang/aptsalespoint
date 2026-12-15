@@ -668,24 +668,20 @@ export function evaluatePartnerDealFeasibility(params: {
     blockedReasons.push('서로 떨어진(비연접) 필지가 포함되어 있어 단일 단지·건축 인허가가 불가능합니다.');
   }
 
-  // 2. 절대 개발 불가 법령 구역 체크
-  const hardKeywords = [
-    '개발제한구역',
-    '그린벨트',
-    '상수원보호',
-    '군사기지',
-    '군사시설보호',
-    '자연환경보전',
-    '보전산지',
-    '공익용산지',
-    '농업진흥지역',
-    '절대농지',
-    '보전녹지',
-    '문화재보호',
+  // 2. 절대 개발 불가 법령 구역 체크 (동의어 중복 방지)
+  const hardRules: Array<{ keywords: string[]; label: string }> = [
+    { keywords: ['개발제한구역', '그린벨트'], label: '개발제한구역(그린벨트)' },
+    { keywords: ['상수원보호'], label: '상수원보호구역' },
+    { keywords: ['군사기지', '군사시설보호'], label: '군사시설보호구역' },
+    { keywords: ['자연환경보전'], label: '자연환경보전지역' },
+    { keywords: ['보전산지', '공익용산지'], label: '보전산지(공익용산지)' },
+    { keywords: ['농업진흥지역', '절대농지'], label: '농업진흥지역(절대농지)' },
+    { keywords: ['보전녹지'], label: '보전녹지지역' },
+    { keywords: ['문화재보호'], label: '문화재보호구역' },
   ];
-  for (const kw of hardKeywords) {
-    if (zoneText.includes(kw)) {
-      blockedReasons.push(`법령상 절대 제한구역(${kw})이 검출되어 일반 개발 등록이 불가합니다.`);
+  for (const rule of hardRules) {
+    if (rule.keywords.some((kw) => zoneText.includes(kw))) {
+      blockedReasons.push(`법령상 절대 제한구역(${rule.label})이 검출되어 일반 개발 등록이 불가합니다.`);
     }
   }
 
@@ -734,7 +730,7 @@ export function evaluatePartnerDealFeasibility(params: {
   if (blockedReasons.length > 0) {
     return {
       status: 'blocked',
-      headline: '🚫 절대 건축 불가 구역 (업로드 차단)',
+      headline: '🚫 절대 건축 불가 구역 (올릴 수 없음)',
       details: blockedReasons,
       scorePenalty: 0,
     };

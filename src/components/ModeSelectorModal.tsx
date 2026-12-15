@@ -157,7 +157,7 @@ export default function ModeSelectorModal({
             </div>
 
             <p className="text-[11px] font-semibold text-slate-500">
-              합필 작업·지주공동·블라인드 딜·성과보수
+              중개사·지주 땅 제안 ↔ 개발사 부지 찾기
             </p>
 
             <div className="pt-0.5 flex items-center justify-between text-xs font-extrabold text-amber-700">

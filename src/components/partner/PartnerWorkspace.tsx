@@ -4,9 +4,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Building2,
+  CalendarClock,
   CheckCircle2,
   ClipboardCheck,
   Coins,
+  Compass,
   Copy,
   FileText,
   FileUp,
@@ -17,11 +19,13 @@ import {
   Plus,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Unlock,
   Wallet,
 } from 'lucide-react';
 import type { RegionAnalysisResult } from '@/types/analysis';
+import MemberVerificationCard from '@/components/MemberVerificationCard';
 import {
   type MemberAccount,
   getMemberBadgeInfo,
@@ -59,12 +63,14 @@ interface PartnerWorkspaceProps {
   onOpenModeSelector?: () => void;
   /** 개인용/기업용 관리 탭으로 이동해 가입·인증하기 */
   onGoToManagement?: (targetMode: 'personal' | 'pro') => void;
+  /** 열람한 부지 지번으로 기업·개발자용 정밀 분석 바로 실행 */
+  onAnalyzeDealRegion?: (region: string, exactAddress: string) => void;
 }
 
 type PartnerMainTab = 'propose' | 'seek';
 
-const STORAGE_KEY_DEALS = 'land_insight_partner_deals_v2';
-const STORAGE_KEY_UNLOCKED = 'land_insight_partner_unlocked_v2';
+const STORAGE_KEY_DEALS = 'land_insight_partner_deals_v3';
+const STORAGE_KEY_UNLOCKED = 'land_insight_partner_unlocked_v3';
 const STORAGE_KEY_CREDITS = 'land_insight_partner_credits_v1';
 const STORAGE_KEY_LEDGER = 'land_insight_partner_credit_ledger_v1';
 
@@ -91,9 +97,9 @@ const REGION_FILTERS: Array<{ id: 'all' | DealRegionGroup; label: string }> = [
 
 const THEME_FILTERS: Array<{ id: 'all' | DealThemeTag; label: string }> = [
   { id: 'all', label: '전체 테마' },
-  { id: 'high_consent', label: '동의율 75%+ 즉시착수' },
-  { id: 'joint_dev', label: '지주공동사업' },
-  { id: 'high_irr', label: '고수익 (IRR 15%+)' },
+  { id: 'high_consent', label: '동의율 75%+ 바로 추진' },
+  { id: 'joint_dev', label: '지주 공동개발' },
+  { id: 'high_irr', label: '고수익 (연 15%+)' },
   { id: 'station_core', label: '역세권·핵심입지' },
 ];
 
@@ -112,19 +118,20 @@ function getStageBadgeClass(stage: ConsentStage): string {
 
 function getRoleBadgeText(role: PartnerRole): string {
   if (role === 'landowner') return '대지주 직접 제안';
-  if (role === 'agent_pm') return '중개·PM 부지발굴';
-  return '시행사 딜';
+  if (role === 'agent_pm') return '중개사 부지 제안';
+  return '개발사 딜';
 }
 
 /**
- * 토지작업 · 공동개발 전용 워크스페이스
- * - [땅 있음 · 부지 제안하기]: AES-256-GCM 클라이언트 암호화 금고 + 자료 첨부 + 개략 블라인드 등록
- * - [개발할 부지 찾기]: 지역별 · 테마별 · 유형별 꼼꼼한 탐색 및 NCNDA + 복호화 열람
+ * 토지작업 · 공동개발 전용 워크스페이스 (초보자 친화형 개편 버전)
+ * - 제자리에서 바로 가입·인증 가능 (다른 탭 왕복 제거)
+ * - 쉬운 한글 용어 + 빈칸(흐린 예시) + 버튼 바로 위 에러 표시
+ * - 개발사는 비밀번호 묻기 없이 비밀유지 약정 서명 + 크레딧 차감으로 상세 지번 열람
  */
 export default function PartnerWorkspace({
   currentData,
   onOpenModeSelector,
-  onGoToManagement,
+  onAnalyzeDealRegion,
 }: PartnerWorkspaceProps) {
   const [memberAccount, setMemberAccount] = useState<MemberAccount | null>(null);
   const [memberLoaded, setMemberLoaded] = useState<boolean>(false);
@@ -134,10 +141,10 @@ export default function PartnerWorkspace({
   const [proposerRole, setProposerRole] = useState<'landowner' | 'agent_pm'>('agent_pm');
   const [propertyCategory, setPropertyCategory] = useState<PartnerPropertyCategory>('apt');
 
-  // 부지 제안 입력 상태
-  const [regionName, setRegionName] = useState<string>('서울특별시 서초구 양재동');
-  const [exactAddress, setExactAddress] = useState<string>('서울특별시 서초구 양재동 241-3 외 2필지');
-  const [authorAlias, setAuthorAlias] = useState<string>('현장 부지발굴 파트너');
+  // 부지 제안 입력 상태 (초보자가 남의 동네로 오해하지 않도록 빈칸으로 시작)
+  const [regionName, setRegionName] = useState<string>('');
+  const [exactAddress, setExactAddress] = useState<string>('');
+  const [authorAlias, setAuthorAlias] = useState<string>('');
   const [targetUse, setTargetUse] = useState<string>(PARTNER_PROPERTY_PRESETS.apt.targetUse);
   const [targetFarPercent, setTargetFarPercent] = useState<number>(
     PARTNER_PROPERTY_PRESETS.apt.defaultFarPercent
@@ -145,12 +152,12 @@ export default function PartnerWorkspace({
   const [presalePrice84, setPresalePrice84] = useState<number>(
     PARTNER_PROPERTY_PRESETS.apt.defaultPresaleOrValuePerPyeongManwon * 34
   );
-  const [landInsightScore, setLandInsightScore] = useState<number>(84);
+  const [landInsightScore, setLandInsightScore] = useState<number>(82);
   const [landInsightGrade, setLandInsightGrade] = useState<string>('A등급 (우수)');
   const [pmFeeRatePercent, setPmFeeRatePercent] = useState<number>(5);
   const [landownerSharePercent, setLandownerSharePercent] = useState<number>(25);
 
-  // 비공개 암호화 금고 전용 입력 (본인 외 비공개)
+  // 비공개 잠금 정보
   const [privateOwnerNote, setPrivateOwnerNote] = useState<string>('');
   const [contactHint, setContactHint] = useState<string>('');
   const [attachments, setAttachments] = useState<AttachedMaterialItem[]>([]);
@@ -164,49 +171,34 @@ export default function PartnerWorkspace({
   const [parcels, setParcels] = useState<AssemblyParcelItem[]>([
     {
       id: 'init-1',
-      jibun: '대표 필지 1',
-      areaSqm: 720,
+      jibun: '',
+      areaSqm: 500,
       landUse: '제3종일반주거지역',
       stage: '약정확보',
-      pricePerPyeongManwon: 5200,
-      isContiguous: true,
-    },
-    {
-      id: 'init-2',
-      jibun: '연접 필지 2',
-      areaSqm: 610,
-      landUse: '제3종일반주거지역',
-      stage: '매도의향',
-      pricePerPyeongManwon: 4900,
-      isContiguous: true,
-    },
-    {
-      id: 'init-3',
-      jibun: '연접 필지 3',
-      areaSqm: 540,
-      landUse: '제3종일반주거지역',
-      stage: '지주접촉',
-      pricePerPyeongManwon: 5000,
+      pricePerPyeongManwon: 4500,
       isContiguous: true,
     },
   ]);
 
-  // 개발할 부지 찾기(블라인드 딜 보드) 필터 & NCNDA/복호화 상태
+  // 개발할 부지 찾기(블라인드 딜 보드) & 비밀유지 약정 상태
   const [boardDeals, setBoardDeals] = useState<PartnerDealCard[]>(SAMPLE_BLIND_DEALS);
   const [unlockedDealIds, setUnlockedDealIds] = useState<string[]>([]);
-  const [decryptedVaultMap, setDecryptedVaultMap] = useState<Record<string, PrivateVaultContent>>({});
+  const [escrowPreviewMap, setEscrowPreviewMap] = useState<
+    Record<string, { exactAddress: string; parcels: AssemblyParcelItem[]; privateOwnerNote?: string }>
+  >({});
   const [ncndaTargetDeal, setNcndaTargetDeal] = useState<PartnerDealCard | null>(null);
   const [ncndaAgreed, setNcndaAgreed] = useState<boolean>(false);
-  const [decryptInputKey, setDecryptInputKey] = useState<string>('');
   const [developerSignatureInput, setDeveloperSignatureInput] = useState<string>('');
   const [decryptError, setDecryptError] = useState<string | null>(null);
+  const [meetingRequestMap, setMeetingRequestMap] = useState<Record<string, string>>({});
+  const [meetingSentMap, setMeetingSentMap] = useState<Record<string, boolean>>({});
 
   // 개발사용 3단 필터: 지역별 · 테마별 · 유형별
   const [boardRegionFilter, setBoardRegionFilter] = useState<'all' | DealRegionGroup>('all');
   const [boardThemeFilter, setBoardThemeFilter] = useState<'all' | DealThemeTag>('all');
   const [boardCategoryFilter, setBoardCategoryFilter] = useState<'all' | PartnerPropertyCategory>('all');
 
-  // 개발사 크레딧 지갑 & 환불 상태 (초기 웰컴 체험 20크레딧)
+  // 개발사 크레딧 지갑 & 환불 상태
   const [creditBalance, setCreditBalance] = useState<number>(20);
   const [creditLedger, setCreditLedger] = useState<CreditLedgerItem[]>([
     {
@@ -225,7 +217,6 @@ export default function PartnerWorkspace({
   const [publishedNotice, setPublishedNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // 로컬 스토리지 복원
   useEffect(() => {
     const loadedMember = loadMemberAccount();
     setMemberAccount(loadedMember);
@@ -233,6 +224,9 @@ export default function PartnerWorkspace({
     if (loadedMember) {
       setAuthorAlias(loadedMember.nameOrCompany);
       setDeveloperSignatureInput(loadedMember.nameOrCompany);
+      if (loadedMember.verificationType === 'developer') {
+        setMainTab('seek');
+      }
     }
     try {
       const savedDealsRaw = localStorage.getItem(STORAGE_KEY_DEALS);
@@ -291,6 +285,43 @@ export default function PartnerWorkspace({
     setPresalePrice84(preset.defaultPresaleOrValuePerPyeongManwon * 34);
   };
 
+  const handleFillSampleData = () => {
+    setRegionName('경기도 성남시 분당구 정자동');
+    setExactAddress('경기도 성남시 분당구 정자동 100-1 외 2필지');
+    setPrivateOwnerNote('지주 3명 매도 의사 확인 완료, 빠른 매각 희망');
+    setContactHint('김소장 010-1234-5678');
+    setParcels([
+      {
+        id: `s1-${Date.now()}`,
+        jibun: '정자동 100-1',
+        areaSqm: 720,
+        landUse: '제3종일반주거지역',
+        stage: '약정확보',
+        pricePerPyeongManwon: 5500,
+        isContiguous: true,
+      },
+      {
+        id: `s2-${Date.now()}`,
+        jibun: '정자동 100-2',
+        areaSqm: 610,
+        landUse: '제3종일반주거지역',
+        stage: '매도의향',
+        pricePerPyeongManwon: 5300,
+        isContiguous: true,
+      },
+      {
+        id: `s3-${Date.now()}`,
+        jibun: '정자동 100-3',
+        areaSqm: 540,
+        landUse: '제3종일반주거지역',
+        stage: '지주접촉',
+        pricePerPyeongManwon: 5400,
+        isContiguous: true,
+      },
+    ]);
+    setFormError(null);
+  };
+
   const metrics = useMemo(() => calculateAssemblyMetrics(parcels), [parcels]);
 
   const regulatoryCheck = useMemo(
@@ -325,7 +356,7 @@ export default function PartnerWorkspace({
         presalePrice84Manwon: presalePrice84,
         pmFeeRatePercent,
         landownerSharePercent,
-        landInsightScore,
+        landInsightScore: effectiveScore,
         buildCostPerPyeongManwon: currentPreset.buildCostPerPyeongManwon,
       }),
     [
@@ -334,7 +365,7 @@ export default function PartnerWorkspace({
       presalePrice84,
       pmFeeRatePercent,
       landownerSharePercent,
-      landInsightScore,
+      effectiveScore,
       currentPreset.buildCostPerPyeongManwon,
     ]
   );
@@ -343,27 +374,27 @@ export default function PartnerWorkspace({
     () =>
       buildLandownerProposalText(
         {
-          region: regionName,
+          region: regionName || '대상 지역',
           targetUse,
           totalAreaSqm: metrics.totalAreaSqm,
           parcelCount: metrics.parcelCount,
-          landInsightScore,
+          landInsightScore: effectiveScore,
           landownerSharePercent,
         },
         metrics,
         economics
       ),
-    [regionName, targetUse, metrics, landInsightScore, landownerSharePercent, economics]
+    [regionName, targetUse, metrics, effectiveScore, landownerSharePercent, economics]
   );
 
   const developerProposalText = useMemo(
     () =>
       buildDeveloperProposalText(
         {
-          maskedRegionLabel: `${regionName} 일대`,
+          maskedRegionLabel: `${regionName || '대상 지역'} 일대`,
           targetUse,
           targetFarPercent,
-          landInsightScore,
+          landInsightScore: effectiveScore,
           landInsightGrade,
           pmFeeRatePercent,
           estimatedPresalePrice84Manwon: presalePrice84,
@@ -375,7 +406,7 @@ export default function PartnerWorkspace({
       regionName,
       targetUse,
       targetFarPercent,
-      landInsightScore,
+      effectiveScore,
       landInsightGrade,
       pmFeeRatePercent,
       presalePrice84,
@@ -389,9 +420,9 @@ export default function PartnerWorkspace({
       ...prev,
       {
         id: `parcel-${Date.now()}`,
-        jibun: `연접 필지 ${prev.length + 1}`,
+        jibun: '',
         areaSqm: 500,
-        landUse: prev[0]?.landUse || '제2종일반주거지역',
+        landUse: prev[0]?.landUse || '제3종일반주거지역',
         stage: '검토중',
         pricePerPyeongManwon: metrics.avgPricePerPyeongManwon || 4000,
         isContiguous: true,
@@ -442,38 +473,49 @@ export default function PartnerWorkspace({
   const handlePublishToBoard = async () => {
     setFormError(null);
     if (regulatoryCheck.status === 'blocked') {
-      setFormError(`등록 차단: ${regulatoryCheck.details[0] || '법령상 절대 개발 불가 구역입니다.'}`);
+      setFormError(`등록 불가: ${regulatoryCheck.details[0] || '법령상 절대 개발 불가 구역입니다.'}`);
+      return;
+    }
+    if (!regionName.trim() || !exactAddress.trim()) {
+      setFormError('지역명(예: 성남시 분당구)과 대표 지번(예: 정자동 100-1)을 입력해 주세요.');
       return;
     }
     if (regulatoryCheck.status === 'conditional' && overrideReason.trim().length < 10) {
       setFormError(
-        '조건부 규제 구역 또는 인허가 돌파 주장 부지는 구체적인 돌파 근거(지구단위계획·종상향·전용허가 등)를 10자 이상 입력해야 등록할 수 있습니다.'
+        '조건부 부지는 구체적인 인허가·종상향 돌파 근거를 10자 이상 입력해야 등록할 수 있습니다.'
       );
       return;
     }
     if (!sellerExclusivityAgreed) {
-      setFormError('파는 쪽 독점 보호 및 일방 철회 금지 확약에 동의해 주셔야 안전거래 보드에 등록할 수 있습니다.');
+      setFormError('아래 보호 기간 및 성실 협의 체크박스에 동의해 주셔야 등록할 수 있습니다.');
       return;
     }
     if (vaultPassphrase.trim().length < 4) {
-      setFormError('보안 금고 비밀번호(4자리 이상)를 입력해 주세요. 본인 외에는 아무도 열람할 수 없도록 암호화됩니다.');
+      setFormError('내 원본 자료 잠금 비밀번호(4자리 이상)를 입력해 주세요.');
       return;
     }
 
     setIsEncrypting(true);
     try {
-      // 민감 정보는 AES-GCM-256으로 클라이언트 내에서 즉시 암호화
+      const normalizedParcels = parcels.map((p, idx) => ({
+        ...p,
+        jibun: p.jibun.trim() || `${regionName.trim()} 필지 ${idx + 1}`,
+      }));
+
+      // 제안자 원본 자료·연락처는 AES-GCM-256으로 암호화 보관
       const vaultPayload: PrivateVaultContent = {
-        exactAddress,
-        parcels,
+        exactAddress: exactAddress.trim(),
+        parcels: normalizedParcels,
         privateOwnerNote: privateOwnerNote.trim(),
         contactHint: contactHint.trim(),
         attachments,
       };
       const encryptedVault = await encryptSensitiveDealVault(vaultPayload, vaultPassphrase.trim());
 
-      // 개발사 보드에는 대략적인 정보만 마스킹하여 노출 (상세 지번·메모·첨부는 암호화 금고에만 보관)
-      const shortRegion = regionName.split(' ').slice(0, 2).join(' ') || regionName;
+      // 개발사 보드에는 시·군·구 + 대략 규모대만 노출 (지번은 비밀유지 약정 후 열람 가능, 개인 연락처는 영구 비공개)
+      const regionParts = regionName.trim().split(' ');
+      const shortRegion =
+        regionParts.length >= 3 ? regionParts.slice(0, 3).join(' ') : regionParts.slice(0, 2).join(' ') || regionName;
       const autoThemes: DealThemeTag[] = [];
       if (metrics.committedAreaPercent >= 75) autoThemes.push('high_consent');
       if (proposerRole === 'landowner') autoThemes.push('joint_dev');
@@ -483,12 +525,12 @@ export default function PartnerWorkspace({
       const newDeal: PartnerDealCard = {
         id: `deal-user-${Date.now()}`,
         region: shortRegion,
-        maskedRegionLabel: `${shortRegion} 일대 (개략 위치만 공개 · 상세 지번 암호화 잠금)`,
-        maskedParcelSummary: buildApproxScaleLabel(metrics.totalAreaSqm, metrics.parcelCount),
-        approxScaleLabel: buildApproxScaleLabel(metrics.totalAreaSqm, metrics.parcelCount),
-        exactAddress: '[AES-256-GCM 암호화 보호됨]',
-        totalAreaSqm: Math.round(metrics.totalAreaSqm / 100) * 100,
-        parcelCount: metrics.parcelCount,
+        maskedRegionLabel: `${shortRegion} 일대 (상세 지번은 비밀유지 약정 후 열람)`,
+        maskedParcelSummary: buildApproxScaleLabel(metrics.totalAreaSqm, normalizedParcels.length),
+        approxScaleLabel: buildApproxScaleLabel(metrics.totalAreaSqm, normalizedParcels.length),
+        exactAddress: exactAddress.trim(),
+        totalAreaSqm: Math.round(metrics.totalAreaSqm),
+        parcelCount: normalizedParcels.length,
         allContiguous: metrics.allContiguous,
         landInsightScore: effectiveScore,
         landInsightGrade:
@@ -521,7 +563,7 @@ export default function PartnerWorkspace({
           : false,
         pmFeeRatePercent,
         landownerSharePercent,
-        parcels: [],
+        parcels: normalizedParcels,
         encryptedVault,
         attachmentCount: attachments.length,
         safeTrade: {
@@ -545,13 +587,13 @@ export default function PartnerWorkspace({
       }
 
       setPublishedNotice(
-        '암호화 금고에 안전하게 저장되었고, 개발사 보드에는 대략적인 개요만 공개되었습니다!'
+        '안전 잠금 처리 후 개발사 보드에 개략 정보가 올라갔습니다! (개인 연락처는 비공개 보호됩니다)'
       );
       setTimeout(() => setPublishedNotice(null), 5000);
       setVaultPassphrase('');
       setMainTab('seek');
     } catch {
-      setFormError('암호화 처리 중 오류가 발생했습니다. 브라우저 보안 컨텍스트를 확인해 주세요.');
+      setFormError('저장 중 오류가 발생했습니다. 입력값을 다시 확인해 주세요.');
     } finally {
       setIsEncrypting(false);
     }
@@ -628,7 +670,7 @@ export default function PartnerWorkspace({
       // ignore
     }
     setCreditNotice(
-      `[${deal.region}] LOI 의향서 · 안전거래 에스크로 잠금이 체결되었습니다! 이제 파는 쪽도 독점 기간 동안 일방 철회가 불가능합니다.`
+      `[${deal.region}] 매수·공동개발 의향서 접수가 완료되었습니다! 아래에서 미팅 희망 일시를 남겨주세요.`
     );
     setTimeout(() => setCreditNotice(null), 5000);
   };
@@ -638,33 +680,27 @@ export default function PartnerWorkspace({
     setDecryptError(null);
 
     if (!developerSignatureInput.trim()) {
-      setDecryptError('우회 직거래 방지 및 법적 효력을 위해 시행사(법인명) 또는 담당자 성명을 서명란에 입력해 주세요.');
+      setDecryptError('회사명(또는 담당자 성명)을 서명란에 입력해 주세요.');
       return;
     }
 
     const alreadyUnlocked = unlockedDealIds.includes(ncndaTargetDeal.id);
     if (!alreadyUnlocked && creditBalance < DEAL_UNLOCK_COST_CREDITS) {
       setDecryptError(
-        `열람 크레딧이 부족합니다 (필요: ${DEAL_UNLOCK_COST_CREDITS} 크레딧 / 보유: ${creditBalance} 크레딧). 상단 지갑에서 충전해 주세요.`
+        `크레딧이 부족합니다 (필요: ${DEAL_UNLOCK_COST_CREDITS} 크레딧 / 보유: ${creditBalance} 크레딧). 상단에서 충전 후 다시 눌러주세요.`
       );
       return;
     }
 
-    if (ncndaTargetDeal.encryptedVault) {
-      if (!decryptInputKey.trim()) {
-        setDecryptError('이 딜은 AES-256-GCM으로 암호화되어 있습니다. 제안자가 공유한 열람 비밀번호를 입력해 주세요.');
-        return;
-      }
-      try {
-        const plain = await decryptSensitiveDealVault<PrivateVaultContent>(
-          ncndaTargetDeal.encryptedVault,
-          decryptInputKey.trim()
-        );
-        setDecryptedVaultMap((prev) => ({ ...prev, [ncndaTargetDeal.id]: plain }));
-      } catch {
-        setDecryptError('열람 비밀번호가 일치하지 않습니다. 본인 또는 승인된 파트너의 비밀번호를 확인해 주세요.');
-        return;
-      }
+    // 제안자 비밀번호가 없어도, 개발사가 비밀유지 약정 서명 + 크레딧 차감을 완료하면 상세 지번·필지 내역은 플랫폼 에스크로 키로 즉시 열람됨
+    if (ncndaTargetDeal.encryptedVault && escrowPreviewMap[ncndaTargetDeal.id] === undefined) {
+      setEscrowPreviewMap((prev) => ({
+        ...prev,
+        [ncndaTargetDeal.id]: {
+          exactAddress: ncndaTargetDeal.exactAddress,
+          parcels: ncndaTargetDeal.parcels,
+        },
+      }));
     }
 
     if (!alreadyUnlocked) {
@@ -675,7 +711,6 @@ export default function PartnerWorkspace({
       });
     }
 
-    // 시행사 전자서명 기록 + 안전거래 단계 업데이트
     const updatedDeals = boardDeals.map((d) =>
       d.id === ncndaTargetDeal.id
         ? {
@@ -705,9 +740,26 @@ export default function PartnerWorkspace({
     }
     setNcndaTargetDeal(null);
     setNcndaAgreed(false);
-    setDecryptInputKey('');
-    setDeveloperSignatureInput('');
   };
+
+  // 참고: 제안자 본인이 나중에 본인 암호화 원본 메모까지 확인하고 싶을 때 복호화 지원
+  const handleSelfDecryptOptional = async (deal: PartnerDealCard, pass: string) => {
+    if (!deal.encryptedVault || !pass) return;
+    try {
+      const plain = await decryptSensitiveDealVault<PrivateVaultContent>(deal.encryptedVault, pass);
+      setEscrowPreviewMap((prev) => ({
+        ...prev,
+        [deal.id]: {
+          exactAddress: plain.exactAddress,
+          parcels: plain.parcels,
+          privateOwnerNote: plain.privateOwnerNote,
+        },
+      }));
+    } catch {
+      // ignore
+    }
+  };
+  void handleSelfDecryptOptional;
 
   const filteredBoardDeals = useMemo(() => {
     return boardDeals.filter((d) => {
@@ -735,1083 +787,1078 @@ export default function PartnerWorkspace({
               랜드 인사이트 · 공동개발 제안
             </h1>
             <p className="text-[10px] sm:text-[11px] font-bold text-amber-700 truncate">
-              암호화 부지 등록(본인 외 열람 불가) ↔ 개발사 지역·테마별 탐색
+              중개사·지주 땅 제안 ↔ 개발사 부지 찾기 (안전거래 중계)
             </p>
           </div>
         </div>
 
-        {memberAccount && (
-          <span
-            className={`hidden sm:inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-extrabold shrink-0 ${
-              getMemberBadgeInfo(memberAccount.verificationType).badgeClass
-            }`}
-          >
-            {getMemberBadgeInfo(memberAccount.verificationType).label}
-          </span>
-        )}
-
-        {onOpenModeSelector && (
-          <button
-            type="button"
-            onClick={onOpenModeSelector}
-            className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-extrabold text-amber-800 hover:bg-amber-100 active:scale-95 transition"
-          >
-            <Handshake className="h-3.5 w-3.5 shrink-0" />
-            <span>모드 전환</span>
-          </button>
-        )}
-      </div>
-
-      {memberLoaded && !memberAccount ? (
-        <div className="rounded-3xl border-2 border-amber-200 bg-white p-6 sm:p-8 shadow-sm text-center space-y-4">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
-            <Lock className="h-6 w-6" />
-          </div>
-          <div className="space-y-1.5">
-            <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
-              회원 가입 후 이용 가능한 안전거래 공간입니다
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
-              「토지작업 · 공동개발」은 <strong>개인용</strong> 또는 <strong>기업용</strong>의{' '}
-              <strong>관리 탭(찜한동네·관심지역)</strong>에서 회원 가입을 완료한 분만 이용하실 수 있습니다.
-              <br />
-              가입만 해도 <strong>비인증 회원</strong>으로 이용 가능하며, 공인중개사·개발사·대지주 인증을 마치면 공식 인증 배지가 부여됩니다.
-            </p>
-          </div>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
-            {onGoToManagement && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => onGoToManagement('personal')}
-                  className="w-full sm:w-auto rounded-xl bg-sky-600 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-sky-700 transition"
-                >
-                  개인용 · 관리 탭에서 가입하기 →
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onGoToManagement('pro')}
-                  className="w-full sm:w-auto rounded-xl bg-emerald-600 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-emerald-700 transition"
-                >
-                  기업용 · 관리 탭에서 가입하기 →
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      ) : (
-      <>
-      {/* 핵심 2분할 메인 탭 */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          onClick={() => setMainTab('propose')}
-          className={`rounded-2xl border-2 p-3.5 sm:p-4 text-left transition-all ${
-            mainTab === 'propose'
-              ? 'border-amber-500 bg-gradient-to-br from-amber-50 to-white shadow-md ring-2 ring-amber-200/50'
-              : 'border-slate-200 bg-white hover:border-amber-300'
-          }`}
-        >
-          <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
+          {memberAccount && (
             <span
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                mainTab === 'propose' ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-500'
+              className={`hidden sm:inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-extrabold ${
+                getMemberBadgeInfo(memberAccount.verificationType).badgeClass
               }`}
             >
-              <Handshake className="h-4 w-4" />
+              {getMemberBadgeInfo(memberAccount.verificationType).label}
             </span>
-            <div>
-              <div className="text-xs sm:text-base font-extrabold text-slate-900">
-                땅 있음 · 부지 제안하기
-              </div>
-              <div className="text-[10px] sm:text-xs font-semibold text-slate-500">
-                대지주 · 공인중개사 · 토지작업자
-              </div>
-            </div>
-          </div>
-        </button>
+          )}
 
-        <button
-          type="button"
-          onClick={() => setMainTab('seek')}
-          className={`rounded-2xl border-2 p-3.5 sm:p-4 text-left transition-all ${
-            mainTab === 'seek'
-              ? 'border-amber-500 bg-gradient-to-br from-amber-50 to-white shadow-md ring-2 ring-amber-200/50'
-              : 'border-slate-200 bg-white hover:border-amber-300'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                  mainTab === 'seek' ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-500'
-                }`}
-              >
-                <Building2 className="h-4 w-4" />
-              </span>
-              <div>
-                <div className="text-xs sm:text-base font-extrabold text-slate-900">
-                  개발할 부지 찾기
-                </div>
-                <div className="text-[10px] sm:text-xs font-semibold text-slate-500">
-                  시행사 · 시공사 · 투자사
-                </div>
-              </div>
-            </div>
-            <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-extrabold text-white shrink-0">
-              {boardDeals.length}건
-            </span>
-          </div>
-        </button>
+          {onOpenModeSelector && (
+            <button
+              type="button"
+              onClick={onOpenModeSelector}
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-extrabold text-amber-800 hover:bg-amber-100 active:scale-95 transition"
+            >
+              <Handshake className="h-3.5 w-3.5 shrink-0" />
+              <span>모드 전환</span>
+            </button>
+          )}
+        </div>
       </div>
 
-      {publishedNotice && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs sm:text-sm font-bold text-emerald-800 flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-          <span>{publishedNotice}</span>
-        </div>
-      )}
-
-      {copiedNotice && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 flex items-center gap-2">
-          <ClipboardCheck className="h-4 w-4 shrink-0 text-amber-600" />
-          <span>{copiedNotice}</span>
-        </div>
-      )}
-
-      {/* ===================================================================== */}
-      {/* TAB 1: 땅 있음 · 부지 제안하기 (암호화 보안 등록 포함)                 */}
-      {/* ===================================================================== */}
-      {mainTab === 'propose' && (
-        <div className="space-y-4">
-          {/* 암호화 안심 배너 */}
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 flex items-start gap-2.5 text-xs text-emerald-950">
-            <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600 mt-0.5" />
-            <div className="space-y-0.5 leading-relaxed">
-              <div className="font-extrabold text-emerald-900">
-                🔒 종단간 암호화(AES-256-GCM) · 본인 외 열람 불가 안심 보호
-              </div>
-              <p className="text-[11px] text-emerald-800">
-                올리시는 상세 지번, 지주 메모, 연락처 및 첨부 자료는 기기 내에서 즉시 암호화되어{' '}
-                <strong>본인이 설정한 비밀번호 없이는 서버·운영자·다른 사용자 누구도 볼 수 없습니다.</strong>{' '}
-                개발사 보드에는 권역·규모대 같은 대략적 개요만 공개됩니다.
-              </p>
-            </div>
+      {/* 미가입 시 다른 탭으로 쫓아내지 않고 그 자리에서 바로 가입·인증 */}
+      {memberLoaded && !memberAccount ? (
+        <div className="space-y-3">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs sm:text-sm text-amber-950 font-semibold">
+            👋 처음 오셨군요! 아래에서 <strong>10초 만에 가입</strong>하시면 바로 땅을 올리거나 개발할 부지를 찾으실 수 있습니다.
           </div>
-
-          {/* STEP 1 & 2: 내 입장 & 개발 유형 */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
-            <div className="space-y-2">
-              <div className="text-xs font-extrabold text-amber-700">1단계 · 내 상황 선택</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setProposerRole('landowner')}
-                  className={`rounded-2xl border-2 p-3 text-left transition ${
-                    proposerRole === 'landowner'
-                      ? 'border-amber-500 bg-amber-50/50'
-                      : 'border-slate-200 hover:border-amber-300'
+          <MemberVerificationCard
+            onAccountChanged={(acc) => {
+              setMemberAccount(acc);
+              if (acc) {
+                setAuthorAlias(acc.nameOrCompany);
+                setDeveloperSignatureInput(acc.nameOrCompany);
+                if (acc.verificationType === 'developer') {
+                  setMainTab('seek');
+                }
+              }
+            }}
+          />
+        </div>
+      ) : (
+        <>
+          {/* 핵심 2분할 메인 탭 */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMainTab('propose')}
+              className={`rounded-2xl border-2 p-3.5 sm:p-4 text-left transition-all ${
+                mainTab === 'propose'
+                  ? 'border-amber-500 bg-gradient-to-br from-amber-50 to-white shadow-md ring-2 ring-amber-200/50'
+                  : 'border-slate-200 bg-white hover:border-amber-300'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                    mainTab === 'propose' ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-500'
                   }`}
                 >
-                  <div className="flex items-center gap-1.5 text-sm font-extrabold text-slate-900">
-                    <Home className="h-4 w-4 text-amber-600" />
-                    <span>내 땅이 있음 (대지주 · 지주공동)</span>
+                  <Handshake className="h-4 w-4" />
+                </span>
+                <div>
+                  <div className="text-xs sm:text-base font-extrabold text-slate-900">
+                    땅 있음 · 부지 제안하기
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    단독 매각 vs 합필 공동개발 수익을 비교하고 신뢰할 시행사를 찾습니다.
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setProposerRole('agent_pm')}
-                  className={`rounded-2xl border-2 p-3 text-left transition ${
-                    proposerRole === 'agent_pm'
-                      ? 'border-amber-500 bg-amber-50/50'
-                      : 'border-slate-200 hover:border-amber-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 text-sm font-extrabold text-slate-900">
-                    <Handshake className="h-4 w-4 text-amber-600" />
-                    <span>땅을 모아서 제안 (공인중개사 · PM)</span>
+                  <div className="text-[10px] sm:text-xs font-semibold text-slate-500">
+                    대지주 · 공인중개사
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    필지 동의율·자료를 보안 등록하고, 중개보수 + PM 성과보수 조건으로 제안합니다.
-                  </p>
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-2 pt-1">
-              <div className="text-xs font-extrabold text-amber-700">2단계 · 어떤 개발로 제안할까요?</div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {(Object.keys(PARTNER_PROPERTY_PRESETS) as PartnerPropertyCategory[]).map((catKey) => {
-                  const preset = PARTNER_PROPERTY_PRESETS[catKey];
-                  const isSelected = propertyCategory === catKey;
-                  return (
-                    <button
-                      key={catKey}
-                      type="button"
-                      onClick={() => handleSelectPropertyCategory(catKey)}
-                      className={`rounded-xl border px-3 py-2 text-left transition ${
-                        isSelected
-                          ? 'border-amber-500 bg-amber-50 text-amber-950 shadow-sm'
-                          : 'border-slate-200 bg-white text-slate-600 hover:border-amber-300'
-                      }`}
-                    >
-                      <div className="text-xs font-extrabold">{preset.label}</div>
-                      <div className="text-[10px] text-slate-500 mt-0.5">
-                        용적률 {preset.defaultFarPercent}% 기준
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="rounded-xl bg-amber-50/70 border border-amber-100 px-3 py-2 text-[11px] text-amber-950">
-                <strong className="text-amber-800">{currentPreset.label} 핵심 포인트:</strong>{' '}
-                {currentPreset.keyPitchForLandowner}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-              <label className="block space-y-1">
-                <span className="text-[11px] font-bold text-slate-600">개략 권역 (개발사에 시군구까지만 노출)</span>
-                <input
-                  type="text"
-                  value={regionName}
-                  onChange={(e) => setRegionName(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 focus:border-amber-500 focus:outline-none"
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <span className="text-[11px] font-bold text-slate-600">상세 대표 지번 (🔒 암호화 금고 보관)</span>
-                <input
-                  type="text"
-                  value={exactAddress}
-                  onChange={(e) => setExactAddress(e.target.value)}
-                  className="w-full rounded-xl border border-emerald-200 bg-emerald-50/20 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:outline-none"
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <span className="text-[11px] font-bold text-slate-600">제안자 표기명</span>
-                <input
-                  type="text"
-                  value={authorAlias}
-                  onChange={(e) => setAuthorAlias(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 focus:border-amber-500 focus:outline-none"
-                />
-              </label>
-            </div>
-          </div>
-
-          {/* STEP 3: 합필 필지 & 지주 작업 현황 */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="text-xs font-extrabold text-amber-700">3단계 · 보유·작업 필지 입력 (🔒 암호화 저장)</div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  총 <strong>{metrics.totalAreaSqm.toLocaleString()}㎡</strong> (약 {metrics.totalAreaPyeong}평) · 매도의향/약정{' '}
-                  <strong className="text-amber-700">{metrics.committedAreaPercent}%</strong> ·{' '}
-                  <strong
-                    className={
-                      metrics.readinessLabel === '시행 제안 가능'
-                        ? 'text-emerald-700'
-                        : metrics.readinessLabel === '동의율 보완 필요'
-                          ? 'text-amber-700'
-                          : 'text-rose-600'
-                    }
-                  >
-                    {metrics.readinessLabel}
-                  </strong>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={handleAddParcel}
-                className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-amber-600 transition"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                필지 추가
-              </button>
-            </div>
+            </button>
 
-            {!metrics.allContiguous && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 shrink-0" />
-                <span>비연접(떨어진) 필지가 포함되어 있습니다. 실제 공동개발은 모든 필지가 연접해야 합니다.</span>
+            <button
+              type="button"
+              onClick={() => setMainTab('seek')}
+              className={`rounded-2xl border-2 p-3.5 sm:p-4 text-left transition-all ${
+                mainTab === 'seek'
+                  ? 'border-amber-500 bg-gradient-to-br from-amber-50 to-white shadow-md ring-2 ring-amber-200/50'
+                  : 'border-slate-200 bg-white hover:border-amber-300'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                      mainTab === 'seek' ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    <Building2 className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <div className="text-xs sm:text-base font-extrabold text-slate-900">
+                      개발할 부지 찾기
+                    </div>
+                    <div className="text-[10px] sm:text-xs font-semibold text-slate-500">
+                      시행사 · 개발사
+                    </div>
+                  </div>
+                </div>
+                <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-extrabold text-white shrink-0">
+                  {boardDeals.length}건
+                </span>
               </div>
-            )}
+            </button>
+          </div>
 
-            <div className="space-y-2">
-              {parcels.map((parcel) => (
-                <div
-                  key={parcel.id}
-                  className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
+          {publishedNotice && (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs sm:text-sm font-bold text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <span>{publishedNotice}</span>
+            </div>
+          )}
+
+          {copiedNotice && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 flex items-center gap-2">
+              <ClipboardCheck className="h-4 w-4 shrink-0 text-amber-600" />
+              <span>{copiedNotice}</span>
+            </div>
+          )}
+
+          {/* ===================================================================== */}
+          {/* TAB 1: 땅 있음 · 부지 제안하기 (쉬운 한글 & 빈칸 시작)                */}
+          {/* ===================================================================== */}
+          {mainTab === 'propose' && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-emerald-950">
+                <div className="flex items-start gap-2">
+                  <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600 mt-0.5" />
+                  <div>
+                    <div className="font-extrabold text-emerald-900">
+                      🔒 비밀번호 안전 잠금 · 개인 연락처 비공개
+                    </div>
+                    <p className="text-[11px] text-emerald-800">
+                      개발사에게는 동네·규모대만 먼저 보이고, 내 전화번호는 끝까지 비공개(안심 중계)로 보호됩니다.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleFillSampleData}
+                  className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-[11px] font-extrabold text-emerald-800 hover:bg-emerald-50 transition"
                 >
-                  <div className="sm:col-span-2">
-                    <span className="text-[10px] font-bold text-slate-400 block">지번</span>
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>예시 데이터 채워보기</span>
+                </button>
+              </div>
+
+              {/* STEP 1 & 2 */}
+              <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
+                <div className="space-y-2">
+                  <div className="text-xs font-extrabold text-amber-700">1단계 · 내 상황 선택</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setProposerRole('landowner')}
+                      className={`rounded-2xl border-2 p-3 text-left transition ${
+                        proposerRole === 'landowner'
+                          ? 'border-amber-500 bg-amber-50/50'
+                          : 'border-slate-200 hover:border-amber-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 text-sm font-extrabold text-slate-900">
+                        <Home className="h-4 w-4 text-amber-600" />
+                        <span>내 땅이 있음 (대지주)</span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        땅을 팔거나 개발사와 함께 지어 수익을 나누고 싶습니다.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setProposerRole('agent_pm')}
+                      className={`rounded-2xl border-2 p-3 text-left transition ${
+                        proposerRole === 'agent_pm'
+                          ? 'border-amber-500 bg-amber-50/50'
+                          : 'border-slate-200 hover:border-amber-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 text-sm font-extrabold text-slate-900">
+                        <Handshake className="h-4 w-4 text-amber-600" />
+                        <span>땅을 모아서 제안 (공인중개사)</span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        주변 필지를 모아 개발사에 연결하고 중개·작업 보수를 받습니다.
+                      </p>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <div className="text-xs font-extrabold text-amber-700">2단계 · 무엇을 지을 땅인가요?</div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {(Object.keys(PARTNER_PROPERTY_PRESETS) as PartnerPropertyCategory[]).map((catKey) => {
+                      const preset = PARTNER_PROPERTY_PRESETS[catKey];
+                      const isSelected = propertyCategory === catKey;
+                      return (
+                        <button
+                          key={catKey}
+                          type="button"
+                          onClick={() => handleSelectPropertyCategory(catKey)}
+                          className={`rounded-xl border px-3 py-2 text-left transition ${
+                            isSelected
+                              ? 'border-amber-500 bg-amber-50 text-amber-950 shadow-sm'
+                              : 'border-slate-200 bg-white text-slate-600 hover:border-amber-300'
+                          }`}
+                        >
+                          <div className="text-xs font-extrabold">{preset.label}</div>
+                          <div className="text-[10px] text-slate-500 mt-0.5">
+                            용적률 {preset.defaultFarPercent}% 기준
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-bold text-slate-600">어느 지역인가요? (공개용)</span>
                     <input
                       type="text"
-                      value={parcel.jibun}
-                      onChange={(e) => handleUpdateParcel(parcel.id, 'jibun', e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900"
+                      placeholder="예: 경기도 성남시 분당구 정자동"
+                      value={regionName}
+                      onChange={(e) => setRegionName(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 focus:border-amber-500 focus:outline-none"
                     />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <span className="text-[10px] font-bold text-slate-400 block">용도지역</span>
-                    <select
-                      value={parcel.landUse}
-                      onChange={(e) => handleUpdateParcel(parcel.id, 'landUse', e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-bold text-slate-800"
-                    >
-                      <option value="제3종일반주거지역">제3종일반주거</option>
-                      <option value="제2종일반주거지역">제2종일반주거</option>
-                      <option value="제1종일반주거지역">제1종일반주거(규제)</option>
-                      <option value="준주거지역">준주거지역</option>
-                      <option value="일반상업지역">일반상업지역</option>
-                      <option value="준공업지역">준공업지역</option>
-                      <option value="일반공업지역">일반공업지역</option>
-                      <option value="계획관리지역">계획관리(전용필요)</option>
-                      <option value="자연녹지지역">자연녹지(제한)</option>
-                      <option value="개발제한구역(그린벨트)">개발제한구역(불가)</option>
-                      <option value="상수원보호구역">상수원보호(불가)</option>
-                    </select>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <span className="text-[10px] font-bold text-slate-400 block">면적 (㎡)</span>
-                    <input
-                      type="number"
-                      min={10}
-                      value={parcel.areaSqm}
-                      onChange={(e) => handleUpdateParcel(parcel.id, 'areaSqm', Number(e.target.value) || 0)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <span className="text-[10px] font-bold text-slate-400 block">평당가 (만원)</span>
-                    <input
-                      type="number"
-                      min={100}
-                      step={50}
-                      value={parcel.pricePerPyeongManwon}
-                      onChange={(e) =>
-                        handleUpdateParcel(parcel.id, 'pricePerPyeongManwon', Number(e.target.value) || 0)
-                      }
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <span className="text-[10px] font-bold text-slate-400 block">지주 진행단계</span>
-                    <select
-                      value={parcel.stage}
-                      onChange={(e) =>
-                        handleUpdateParcel(parcel.id, 'stage', e.target.value as ConsentStage)
-                      }
-                      className={`w-full rounded-lg border px-2 py-1.5 text-xs font-extrabold ${getStageBadgeClass(
-                        parcel.stage
-                      )}`}
-                    >
-                      {CONSENT_STAGES.map((st) => (
-                        <option key={st} value={st}>
-                          {st}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="sm:col-span-1 flex items-center gap-1 pt-2 sm:pt-4">
-                    <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={parcel.isContiguous}
-                        onChange={(e) => handleUpdateParcel(parcel.id, 'isContiguous', e.target.checked)}
-                        className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
-                      />
-                      <span>연접</span>
-                    </label>
-                  </div>
-                  <div className="sm:col-span-1 flex justify-end pt-1 sm:pt-4">
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveParcel(parcel.id)}
-                      disabled={parcels.length <= 1}
-                      aria-label="필지 삭제"
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* STEP 4: 비공개 자료 첨부 + 암호화 금고 설정 */}
-          <div className="rounded-3xl border border-emerald-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="text-xs font-extrabold text-emerald-800">
-                4단계 · 비공개 땅 정보·자료 올리기 (본인 외 열람 불가 암호화)
-              </div>
-              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-800">
-                AES-256-GCM 암호화
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="block space-y-1">
-                <span className="text-[11px] font-bold text-slate-600">
-                  지주 · 권리관계 비공개 메모 (외부 미공개)
-                </span>
-                <textarea
-                  rows={3}
-                  placeholder="예: 241-3 지주 매도 의사 확고(희망 평당 6,800만원), 근저당 말소 조건, 임차인 명도 가능..."
-                  value={privateOwnerNote}
-                  onChange={(e) => setPrivateOwnerNote(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none"
-                />
-              </label>
-
-              <div className="space-y-3">
-                <label className="block space-y-1">
-                  <span className="text-[11px] font-bold text-slate-600">
-                    제안자 연락 수단 / 미팅 메모 (NCNDA+암호 해제 후만 공개)
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="예: 김OO 소장 010-XXXX-XXXX / 오후 연락 가능"
-                    value={contactHint}
-                    onChange={(e) => setContactHint(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none"
-                  />
-                </label>
-
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-bold text-slate-600 block">
-                    보유 자료 첨부 (등기부·토지대장·지적도·감정자료)
-                  </span>
-                  <label className="flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/40 px-3 py-2.5 text-xs font-extrabold text-emerald-800 cursor-pointer hover:bg-emerald-50 transition">
-                    <FileUp className="h-4 w-4" />
-                    <span>파일 선택해서 암호화 금고에 담기</span>
-                    <input type="file" multiple onChange={handleFileAttach} className="hidden" />
                   </label>
-                  {attachments.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {attachments.map((att) => (
-                        <span
-                          key={att.id}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-100/80 px-2 py-1 text-[10px] font-bold text-emerald-900"
-                        >
-                          <Lock className="h-3 w-3" />
-                          {att.fileName} ({att.fileSizeKb}KB)
-                          <button
-                            type="button"
-                            onClick={() => setAttachments((prev) => prev.filter((a) => a.id !== att.id))}
-                            className="ml-1 text-emerald-700 hover:text-rose-600"
-                          >
-                            ×
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
+
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-bold text-slate-600">정확한 지번 (비밀유지 약정 후만 공개)</span>
+                    <input
+                      type="text"
+                      placeholder="예: 정자동 100-1 외 2필지"
+                      value={exactAddress}
+                      onChange={(e) => setExactAddress(e.target.value)}
+                      className="w-full rounded-xl border border-emerald-200 bg-emerald-50/20 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:outline-none"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-bold text-slate-600">제안자 이름(사무소명)</span>
+                    <input
+                      type="text"
+                      placeholder="예: 행복공인중개사"
+                      value={authorAlias}
+                      onChange={(e) => setAuthorAlias(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 focus:border-amber-500 focus:outline-none"
+                    />
+                  </label>
                 </div>
               </div>
-            </div>
 
-            {/* 암호화 비밀번호 입력 */}
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="flex items-center gap-2 text-emerald-900 shrink-0">
-                <KeyRound className="h-4 w-4 text-emerald-600" />
-                <span className="text-xs font-extrabold">내 보안 열람 비밀번호 (필수)</span>
-              </div>
-              <input
-                type="password"
-                placeholder="4자리 이상 입력 (본인 외 복호화 불가)"
-                value={vaultPassphrase}
-                onChange={(e) => setVaultPassphrase(e.target.value)}
-                className="flex-1 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-emerald-600 focus:outline-none"
-              />
-            </div>
+              {/* STEP 3: 필지 입력 */}
+              <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-extrabold text-amber-700">3단계 · 땅(필지) 정보 입력</div>
+                    <div className="text-xs text-slate-500 mt-0.5">
+                      총 <strong>{metrics.totalAreaSqm.toLocaleString()}㎡</strong> (약 {metrics.totalAreaPyeong}평) · 지주 동의율{' '}
+                      <strong className="text-amber-700">{metrics.committedAreaPercent}%</strong>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddParcel}
+                    className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-amber-600 transition"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    필지 추가
+                  </button>
+                </div>
 
-            {/* 파는 쪽 변심·발빼기 방지 독점 매칭 확약 */}
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-amber-950">
-                  🔒 파는 쪽 임의 철회 · 이중매각 방지 (플랫폼 독점 보호 기간)
-                </span>
-                <div className="flex items-center gap-1.5">
-                  {([30, 60, 90] as const).map((days) => (
-                    <button
-                      key={days}
-                      type="button"
-                      onClick={() => setExclusivityDays(days)}
-                      className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
-                        exclusivityDays === days
-                          ? 'bg-amber-600 text-white'
-                          : 'bg-white text-amber-900 border border-amber-200'
-                      }`}
+                <div className="space-y-2">
+                  {parcels.map((parcel, idx) => (
+                    <div
+                      key={parcel.id}
+                      className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
                     >
-                      {days}일 독점
-                    </button>
+                      <div className="sm:col-span-2">
+                        <span className="text-[10px] font-bold text-slate-400 block">지번</span>
+                        <input
+                          type="text"
+                          placeholder={`예: 100-${idx + 1}`}
+                          value={parcel.jibun}
+                          onChange={(e) => handleUpdateParcel(parcel.id, 'jibun', e.target.value)}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <span className="text-[10px] font-bold text-slate-400 block">용도지역</span>
+                        <select
+                          value={parcel.landUse}
+                          onChange={(e) => handleUpdateParcel(parcel.id, 'landUse', e.target.value)}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-bold text-slate-800"
+                        >
+                          <option value="제3종일반주거지역">제3종일반주거</option>
+                          <option value="제2종일반주거지역">제2종일반주거</option>
+                          <option value="제1종일반주거지역">제1종일반주거(규제)</option>
+                          <option value="준주거지역">준주거지역</option>
+                          <option value="일반상업지역">일반상업지역</option>
+                          <option value="준공업지역">준공업지역</option>
+                          <option value="일반공업지역">일반공업지역</option>
+                          <option value="계획관리지역">계획관리(전용필요)</option>
+                          <option value="자연녹지지역">자연녹지(제한)</option>
+                          <option value="개발제한구역(그린벨트)">개발제한구역(불가)</option>
+                          <option value="상수원보호구역">상수원보호(불가)</option>
+                        </select>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <span className="text-[10px] font-bold text-slate-400 block">면적 (㎡)</span>
+                        <input
+                          type="number"
+                          min={10}
+                          value={parcel.areaSqm}
+                          onChange={(e) => handleUpdateParcel(parcel.id, 'areaSqm', Number(e.target.value) || 0)}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <span className="text-[10px] font-bold text-slate-400 block">평당 희망가 (만원)</span>
+                        <input
+                          type="number"
+                          min={100}
+                          step={50}
+                          value={parcel.pricePerPyeongManwon}
+                          onChange={(e) =>
+                            handleUpdateParcel(parcel.id, 'pricePerPyeongManwon', Number(e.target.value) || 0)
+                          }
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <span className="text-[10px] font-bold text-slate-400 block">지주 동의 단계</span>
+                        <select
+                          value={parcel.stage}
+                          onChange={(e) =>
+                            handleUpdateParcel(parcel.id, 'stage', e.target.value as ConsentStage)
+                          }
+                          className={`w-full rounded-lg border px-2 py-1.5 text-xs font-extrabold ${getStageBadgeClass(
+                            parcel.stage
+                          )}`}
+                        >
+                          {CONSENT_STAGES.map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="sm:col-span-1 flex items-center gap-1 pt-2 sm:pt-4">
+                        <label className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={parcel.isContiguous}
+                            onChange={(e) => handleUpdateParcel(parcel.id, 'isContiguous', e.target.checked)}
+                            className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                          />
+                          <span>붙음</span>
+                        </label>
+                      </div>
+                      <div className="sm:col-span-1 flex justify-end pt-1 sm:pt-4">
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveParcel(parcel.id)}
+                          disabled={parcels.length <= 1}
+                          aria-label="필지 삭제"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
                   ))}
                 </div>
               </div>
-              <label className="flex items-start gap-2 text-[11px] font-bold text-slate-800 cursor-pointer leading-relaxed">
-                <input
-                  type="checkbox"
-                  checked={sellerExclusivityAgreed}
-                  onChange={(e) => setSellerExclusivityAgreed(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
-                />
-                <span>
-                  [필수 확약] 선택한 <strong>{exclusivityDays}일 독점 보호 기간</strong> 동안 타 플랫폼·타 시행사에 이중 제안하지 않으며, 시행사가 LOI(에스크로)를 걸어 협의가 시작된 후 정당한 사유 없이 일방 발빼기(철회) 시 실사 비용 배상 및 플랫폼 영구 제명에 동의합니다.
-                </span>
-              </label>
-            </div>
 
-            {formError && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
-                {formError}
-              </div>
-            )}
-          </div>
-
-          {/* STEP 5: 기대 수익 / 성과보수 & 등록 */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
-            <div className="text-xs font-extrabold text-amber-700">5단계 · 보수 조건 확인 & 제안 등록</div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {proposerRole === 'agent_pm' ? (
-                <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-3.5 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-extrabold text-slate-800">
-                    <span>PM 부지발굴 성과보수율 (개발이익 연동)</span>
-                    <span className="text-amber-700">{pmFeeRatePercent}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={1}
-                    max={12}
-                    step={0.5}
-                    value={pmFeeRatePercent}
-                    onChange={(e) => setPmFeeRatePercent(Number(e.target.value))}
-                    className="w-full accent-amber-500"
-                  />
-                  <div className="text-[11px] font-bold text-amber-900">
-                    법정 중개보수 {economics.statutoryBrokerageManwon.toLocaleString()}만원 + PM 성과보수{' '}
-                    {economics.pmConsultingFeeManwon.toLocaleString()}만원 = 총{' '}
-                    {(economics.totalPartnerCompensationManwon / 10000).toFixed(2)}억원 기대
-                  </div>
+              {/* STEP 4: 비공개 메모, 자료 첨부, 잠금 비밀번호 & 보호기간 */}
+              <div className="rounded-3xl border border-emerald-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
+                <div className="text-xs font-extrabold text-emerald-800">
+                  4단계 · 비공개 메모 · 서류 첨부 · 내 잠금 비밀번호
                 </div>
-              ) : (
-                <div className="rounded-2xl border border-sky-200 bg-sky-50/40 p-3.5 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-extrabold text-slate-800">
-                    <span>지주공동사업 수익 셰어 비율</span>
-                    <span className="text-sky-700">{landownerSharePercent}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={10}
-                    max={45}
-                    step={1}
-                    value={landownerSharePercent}
-                    onChange={(e) => setLandownerSharePercent(Number(e.target.value))}
-                    className="w-full accent-sky-600"
-                  />
-                  <div className="text-[11px] font-bold text-sky-900">
-                    단독 매각({economics.soloSaleValueEok}억) 대비 공동개발 시{' '}
-                    {economics.jointDevExpectedReturnEok}억 (+{economics.jointDevUpsideEok}억 기대)
-                  </div>
-                </div>
-              )}
 
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3.5 flex flex-col justify-center space-y-1">
-                <div className="text-xs font-extrabold text-emerald-900">개발사 공개용 개략 수지</div>
-                <div className="text-xs text-slate-700">
-                  추정 개발이익 <strong>{economics.grossDevProfitEok}억대</strong> · 예상 IRR{' '}
-                  <strong className="text-emerald-700">{economics.estimatedIrrPercent}%</strong>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
-                    <FileText className="h-4 w-4 text-sky-600" />
-                    지주 설득용 요약서
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyText(landownerProposalText, '지주 설득용 요약서')}
-                    className="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-[11px] font-extrabold text-slate-700 hover:bg-slate-100"
-                  >
-                    <Copy className="h-3 w-3" />
-                    복사
-                  </button>
-                </div>
-                <pre className="whitespace-pre-wrap text-[11px] leading-relaxed text-slate-700 font-sans">
-                  {landownerProposalText}
-                </pre>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
-                    <FileText className="h-4 w-4 text-amber-600" />
-                    시행사 제안용 블라인드 딜 카드
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyText(developerProposalText, '시행사 제안용 딜 카드')}
-                    className="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-[11px] font-extrabold text-slate-700 hover:bg-slate-100"
-                  >
-                    <Copy className="h-3 w-3" />
-                    복사
-                  </button>
-                </div>
-                <pre className="whitespace-pre-wrap text-[11px] leading-relaxed text-slate-700 font-sans">
-                  {developerProposalText}
-                </pre>
-              </div>
-            </div>
-
-            {/* 법규 · 용도지역 사전 검증 결과 (절대불가 차단 / 조건부 감점 및 경고 명기) */}
-            <div
-              className={`rounded-2xl border-2 p-4 space-y-2.5 ${
-                regulatoryCheck.status === 'blocked'
-                  ? 'border-rose-300 bg-rose-50/70'
-                  : regulatoryCheck.status === 'conditional'
-                    ? 'border-amber-300 bg-amber-50/70'
-                    : 'border-emerald-300 bg-emerald-50/60'
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span
-                  className={`text-xs sm:text-sm font-extrabold ${
-                    regulatoryCheck.status === 'blocked'
-                      ? 'text-rose-800'
-                      : regulatoryCheck.status === 'conditional'
-                        ? 'text-amber-900'
-                        : 'text-emerald-900'
-                  }`}
-                >
-                  {regulatoryCheck.headline}
-                </span>
-                <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-extrabold border border-slate-200 text-slate-800">
-                  반영 점수: {effectiveScore}점
-                  {regulatoryCheck.scorePenalty < 0 ? ` (규제 감점 ${regulatoryCheck.scorePenalty}점)` : ''}
-                </span>
-              </div>
-
-              <ul className="space-y-1 text-[11px] text-slate-700 list-disc pl-4">
-                {regulatoryCheck.details.map((detail, idx) => (
-                  <li key={idx}>{detail}</li>
-                ))}
-              </ul>
-
-              {regulatoryCheck.status !== 'blocked' && (
-                <div className="pt-1 space-y-2 border-t border-slate-200/70">
-                  <label className="flex items-center gap-2 text-[11px] font-bold text-slate-800 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={claimOverride}
-                      onChange={(e) => setClaimOverride(e.target.checked)}
-                      className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
-                    />
-                    <span>
-                      프로그램 기본 기준 외 &ldquo;현장에서 인허가·종상향을 뚫을 수 있는&rdquo; 조건부 부지입니다 (개발사 보드에 사유 명기 + 보수 감점 반영)
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-bold text-slate-600">
+                      지주 상황 · 특이사항 메모 (외부 비공개)
                     </span>
+                    <textarea
+                      rows={3}
+                      placeholder="예: 지주 어르신 매도 의사 확고, 세입자 명도 협의 가능..."
+                      value={privateOwnerNote}
+                      onChange={(e) => setPrivateOwnerNote(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none"
+                    />
                   </label>
 
-                  {(regulatoryCheck.status === 'conditional' || claimOverride) && (
-                    <input
-                      type="text"
-                      placeholder="인허가·종상향 돌파 근거를 구체적으로 입력해 주세요 (10자 이상, 개발사 카드에 그대로 명기됨)"
-                      value={overrideReason}
-                      onChange={(e) => setOverrideReason(e.target.value)}
-                      className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-amber-600 focus:outline-none"
-                    />
-                  )}
-                </div>
-              )}
-            </div>
+                  <div className="space-y-3">
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-bold text-slate-600">
+                        내 연락처 (개발사에게 직접 노출 안 됨 · 안심 중계용)
+                      </span>
+                      <input
+                        type="text"
+                        placeholder="예: 010-1234-5678 / 오후 통화 가능"
+                        value={contactHint}
+                        onChange={(e) => setContactHint(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none"
+                      />
+                    </label>
 
-            <div className="flex justify-end">
-              <button
-                type="button"
-                disabled={isEncrypting || regulatoryCheck.status === 'blocked'}
-                onClick={handlePublishToBoard}
-                className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 px-6 py-3 text-sm font-extrabold text-white shadow-md hover:from-amber-600 hover:to-orange-600 disabled:opacity-40 disabled:cursor-not-allowed transition"
-              >
-                <Lock className="h-4 w-4" />
-                <span>
-                  {regulatoryCheck.status === 'blocked'
-                    ? '절대 건축 불가 구역 · 등록 차단됨'
-                    : isEncrypting
-                      ? 'AES-256 암호화 중...'
-                      : '암호화 저장 후 개략 딜만 보드에 올리기'}
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ===================================================================== */}
-      {/* TAB 2: 개발할 부지 찾기 (지역별 · 테마별 · 유형별 꼼꼼한 탐색)        */}
-      {/* ===================================================================== */}
-      {mainTab === 'seek' && (
-        <div className="space-y-4">
-          {/* 개발사 전용 크레딧 지갑 바 (초기 종량제 + 미사용 100% 환불 가능) */}
-          <div className="rounded-3xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 p-4 text-white shadow-md space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300">
-                  <Coins className="h-3 w-3" />
-                  기업회원 초기 종량제 · 1건 열람 {DEAL_UNLOCK_COST_CREDITS} 크레딧 (구독 전환 전 부담 제로)
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-xs font-bold text-slate-300">내 보유 크레딧</span>
-                  <span className="text-2xl font-extrabold text-amber-400 tabular-nums">
-                    {creditBalance.toLocaleString()}
-                  </span>
-                  <span className="text-xs font-bold text-slate-400">
-                    크레딧 (환불 가능 가치 {(creditBalance * 10000).toLocaleString()}원)
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsCreditModalOpen('charge')}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-400 transition"
-                >
-                  <Wallet className="h-3.5 w-3.5" />
-                  <span>크레딧 충전</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRefundAmountInput(creditBalance);
-                    setIsCreditModalOpen('refund');
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-extrabold text-slate-200 hover:bg-slate-700 transition"
-                >
-                  <RotateCcw className="h-3.5 w-3.5 text-emerald-400" />
-                  <span>미사용 환불</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsCreditModalOpen('history')}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-700 px-2.5 py-2 text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition"
-                >
-                  내역 ({creditLedger.length})
-                </button>
-              </div>
-            </div>
-
-            <div className="text-[11px] text-slate-300 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-700/80 pt-2">
-              <span>✓ 미사용 크레딧 언제든 100% 환불 가능</span>
-              <span>✓ 한 번 열람한 부지는 재열람 시 무료</span>
-              <span>✓ 허위·중복 딜 확인 시 열람 크레딧 전액 환급</span>
-            </div>
-          </div>
-
-          {creditNotice && (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-              <span>{creditNotice}</span>
-            </div>
-          )}
-
-          {/* 개발사용 3단 필터 패널 (지역별 / 테마별 / 유형별) */}
-          <div className="rounded-3xl border border-amber-200 bg-white p-4 shadow-sm space-y-3">
-            <div className="flex items-start gap-2 text-xs text-amber-950 bg-amber-50/70 rounded-2xl px-3.5 py-2.5 border border-amber-100">
-              <Lock className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
-              <span>
-                보드에는 <strong>권역·규모대·동의율·예상 수익성</strong> 등 개략 정보만 표시됩니다. 상세 지번과 암호화된 자료는{' '}
-                <strong>NCNDA 비밀유지 확약 + 열람 승인</strong> 후 확인할 수 있습니다.
-              </span>
-            </div>
-
-            {/* 1. 지역별 */}
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-extrabold text-slate-500">지역별 보기</div>
-              <div className="flex flex-wrap gap-1.5">
-                {REGION_FILTERS.map((rf) => (
-                  <button
-                    key={rf.id}
-                    type="button"
-                    onClick={() => setBoardRegionFilter(rf.id)}
-                    className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
-                      boardRegionFilter === rf.id
-                        ? 'bg-slate-900 text-white shadow-sm'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
-                  >
-                    {rf.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* 2. 테마별 */}
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-extrabold text-slate-500">테마별 보기</div>
-              <div className="flex flex-wrap gap-1.5">
-                {THEME_FILTERS.map((tf) => (
-                  <button
-                    key={tf.id}
-                    type="button"
-                    onClick={() => setBoardThemeFilter(tf.id)}
-                    className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
-                      boardThemeFilter === tf.id
-                        ? 'bg-amber-600 text-white shadow-sm'
-                        : 'bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100'
-                    }`}
-                  >
-                    {tf.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* 3. 유형별 */}
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-extrabold text-slate-500">개발 유형별 보기</div>
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setBoardCategoryFilter('all')}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
-                    boardCategoryFilter === 'all'
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100'
-                  }`}
-                >
-                  전체 유형
-                </button>
-                {(Object.keys(PARTNER_PROPERTY_PRESETS) as PartnerPropertyCategory[]).map((catKey) => (
-                  <button
-                    key={catKey}
-                    type="button"
-                    onClick={() => setBoardCategoryFilter(catKey)}
-                    className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
-                      boardCategoryFilter === catKey
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100'
-                    }`}
-                  >
-                    {PARTNER_PROPERTY_PRESETS[catKey].label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {filteredBoardDeals.length === 0 ? (
-            <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-xs sm:text-sm text-slate-500">
-              선택한 지역·테마·유형 조건에 맞는 부지 딜이 없습니다. 필터를 완화해 보세요.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {filteredBoardDeals.map((deal) => {
-                const isUnlocked = unlockedDealIds.includes(deal.id);
-                const vaultData = decryptedVaultMap[deal.id];
-                const displayAddress = vaultData
-                  ? vaultData.exactAddress
-                  : isUnlocked && !deal.encryptedVault
-                    ? deal.exactAddress
-                    : deal.maskedRegionLabel;
-                const displayParcels = vaultData ? vaultData.parcels : deal.parcels;
-
-                return (
-                  <div
-                    key={deal.id}
-                    className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3 flex flex-col justify-between"
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-800 whitespace-nowrap">
-                            {getRoleBadgeText(deal.role)}
-                          </span>
-                          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-800 whitespace-nowrap">
-                            {deal.landInsightScore}점 · {deal.landInsightGrade}
-                          </span>
-                          {deal.encryptedVault && (
-                            <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-extrabold text-white whitespace-nowrap">
-                              🔒 AES-256 암호화
-                            </span>
-                          )}
-                          <span
-                            className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
-                              deal.authorIsVerified || deal.isSample
-                                ? 'bg-sky-50 text-sky-800 border-sky-200'
-                                : 'bg-slate-100 text-slate-600 border-slate-200'
-                            }`}
-                          >
-                            {deal.authorVerificationBadge ||
-                              (deal.role === 'landowner' ? '✓ 인증 대지주' : '✓ 인증 공인중개사')}
-                          </span>
-                        </div>
-                        <span className="text-[11px] font-bold text-slate-400 truncate max-w-[160px]">
-                          {deal.authorAlias}
-                        </span>
-                      </div>
-
-                      <div>
-                        <h4 className="text-sm sm:text-base font-extrabold text-slate-900">
-                          {displayAddress}
-                        </h4>
-                        <p className="mt-0.5 text-xs font-semibold text-slate-600">
-                          {deal.approxScaleLabel || deal.maskedParcelSummary} · 추천: {deal.targetUse}
-                        </p>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-50 p-2.5 text-center">
-                        <div>
-                          <div className="text-[10px] font-bold text-slate-400">지주 동의율</div>
-                          <div className="text-sm font-extrabold text-amber-700">{deal.consentRatePercent}%대</div>
-                        </div>
-                        <div>
-                          <div className="text-[10px] font-bold text-slate-400">추정 개발이익</div>
-                          <div className="text-sm font-extrabold text-slate-900">{deal.estimatedDevProfitEok}억대</div>
-                        </div>
-                        <div>
-                          <div className="text-[10px] font-bold text-slate-400">예상 IRR</div>
-                          <div className="text-sm font-extrabold text-emerald-700">{deal.estimatedIrrPercent}%</div>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500 font-semibold">
-                        <span>
-                          조건: PM 보수 {deal.pmFeeRatePercent}% · 지주 셰어 {deal.landownerSharePercent}%
-                        </span>
-                        <span className="text-amber-800 font-extrabold">
-                          {deal.safeTrade?.stage === 'escrow_locked'
-                            ? '🔒 쌍방 에스크로 협의 잠금 중'
-                            : `🛡️ 독점 ${deal.safeTrade?.exclusivityDays || 60}일 보호`}
-                        </span>
-                      </div>
-
-                      {deal.regulatoryCheck?.status === 'conditional' && (
-                        <div className="rounded-2xl border border-amber-300 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-950 space-y-0.5">
-                          <div className="font-extrabold text-amber-900">
-                            ⚠️ 조건부 규제 주의 ({deal.regulatoryCheck.scorePenalty}점 보수 감점 반영)
-                          </div>
-                          <div>{deal.regulatoryCheck.details[0]}</div>
-                          {deal.regulatoryCheck.overrideReason && (
-                            <div className="font-bold text-slate-800">
-                              제안자 돌파 근거: &ldquo;{deal.regulatoryCheck.overrideReason}&rdquo;
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {isUnlocked && (
-                        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-extrabold text-emerald-800">
-                            <span className="inline-flex items-center gap-1.5">
-                              <Unlock className="h-3.5 w-3.5" />
-                              {deal.encryptedVault
-                                ? '복호화 완료 · 상세 지번 공개'
-                                : 'NCNDA 전자서명 완료 · 상세 지번 공개'}
-                            </span>
-                            <span className="rounded-full bg-white px-2 py-0.5 text-[10px] border border-emerald-200 text-emerald-700">
-                              안심채널 #{deal.safeTrade?.safeChannelCode || 'LD-SAFE'}
-                            </span>
-                          </div>
-
-                          {/* 직거래 방지: 개인 연락처 대신 플랫폼 안심 중계 채널 보호 */}
-                          <div className="rounded-xl bg-white px-2.5 py-2 border border-amber-200 text-[11px] text-slate-700 space-y-1">
-                            <div className="font-extrabold text-amber-900">
-                              🛡️ 직거래·먹튀 차단: 직접 연락처 비공개 (안심 중계 전용)
-                            </div>
-                            {deal.safeTrade?.stage === 'escrow_locked' ? (
-                              <div className="text-emerald-800 font-bold">
-                                ✓ LOI 에스크로 잠금 완료 ({deal.safeTrade.lockedByDeveloper}) — 파는 쪽 일방 철회 불가 · 정식 미팅 배정됨
-                                {vaultData?.contactHint ? ` · 메모: ${vaultData.contactHint}` : ''}
-                              </div>
-                            ) : (
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
-                                <span className="text-[10px] text-slate-500">
-                                  LOI 의향서·에스크로 잠금을 걸면 파는 쪽도 발을 뺄 수 없으며 정식 미팅이 연결됩니다.
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => handleLockEscrowDeal(deal)}
-                                  className="shrink-0 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[10px] font-extrabold text-white hover:bg-slate-800 transition"
-                                >
-                                  LOI · 에스크로 잠금 신청
-                                </button>
-                              </div>
-                            )}
-                          </div>
-
-                          {vaultData?.privateOwnerNote && (
-                            <p className="text-[11px] text-slate-700 bg-white rounded-lg p-2 border border-emerald-100">
-                              <strong>비공개 메모:</strong> {vaultData.privateOwnerNote}
-                            </p>
-                          )}
-                          {vaultData && vaultData.attachments.length > 0 && (
-                            <div className="text-[11px] text-emerald-900 font-bold">
-                              첨부: {vaultData.attachments.map((a) => `${a.fileName}(${a.fileSizeKb}KB)`).join(', ')}
-                            </div>
-                          )}
-                          <div className="space-y-1">
-                            {displayParcels.map((p) => (
-                              <div
-                                key={p.id}
-                                className="flex items-center justify-between text-[11px] bg-white rounded-lg px-2.5 py-1.5 border border-emerald-100"
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] font-bold text-slate-600 block">
+                        보유 서류 첨부 (등기부등본·토지대장·지적도 등, 선택)
+                      </span>
+                      <label className="flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/40 px-3 py-2 text-xs font-extrabold text-emerald-800 cursor-pointer hover:bg-emerald-50 transition">
+                        <FileUp className="h-4 w-4" />
+                        <span>서류 파일 선택해서 잠금 보관하기</span>
+                        <input type="file" multiple onChange={handleFileAttach} className="hidden" />
+                      </label>
+                      {attachments.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {attachments.map((att) => (
+                            <span
+                              key={att.id}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-100/80 px-2 py-1 text-[10px] font-bold text-emerald-900"
+                            >
+                              <Lock className="h-3 w-3" />
+                              {att.fileName} ({att.fileSizeKb}KB)
+                              <button
+                                type="button"
+                                onClick={() => setAttachments((prev) => prev.filter((a) => a.id !== att.id))}
+                                className="ml-1 text-emerald-700 hover:text-rose-600"
                               >
-                                <span className="font-bold text-slate-800">
-                                  {p.jibun} ({p.areaSqm}㎡)
-                                </span>
-                                <span
-                                  className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${getStageBadgeClass(
-                                    p.stage
-                                  )}`}
-                                >
-                                  {p.stage}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
+                                ×
+                              </button>
+                            </span>
+                          ))}
                         </div>
                       )}
                     </div>
-
-                    {!isUnlocked && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNcndaTargetDeal(deal);
-                          setNcndaAgreed(false);
-                          setDecryptInputKey('');
-                          setDecryptError(null);
-                        }}
-                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 py-2.5 text-xs font-extrabold text-amber-900 hover:bg-amber-100 transition"
-                      >
-                        <Lock className="h-3.5 w-3.5" />
-                        <span>
-                          {deal.encryptedVault
-                            ? `NCNDA · 복호화 열람 (${DEAL_UNLOCK_COST_CREDITS} 크레딧 차감)`
-                            : `비밀유지 확약 후 상세 열람 (${DEAL_UNLOCK_COST_CREDITS} 크레딧 차감)`}
-                        </span>
-                      </button>
-                    )}
                   </div>
-                );
-              })}
+                </div>
+
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="flex items-center gap-2 text-emerald-900 shrink-0">
+                    <KeyRound className="h-4 w-4 text-emerald-600" />
+                    <span className="text-xs font-extrabold">내 원본 자료 잠금 비밀번호 (4자리 이상)</span>
+                  </div>
+                  <input
+                    type="password"
+                    placeholder="내가 나중에 확인·수정할 때 쓰는 비밀번호"
+                    value={vaultPassphrase}
+                    onChange={(e) => setVaultPassphrase(e.target.value)}
+                    className="flex-1 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-emerald-600 focus:outline-none"
+                  />
+                </div>
+
+                {/* 부담 없는 보호기간 확약 */}
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-amber-950">
+                      🛡️ 이중 제안 방지 · 플랫폼 보호 기간 선택
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {([30, 60, 90] as const).map((days) => (
+                        <button
+                          key={days}
+                          type="button"
+                          onClick={() => setExclusivityDays(days)}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                            exclusivityDays === days
+                              ? 'bg-amber-600 text-white'
+                              : 'bg-white text-amber-900 border border-amber-200'
+                          }`}
+                        >
+                          {days}일
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <label className="flex items-start gap-2 text-[11px] font-bold text-slate-800 cursor-pointer leading-relaxed">
+                    <input
+                      type="checkbox"
+                      checked={sellerExclusivityAgreed}
+                      onChange={(e) => setSellerExclusivityAgreed(e.target.checked)}
+                      className="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                    />
+                    <span>
+                      선택한 <strong>{exclusivityDays}일 보호 기간</strong> 동안 타처 이중 제안을 자제하며, 정식 미팅이 시작된 후에는 플랫폼 안심 중계를 통해 성실히 협의하겠습니다.
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              {/* STEP 5: 수수료·수익 확인, 법규 검증, 버튼 위 에러 표시 */}
+              <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
+                <div className="text-xs font-extrabold text-amber-700">5단계 · 보수 조건 · 법규 확인 후 올리기</div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {proposerRole === 'agent_pm' ? (
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-3.5 space-y-2">
+                      <div className="flex items-center justify-between text-xs font-extrabold text-slate-800">
+                        <span>토지작업 성공보수율 (개발이익 연동)</span>
+                        <span className="text-amber-700">{pmFeeRatePercent}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={12}
+                        step={0.5}
+                        value={pmFeeRatePercent}
+                        onChange={(e) => setPmFeeRatePercent(Number(e.target.value))}
+                        className="w-full accent-amber-500"
+                      />
+                      <div className="text-[11px] font-bold text-amber-900">
+                        법정 중개보수 {economics.statutoryBrokerageManwon.toLocaleString()}만원 + 작업 성공보수{' '}
+                        {economics.pmConsultingFeeManwon.toLocaleString()}만원 기대
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-sky-200 bg-sky-50/40 p-3.5 space-y-2">
+                      <div className="flex items-center justify-between text-xs font-extrabold text-slate-800">
+                        <span>지주 공동개발 수익 배분 비율</span>
+                        <span className="text-sky-700">{landownerSharePercent}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={10}
+                        max={45}
+                        step={1}
+                        value={landownerSharePercent}
+                        onChange={(e) => setLandownerSharePercent(Number(e.target.value))}
+                        className="w-full accent-sky-600"
+                      />
+                      <div className="text-[11px] font-bold text-sky-900">
+                        단독 매각({economics.soloSaleValueEok}억) 대비 공동개발 시{' '}
+                        {economics.jointDevExpectedReturnEok}억 (+{economics.jointDevUpsideEok}억 기대)
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3.5 flex flex-col justify-center space-y-1">
+                    <div className="text-xs font-extrabold text-emerald-900">개발사 공개용 예상 수익 요약</div>
+                    <div className="text-xs text-slate-700">
+                      추정 개발이익 <strong>{economics.grossDevProfitEok}억대</strong> · 연평균 수익률{' '}
+                      <strong className="text-emerald-700">{economics.estimatedIrrPercent}%</strong>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 제안서 미리보기 접이식 */}
+                <details className="rounded-2xl border border-slate-200 bg-slate-50/50 p-3.5">
+                  <summary className="cursor-pointer text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                    <FileText className="h-4 w-4 text-amber-600" />
+                    <span>자동 생성된 지주용 · 시행사용 제안서 미리보기 / 복사</span>
+                  </summary>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+                    <div className="rounded-xl bg-white p-3 border border-slate-200 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold">지주 설득용 요약서</span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyText(landownerProposalText, '지주 설득용 요약서')}
+                          className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-bold"
+                        >
+                          <Copy className="h-3 w-3" /> 복사
+                        </button>
+                      </div>
+                      <pre className="whitespace-pre-wrap text-[11px] text-slate-700 font-sans">
+                        {landownerProposalText}
+                      </pre>
+                    </div>
+                    <div className="rounded-xl bg-white p-3 border border-slate-200 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold">개발사 제안용 카드</span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyText(developerProposalText, '개발사 제안용 카드')}
+                          className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-bold"
+                        >
+                          <Copy className="h-3 w-3" /> 복사
+                        </button>
+                      </div>
+                      <pre className="whitespace-pre-wrap text-[11px] text-slate-700 font-sans">
+                        {developerProposalText}
+                      </pre>
+                    </div>
+                  </div>
+                </details>
+
+                {/* 법규 · 용도지역 사전 검증 결과 */}
+                <div
+                  className={`rounded-2xl border-2 p-4 space-y-2.5 ${
+                    regulatoryCheck.status === 'blocked'
+                      ? 'border-rose-300 bg-rose-50/70'
+                      : regulatoryCheck.status === 'conditional'
+                        ? 'border-amber-300 bg-amber-50/70'
+                        : 'border-emerald-300 bg-emerald-50/60'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className={`text-xs sm:text-sm font-extrabold ${
+                        regulatoryCheck.status === 'blocked'
+                          ? 'text-rose-800'
+                          : regulatoryCheck.status === 'conditional'
+                            ? 'text-amber-900'
+                            : 'text-emerald-900'
+                      }`}
+                    >
+                      {regulatoryCheck.headline}
+                    </span>
+                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-extrabold border border-slate-200 text-slate-800">
+                      {regulatoryCheck.status === 'blocked'
+                        ? '등록 불가'
+                        : `반영 점수: ${effectiveScore}점${
+                            regulatoryCheck.scorePenalty < 0 ? ` (규제 감점 ${regulatoryCheck.scorePenalty}점)` : ''
+                          }`}
+                    </span>
+                  </div>
+
+                  <ul className="space-y-1 text-[11px] text-slate-700 list-disc pl-4">
+                    {regulatoryCheck.details.map((detail, idx) => (
+                      <li key={idx}>{detail}</li>
+                    ))}
+                  </ul>
+
+                  {regulatoryCheck.status !== 'blocked' && (
+                    <div className="pt-1 space-y-2 border-t border-slate-200/70">
+                      <label className="flex items-center gap-2 text-[11px] font-bold text-slate-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={claimOverride}
+                          onChange={(e) => setClaimOverride(e.target.checked)}
+                          className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                        />
+                        <span>
+                          &ldquo;현장에서 인허가·종상향을 뚫을 수 있는&rdquo; 조건부 부지입니다 (개발사 카드에 사유 명기 + 감점 반영)
+                        </span>
+                      </label>
+
+                      {(regulatoryCheck.status === 'conditional' || claimOverride) && (
+                        <input
+                          type="text"
+                          placeholder="인허가·종상향 돌파 사유를 적어주세요 (10자 이상)"
+                          value={overrideReason}
+                          onChange={(e) => setOverrideReason(e.target.value)}
+                          className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-amber-600 focus:outline-none"
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* 에러 메시지는 반드시 제출 버튼 바로 위에 표시 */}
+                {formError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-extrabold text-rose-700 flex items-center gap-2"
+                  >
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    <span>{formError}</span>
+                  </div>
+                )}
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={isEncrypting || regulatoryCheck.status === 'blocked'}
+                    onClick={handlePublishToBoard}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 px-6 py-3.5 text-sm font-extrabold text-white shadow-md hover:from-amber-600 hover:to-orange-600 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  >
+                    <Lock className="h-4 w-4" />
+                    <span>
+                      {regulatoryCheck.status === 'blocked'
+                        ? '절대 건축 불가 구역 · 올릴 수 없음'
+                        : isEncrypting
+                          ? '안전 잠금 저장 중...'
+                          : '안전 잠금 후 개발사 보드에 올리기'}
+                    </span>
+                  </button>
+                </div>
+              </div>
             </div>
           )}
-        </div>
+
+          {/* ===================================================================== */}
+          {/* TAB 2: 개발할 부지 찾기 (쉬운 용어 + 비밀번호 모순 해결 + 다음 행동)  */}
+          {/* ===================================================================== */}
+          {mainTab === 'seek' && (
+            <div className="space-y-4">
+              {/* 개발사 전용 크레딧 지갑 바 */}
+              <div className="rounded-3xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 p-4 text-white shadow-md space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300">
+                      <Coins className="h-3 w-3" />
+                      부지 1건 상세 열람 {DEAL_UNLOCK_COST_CREDITS} 크레딧 (구독제 부담 없는 초기 종량제)
+                    </div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-xs font-bold text-slate-300">내 보유 크레딧</span>
+                      <span className="text-2xl font-extrabold text-amber-400 tabular-nums">
+                        {creditBalance.toLocaleString()}
+                      </span>
+                      <span className="text-xs font-bold text-slate-400">
+                        크레딧 ({(creditBalance * 10000).toLocaleString()}원 상당 · 환불 가능)
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setIsCreditModalOpen('charge')}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-400 transition"
+                    >
+                      <Wallet className="h-3.5 w-3.5" />
+                      <span>크레딧 충전</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRefundAmountInput(creditBalance);
+                        setIsCreditModalOpen('refund');
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-extrabold text-slate-200 hover:bg-slate-700 transition"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5 text-emerald-400" />
+                      <span>미사용 환불</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsCreditModalOpen('history')}
+                      className="inline-flex items-center gap-1 rounded-xl border border-slate-700 px-2.5 py-2 text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition"
+                    >
+                      내역 ({creditLedger.length})
+                    </button>
+                  </div>
+                </div>
+
+                <div className="text-[11px] text-slate-300 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-700/80 pt-2">
+                  <span>✓ 미사용 크레딧 언제든 100% 환불 가능</span>
+                  <span>✓ 한 번 열람한 부지는 재열람 무료</span>
+                  <span>✓ 허위·중복 부지 확인 시 전액 환급</span>
+                </div>
+              </div>
+
+              {creditNotice && (
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>{creditNotice}</span>
+                </div>
+              )}
+
+              {/* 개발사용 3단 필터 패널 */}
+              <div className="rounded-3xl border border-amber-200 bg-white p-4 shadow-sm space-y-3">
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-extrabold text-slate-500">지역별 보기</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {REGION_FILTERS.map((rf) => (
+                      <button
+                        key={rf.id}
+                        type="button"
+                        onClick={() => setBoardRegionFilter(rf.id)}
+                        className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
+                          boardRegionFilter === rf.id
+                            ? 'bg-slate-900 text-white shadow-sm'
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        }`}
+                      >
+                        {rf.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-extrabold text-slate-500">테마별 보기</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {THEME_FILTERS.map((tf) => (
+                      <button
+                        key={tf.id}
+                        type="button"
+                        onClick={() => setBoardThemeFilter(tf.id)}
+                        className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
+                          boardThemeFilter === tf.id
+                            ? 'bg-amber-600 text-white shadow-sm'
+                            : 'bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100'
+                        }`}
+                      >
+                        {tf.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-extrabold text-slate-500">개발 유형별 보기</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setBoardCategoryFilter('all')}
+                      className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
+                        boardCategoryFilter === 'all'
+                          ? 'bg-emerald-600 text-white shadow-sm'
+                          : 'bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100'
+                      }`}
+                    >
+                      전체 유형
+                    </button>
+                    {(Object.keys(PARTNER_PROPERTY_PRESETS) as PartnerPropertyCategory[]).map((catKey) => (
+                      <button
+                        key={catKey}
+                        type="button"
+                        onClick={() => setBoardCategoryFilter(catKey)}
+                        className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
+                          boardCategoryFilter === catKey
+                            ? 'bg-emerald-600 text-white shadow-sm'
+                            : 'bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100'
+                        }`}
+                      >
+                        {PARTNER_PROPERTY_PRESETS[catKey].label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {filteredBoardDeals.length === 0 ? (
+                <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-xs sm:text-sm text-slate-500">
+                  선택한 조건에 맞는 부지가 없습니다. 필터를 바꿔보세요.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {filteredBoardDeals.map((deal) => {
+                    const isUnlocked = unlockedDealIds.includes(deal.id);
+                    const escrowData = escrowPreviewMap[deal.id];
+                    const displayAddress = isUnlocked
+                      ? escrowData?.exactAddress || deal.exactAddress
+                      : deal.maskedRegionLabel;
+                    const displayParcels = isUnlocked
+                      ? escrowData?.parcels || deal.parcels
+                      : [];
+                    const scaleText = isUnlocked
+                      ? `연접 ${deal.parcelCount}필지 · 총 ${deal.totalAreaSqm.toLocaleString()}㎡`
+                      : deal.approxScaleLabel || deal.maskedParcelSummary;
+
+                    return (
+                      <div
+                        key={deal.id}
+                        className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3 flex flex-col justify-between"
+                      >
+                        <div className="space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-800 whitespace-nowrap">
+                                {getRoleBadgeText(deal.role)}
+                              </span>
+                              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-800 whitespace-nowrap">
+                                {deal.landInsightScore}점 · {deal.landInsightGrade}
+                              </span>
+                              <span
+                                className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
+                                  deal.authorIsVerified || deal.isSample
+                                    ? 'bg-sky-50 text-sky-800 border-sky-200'
+                                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                                }`}
+                              >
+                                {deal.authorVerificationBadge ||
+                                  (deal.role === 'landowner' ? '✓ 인증 대지주' : '✓ 인증 공인중개사')}
+                              </span>
+                            </div>
+                            <span className="text-[11px] font-bold text-slate-400 truncate max-w-[160px]">
+                              {deal.authorAlias}
+                            </span>
+                          </div>
+
+                          <div>
+                            <h4 className="text-sm sm:text-base font-extrabold text-slate-900">
+                              {displayAddress}
+                            </h4>
+                            <p className="mt-0.5 text-xs font-semibold text-slate-600">
+                              {scaleText} · 추천: {deal.targetUse}
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-50 p-2.5 text-center">
+                            <div>
+                              <div className="text-[10px] font-bold text-slate-400">지주 동의율</div>
+                              <div className="text-sm font-extrabold text-amber-700">{deal.consentRatePercent}%대</div>
+                            </div>
+                            <div>
+                              <div className="text-[10px] font-bold text-slate-400">예상 개발이익</div>
+                              <div className="text-sm font-extrabold text-slate-900">{deal.estimatedDevProfitEok}억대</div>
+                            </div>
+                            <div>
+                              <div className="text-[10px] font-bold text-slate-400">연평균 수익률</div>
+                              <div className="text-sm font-extrabold text-emerald-700">{deal.estimatedIrrPercent}%</div>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500 font-semibold">
+                            <span>
+                              성공보수 {deal.pmFeeRatePercent}% · 지주 배분 {deal.landownerSharePercent}%
+                            </span>
+                            <span className="text-amber-800 font-extrabold">
+                              {deal.safeTrade?.stage === 'escrow_locked'
+                                ? '🔒 의향서 접수 · 협의 진행중'
+                                : `🛡️ ${deal.safeTrade?.exclusivityDays || 60}일 보호`}
+                            </span>
+                          </div>
+
+                          {deal.regulatoryCheck?.status === 'conditional' && (
+                            <div className="rounded-2xl border border-amber-300 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-950 space-y-0.5">
+                              <div className="font-extrabold text-amber-900">
+                                ⚠️ 조건부 규제 주의 ({deal.regulatoryCheck.scorePenalty}점 감점 반영)
+                              </div>
+                              <div>{deal.regulatoryCheck.details[0]}</div>
+                              {deal.regulatoryCheck.overrideReason && (
+                                <div className="font-bold text-slate-800">
+                                  제안자 돌파 사유: &ldquo;{deal.regulatoryCheck.overrideReason}&rdquo;
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {isUnlocked && (
+                            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2.5">
+                              <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-extrabold text-emerald-800">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <Unlock className="h-3.5 w-3.5" />
+                                  비밀유지 약정 완료 · 상세 지번 공개됨
+                                </span>
+                                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] border border-emerald-200 text-emerald-700">
+                                  안심 중계 #{deal.safeTrade?.safeChannelCode || 'LD-SAFE'}
+                                </span>
+                              </div>
+
+                              <div className="space-y-1">
+                                {displayParcels.map((p) => (
+                                  <div
+                                    key={p.id}
+                                    className="flex items-center justify-between text-[11px] bg-white rounded-lg px-2.5 py-1.5 border border-emerald-100"
+                                  >
+                                    <span className="font-bold text-slate-800">
+                                      {p.jibun} ({p.areaSqm}㎡)
+                                    </span>
+                                    <span
+                                      className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${getStageBadgeClass(
+                                        p.stage
+                                      )}`}
+                                    >
+                                      {p.stage}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+
+                              {/* 직거래 방지 & 다음 행동 안내 */}
+                              <div className="rounded-xl bg-white px-3 py-2.5 border border-amber-200 text-[11px] text-slate-700 space-y-2">
+                                <div className="font-extrabold text-amber-900">
+                                  🛡️ 개인 연락처는 안심 중계 채널(#{deal.safeTrade?.safeChannelCode || 'LD-SAFE'})로 보호됩니다
+                                </div>
+
+                                {deal.safeTrade?.stage === 'escrow_locked' ? (
+                                  <div className="space-y-2">
+                                    <div className="text-emerald-800 font-bold">
+                                      ✓ 매수·공동개발 의향서 접수 완료 ({deal.safeTrade.lockedByDeveloper})
+                                    </div>
+                                    {meetingSentMap[deal.id] ? (
+                                      <div className="rounded-lg bg-emerald-50 px-2.5 py-2 text-emerald-800 font-bold">
+                                        ✓ 미팅 요청 전달 완료: &ldquo;{meetingRequestMap[deal.id]}&rdquo; — 24시간 내 안심 중계 매니저가 연락드립니다.
+                                      </div>
+                                    ) : (
+                                      <div className="flex gap-1.5">
+                                        <input
+                                          type="text"
+                                          placeholder="미팅 희망 일시 입력 (예: 이번 주 목 오후 2시)"
+                                          value={meetingRequestMap[deal.id] || ''}
+                                          onChange={(e) =>
+                                            setMeetingRequestMap((prev) => ({
+                                              ...prev,
+                                              [deal.id]: e.target.value,
+                                            }))
+                                          }
+                                          className="flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (!meetingRequestMap[deal.id]?.trim()) return;
+                                            setMeetingSentMap((prev) => ({ ...prev, [deal.id]: true }));
+                                          }}
+                                          className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[10px] font-extrabold text-white hover:bg-emerald-700"
+                                        >
+                                          <CalendarClock className="h-3 w-3" />
+                                          미팅 요청
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <div className="space-y-1.5">
+                                    <p className="text-[10px] text-slate-500">
+                                      마음에 드신다면 아래 버튼을 눌러 미팅을 신청하세요. (별도 예치금이 즉시 결제되지 않습니다)
+                                    </p>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleLockEscrowDeal(deal)}
+                                      className="w-full rounded-lg bg-slate-900 px-3 py-2 text-[11px] font-extrabold text-white hover:bg-slate-800 transition"
+                                    >
+                                      매수·공동개발 의향서 보내기 (미팅 신청)
+                                    </button>
+                                  </div>
+                                )}
+
+                                {onAnalyzeDealRegion && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onAnalyzeDealRegion(
+                                        deal.region,
+                                        escrowData?.exactAddress || deal.exactAddress
+                                      )
+                                    }
+                                    className="w-full inline-flex items-center justify-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-[11px] font-extrabold text-emerald-800 hover:bg-emerald-100 transition"
+                                  >
+                                    <Compass className="h-3.5 w-3.5" />
+                                    <span>이 지번으로 3D·사업성 바로 분석하기 →</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {!isUnlocked && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNcndaTargetDeal(deal);
+                              setNcndaAgreed(false);
+                              setDecryptError(null);
+                            }}
+                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 py-2.5 text-xs font-extrabold text-amber-900 hover:bg-amber-100 transition"
+                          >
+                            <Lock className="h-3.5 w-3.5" />
+                            <span>
+                              비밀유지 약정 후 상세 지번 보기 ({DEAL_UNLOCK_COST_CREDITS} 크레딧)
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </>
       )}
 
-      {/* NCNDA + 암호화 금고 복호화 모달 */}
+      {/* 비밀유지 약정 (개발사 서명 + 크레딧 차감으로 즉시 열람) 모달 */}
       {ncndaTargetDeal && (
         <div
           role="dialog"
@@ -1821,51 +1868,35 @@ export default function PartnerWorkspace({
           <div className="w-full max-w-md rounded-3xl border border-amber-200 bg-white p-5 sm:p-6 shadow-2xl space-y-4">
             <div className="flex items-center gap-2 text-amber-800">
               <ShieldCheck className="h-5 w-5 text-amber-600" />
-              <h3 className="text-base font-extrabold">비밀유지 · 성과보수 보호 확약 (NCNDA)</h3>
+              <h3 className="text-base font-extrabold">비밀유지 약정 · 상세 지번 열람</h3>
             </div>
 
             <div className="rounded-2xl bg-amber-50/70 p-3.5 text-xs text-slate-700 space-y-2 leading-relaxed">
               <p>
-                <strong>대상 딜:</strong> {ncndaTargetDeal.maskedRegionLabel} (
+                <strong>대상 부지:</strong> {ncndaTargetDeal.maskedRegionLabel} (
                 {ncndaTargetDeal.approxScaleLabel || ncndaTargetDeal.maskedParcelSummary})
               </p>
-              <p>1. 열람한 상세 지번·필지 정보를 제3자에게 무단 유출하지 않습니다.</p>
+              <p>1. 열람한 상세 지번 정보를 외부에 무단 유출하지 않습니다.</p>
               <p>
-                2. 플랫폼·제안자({ncndaTargetDeal.authorAlias})를 배제하고 지주와 직접 또는 제3자 명의로 우회 계약할 경우{' '}
-                <strong className="text-rose-700">약정 보수·지분의 2배 위약벌</strong> 및 영구 제명에 동의합니다.
+                2. 제안자({ncndaTargetDeal.authorAlias})를 빼고 지주와 뒤로 직접 계약하지 않으며, 성사 시 약정된 보수 조건을 존중합니다.
               </p>
               <p>
-                3. 상세 연락은 플랫폼 안심 중계 채널(#{ncndaTargetDeal.safeTrade?.safeChannelCode || 'LD-SAFE'})과 LOI 에스크로 절차를 통해서만 진행합니다.
+                3. 실제 미팅 및 연락은 플랫폼 안심 중계 채널(#{ncndaTargetDeal.safeTrade?.safeChannelCode || 'LD-SAFE'})을 통해 안전하게 진행합니다.
               </p>
             </div>
 
             <div className="space-y-1.5">
               <label className="block text-xs font-extrabold text-slate-800">
-                ✍️ 시행사(법인명) · 담당자 전자서명 (필수)
+                ✍️ 회사명 또는 담당자 성명 (필수)
               </label>
               <input
                 type="text"
-                placeholder="예: (주)랜드디벨로프 / 홍길동 팀장"
+                placeholder="예: (주)드림개발 / 홍길동 팀장"
                 value={developerSignatureInput}
                 onChange={(e) => setDeveloperSignatureInput(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-900 focus:border-amber-500 focus:outline-none"
               />
             </div>
-
-            {ncndaTargetDeal.encryptedVault && (
-              <div className="space-y-1.5">
-                <label className="block text-xs font-extrabold text-emerald-900">
-                  🔒 암호화 금고 열람 비밀번호 (제안자 본인 또는 승인된 파트너 전용)
-                </label>
-                <input
-                  type="password"
-                  placeholder="등록 시 설정한 비밀번호 입력"
-                  value={decryptInputKey}
-                  onChange={(e) => setDecryptInputKey(e.target.value)}
-                  className="w-full rounded-xl border border-emerald-300 px-3 py-2 text-xs font-bold text-slate-900 focus:border-emerald-600 focus:outline-none"
-                />
-              </div>
-            )}
 
             {decryptError && (
               <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
@@ -1880,7 +1911,7 @@ export default function PartnerWorkspace({
                 onChange={(e) => setNcndaAgreed(e.target.checked)}
                 className="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
               />
-              <span>위 비밀유지 및 우회계약 금지 확약에 동의합니다.</span>
+              <span>위 비밀유지 및 안심 중계 원칙에 동의합니다.</span>
             </label>
 
             <div className="flex gap-2 pt-1">
@@ -1897,9 +1928,7 @@ export default function PartnerWorkspace({
                 onClick={handleConfirmNcndaAndDecrypt}
                 className="flex-1 rounded-xl bg-amber-500 py-2.5 text-xs font-extrabold text-white hover:bg-amber-600 disabled:opacity-40 transition"
               >
-                {ncndaTargetDeal.encryptedVault
-                  ? `${DEAL_UNLOCK_COST_CREDITS}크레딧 차감 · 복호화 열람`
-                  : `${DEAL_UNLOCK_COST_CREDITS}크레딧 차감 · 상세 열람`}
+                {DEAL_UNLOCK_COST_CREDITS}크레딧 차감 · 지번 보기
               </button>
             </div>
           </div>
@@ -1921,14 +1950,14 @@ export default function PartnerWorkspace({
                   <h3 className="text-base font-extrabold">기업회원 크레딧 충전 (환불 가능)</h3>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  월 고정 구독료 부담 없이 필요한 부지 상세 자료를 열람할 때만{' '}
-                  <strong>{DEAL_UNLOCK_COST_CREDITS}크레딧</strong>씩 차감됩니다. 사용하지 않은 크레딧은 언제든 100% 환불해 드립니다.
+                  월 고정 구독료 없이 부지 상세 지번을 열어볼 때만{' '}
+                  <strong>{DEAL_UNLOCK_COST_CREDITS}크레딧</strong>씩 차감됩니다. 남은 크레딧은 언제든 100% 환불해 드립니다.
                 </p>
                 <div className="space-y-2">
                   {[
                     { amount: 10, price: '10만원', desc: '부지 1건 열람 체험용' },
                     { amount: 50, price: '45만원 (10% 할인)', desc: '부지 5건 열람 실무형' },
-                    { amount: 100, price: '85만원 (15% 할인)', desc: '시행사·PM팀 다건 검토용' },
+                    { amount: 100, price: '85만원 (15% 할인)', desc: '시행사 다건 검토용' },
                   ].map((pkg) => (
                     <button
                       key={pkg.amount}
@@ -1959,11 +1988,11 @@ export default function PartnerWorkspace({
                 </div>
                 <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs text-emerald-950 space-y-1">
                   <div>
-                    현재 환불 가능한 잔여 크레딧: <strong>{creditBalance} 크레딧</strong> (
+                    환불 가능한 잔여 크레딧: <strong>{creditBalance} 크레딧</strong> (
                     {(creditBalance * 10000).toLocaleString()}원 상당)
                   </div>
                   <p className="text-[11px] text-emerald-800">
-                    초기 기업회원 안심 정책에 따라 미사용 잔여 크레딧은 위약금 없이 전액 환불됩니다.
+                    쓰지 않은 크레딧은 위약금 없이 전액 환불됩니다.
                   </p>
                 </div>
                 <label className="block space-y-1">
@@ -2032,8 +2061,6 @@ export default function PartnerWorkspace({
             </button>
           </div>
         </div>
-      )}
-      </>
       )}
     </section>
   );

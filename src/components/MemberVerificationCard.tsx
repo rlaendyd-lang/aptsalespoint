@@ -23,6 +23,8 @@ import {
 interface MemberVerificationCardProps {
   /** 공동개발 모드로 바로 이동 버튼 클릭 시 콜백 (선택) */
   onGoToPartnerMode?: () => void;
+  /** 가입/인증 상태 변경 시 즉시 상위 컴포넌트에 알림 */
+  onAccountChanged?: (account: MemberAccount | null) => void;
 }
 
 /**
@@ -30,7 +32,10 @@ interface MemberVerificationCardProps {
  * - 가입만 해도 비인증 회원으로 공동개발 이용 가능
  * - 자격 증빙 입력 시 [인증 공인중개사 / 인증 개발사 / 인증 대지주] 배지 부여
  */
-export default function MemberVerificationCard({ onGoToPartnerMode }: MemberVerificationCardProps) {
+export default function MemberVerificationCard({
+  onGoToPartnerMode,
+  onAccountChanged,
+}: MemberVerificationCardProps) {
   const [account, setAccount] = useState<MemberAccount | null>(null);
   const [nameInput, setNameInput] = useState('');
   const [contactInput, setContactInput] = useState('');
@@ -59,6 +64,7 @@ export default function MemberVerificationCard({ onGoToPartnerMode }: MemberVeri
     };
     saveMemberAccount(next);
     setAccount(next);
+    onAccountChanged?.(next);
     setSuccessMsg('회원 가입이 완료되었습니다! 비인증 회원으로도 공동개발 이용이 가능하며, 아래에서 자격 인증을 받으실 수 있습니다.');
   };
 
@@ -78,6 +84,7 @@ export default function MemberVerificationCard({ onGoToPartnerMode }: MemberVeri
     };
     saveMemberAccount(updated);
     setAccount(updated);
+    onAccountChanged?.(updated);
     setDocNoInput('');
     const badge = getMemberBadgeInfo(selectedType);
     setSuccessMsg(`자격 인증이 완료되어 [${badge.label}] 배지가 부여되었습니다!`);
@@ -86,6 +93,7 @@ export default function MemberVerificationCard({ onGoToPartnerMode }: MemberVeri
   const handleLogout = () => {
     clearMemberAccount();
     setAccount(null);
+    onAccountChanged?.(null);
     setSuccessMsg(null);
     setErrorMsg(null);
   };

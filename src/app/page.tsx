@@ -1097,6 +1097,10 @@ export default function HomePage() {
               handleSelectUserMode(targetMode);
               setActiveChapter(5);
             }}
+            onAnalyzeDealRegion={(region, exactAddress) => {
+              handleSelectUserMode('pro');
+              handleSearch(region, false, exactAddress);
+            }}
           />
         ) : !currentData && activeChapter !== 5 && activeChapter !== 6 ? (
           userMode === 'personal' ? (
