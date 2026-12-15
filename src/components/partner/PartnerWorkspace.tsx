@@ -25,11 +25,12 @@ import {
   Wallet,
 } from 'lucide-react';
 import type { RegionAnalysisResult } from '@/types/analysis';
-import MemberVerificationCard from '@/components/MemberVerificationCard';
 import {
   type MemberAccount,
+  type MemberVerificationType,
   getMemberBadgeInfo,
   loadMemberAccount,
+  saveMemberAccount,
 } from '@/lib/partnerAuth';
 import {
   decryptSensitiveDealVault,
@@ -131,6 +132,7 @@ function getRoleBadgeText(role: PartnerRole): string {
 export default function PartnerWorkspace({
   currentData,
   onOpenModeSelector,
+  onGoToManagement,
   onAnalyzeDealRegion,
 }: PartnerWorkspaceProps) {
   const [memberAccount, setMemberAccount] = useState<MemberAccount | null>(null);
@@ -770,6 +772,37 @@ export default function PartnerWorkspace({
     });
   }, [boardDeals, boardRegionFilter, boardCategoryFilter, boardThemeFilter]);
 
+  const handleQuickDemoEnter = (
+    demoType: Exclude<MemberVerificationType, 'none'>,
+    demoName: string,
+    demoContact: string,
+    demoDocNo: string
+  ) => {
+    const demoAcc: MemberAccount = {
+      registered: true,
+      nameOrCompany: demoName,
+      contact: demoContact,
+      verificationType: demoType,
+      credentialDocNo: demoDocNo,
+      registeredAt: new Date().toISOString(),
+      verifiedAt: new Date().toISOString(),
+    };
+    saveMemberAccount(demoAcc);
+    setMemberAccount(demoAcc);
+    setAuthorAlias(demoAcc.nameOrCompany);
+    setDeveloperSignatureInput(demoAcc.nameOrCompany);
+    if (demoType === 'developer') {
+      setMainTab('seek');
+    } else {
+      setMainTab('propose');
+      if (demoType === 'landowner') setProposerRole('landowner');
+      if (demoType === 'agent') setProposerRole('agent_pm');
+    }
+    const badge = getMemberBadgeInfo(demoType);
+    setPublishedNotice(`체험용 예시(${demoName} · ${badge.label})로 가입·인증 과정을 완료해 입장했습니다.`);
+    setTimeout(() => setPublishedNotice(null), 4500);
+  };
+
   return (
     <section className="space-y-4">
       {/* 1줄 전용 헤더 */}
@@ -816,24 +849,84 @@ export default function PartnerWorkspace({
         </div>
       </div>
 
-      {/* 미가입 시 다른 탭으로 쫓아내지 않고 그 자리에서 바로 가입·인증 */}
+      {/* 미가입 시: 체험용 예시 1클릭 가입·인증 과정 안내 + 정식 가입은 관리 탭 유도 */}
       {memberLoaded && !memberAccount ? (
-        <div className="space-y-3">
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs sm:text-sm text-amber-950 font-semibold">
-            👋 처음 오셨군요! 아래에서 <strong>10초 만에 가입</strong>하시면 바로 땅을 올리거나 개발할 부지를 찾으실 수 있습니다.
+        <div className="rounded-3xl border-2 border-amber-200 bg-white p-5 sm:p-7 shadow-sm space-y-5 text-center">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-extrabold text-amber-800">
+              <Sparkles className="h-3.5 w-3.5" />
+              시연 · 체험 모드 (가입/인증 과정 바로 체험)
+            </div>
+            <h2 className="text-base sm:text-xl font-extrabold text-slate-900">
+              어떤 역할로 공동개발을 체험해 보시겠어요?
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
+              상용 오픈 전이라 번거롭게 번호를 입력하실 필요 없이, 아래 <strong>예시 계정 버튼</strong>을 누르면 가입·인증 과정을 거쳐 바로 공동개발 화면으로 들어갑니다.
+            </p>
           </div>
-          <MemberVerificationCard
-            onAccountChanged={(acc) => {
-              setMemberAccount(acc);
-              if (acc) {
-                setAuthorAlias(acc.nameOrCompany);
-                setDeveloperSignatureInput(acc.nameOrCompany);
-                if (acc.verificationType === 'developer') {
-                  setMainTab('seek');
-                }
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+            <button
+              type="button"
+              onClick={() =>
+                handleQuickDemoEnter('agent', '행복공인중개사 (예시)', '010-1234-5678', '11650-2025-00099')
               }
-            }}
-          />
+              className="rounded-2xl border-2 border-emerald-200 bg-emerald-50/40 hover:border-emerald-500 p-4 transition space-y-1.5"
+            >
+              <div className="text-sm font-extrabold text-emerald-950 flex items-center gap-1.5">
+                <Handshake className="h-4 w-4 text-emerald-600" />
+                <span>공인중개사 예시로 시작</span>
+              </div>
+              <p className="text-[11px] text-slate-600">
+                ✓ 인증 공인중개사 배지 자동 적용 · 땅 모아서 제안하기 체험
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                handleQuickDemoEnter('developer', '(주)드림개발 (예시)', '02-555-1234', '123-81-45678')
+              }
+              className="rounded-2xl border-2 border-indigo-200 bg-indigo-50/40 hover:border-indigo-500 p-4 transition space-y-1.5"
+            >
+              <div className="text-sm font-extrabold text-indigo-950 flex items-center gap-1.5">
+                <Building2 className="h-4 w-4 text-indigo-600" />
+                <span>개발사 예시로 시작</span>
+              </div>
+              <p className="text-[11px] text-slate-600">
+                ✓ 인증 개발사 배지 자동 적용 · 부지 찾기 · 의향서 신청 체험
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                handleQuickDemoEnter('landowner', '김대지주 (예시)', '010-9876-5432', '1101-2025-004321')
+              }
+              className="rounded-2xl border-2 border-amber-200 bg-amber-50/40 hover:border-amber-500 p-4 transition space-y-1.5"
+            >
+              <div className="text-sm font-extrabold text-amber-950 flex items-center gap-1.5">
+                <Home className="h-4 w-4 text-amber-600" />
+                <span>대지주 예시로 시작</span>
+              </div>
+              <p className="text-[11px] text-slate-600">
+                ✓ 인증 대지주 배지 자동 적용 · 내 땅 공동개발 제안 체험
+              </p>
+            </button>
+          </div>
+
+          {onGoToManagement && (
+            <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-500">
+              <span>정식 정보로 직접 가입·인증하려면?</span>
+              <button
+                type="button"
+                onClick={() => onGoToManagement('pro')}
+                className="font-extrabold text-amber-700 hover:underline"
+              >
+                기업용 관리 탭에서 가입·인증하기 →
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <>

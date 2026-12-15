@@ -98,6 +98,29 @@ export default function MemberVerificationCard({
     setErrorMsg(null);
   };
 
+  const handleQuickDemoJoin = (
+    demoType: Exclude<MemberVerificationType, 'none'>,
+    demoName: string,
+    demoContact: string,
+    demoDocNo: string
+  ) => {
+    setErrorMsg(null);
+    const demoAcc: MemberAccount = {
+      registered: true,
+      nameOrCompany: demoName,
+      contact: demoContact,
+      verificationType: demoType,
+      credentialDocNo: demoDocNo,
+      registeredAt: new Date().toISOString(),
+      verifiedAt: new Date().toISOString(),
+    };
+    saveMemberAccount(demoAcc);
+    setAccount(demoAcc);
+    onAccountChanged?.(demoAcc);
+    const badge = getMemberBadgeInfo(demoType);
+    setSuccessMsg(`체험용 예시 정보로 가입 및 [${badge.label}] 인증 과정이 완료되었습니다!`);
+  };
+
   const badgeInfo = account ? getMemberBadgeInfo(account.verificationType) : null;
 
   return (
@@ -138,7 +161,44 @@ export default function MemberVerificationCard({
       )}
 
       {!account ? (
-        <form onSubmit={handleRegister} className="space-y-3">
+        <div className="space-y-3">
+          {/* 상용화 전 1클릭 체험용 예시 가입 */}
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3 space-y-2">
+            <div className="text-[11px] font-extrabold text-amber-900">
+              ⚡ 체험용 예시 정보로 1초 만에 가입·인증 과정 보기
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  handleQuickDemoJoin('agent', '행복공인중개사 (예시)', '010-1234-5678', '11650-2025-00099')
+                }
+                className="rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-[11px] font-extrabold text-emerald-800 hover:bg-emerald-50 transition"
+              >
+                🤝 공인중개사 예시
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleQuickDemoJoin('developer', '(주)드림개발 (예시)', '02-555-1234', '123-81-45678')
+                }
+                className="rounded-xl border border-indigo-300 bg-white px-3 py-1.5 text-[11px] font-extrabold text-indigo-800 hover:bg-indigo-50 transition"
+              >
+                🏢 개발사 예시
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleQuickDemoJoin('landowner', '김대지주 (예시)', '010-9876-5432', '1101-2025-004321')
+                }
+                className="rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-extrabold text-amber-900 hover:bg-amber-50 transition"
+              >
+                🏠 대지주 예시
+              </button>
+            </div>
+          </div>
+
+          <form onSubmit={handleRegister} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <input
               type="text"
@@ -160,9 +220,10 @@ export default function MemberVerificationCard({
             className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-amber-600 transition shadow-sm"
           >
             <UserPlus className="h-4 w-4" />
-            <span>회원 가입하고 공동개발 이용 시작하기</span>
+            <span>직접 입력해서 가입하기</span>
           </button>
         </form>
+        </div>
       ) : (
         <div className="space-y-3">
           <div className="rounded-2xl border border-slate-200 bg-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
