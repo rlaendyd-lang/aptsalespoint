@@ -1238,21 +1238,24 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
                       type="checkbox"
                       checked={hasCreditLoanOver1Eok}
                       onChange={(e) => setHasCreditLoanOver1Eok(e.target.checked)}
-                      className="h-4 w-4 accent-emerald-600"
+                      className={`h-4 w-4 ${isPersonal ? 'accent-sky-600' : 'accent-emerald-600'}`}
                     />
                     <span className="font-semibold text-slate-800">
                       신용대출 잔액 1억 원 초과 (스트레스 가산 +0.6%p 추가 적용)
                     </span>
                   </label>
-                  <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 space-y-1">
+                  <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 space-y-1.5">
                     <div className="flex items-center justify-between font-extrabold text-sky-950">
-                      <span>내 연봉 기준 예상 최대 대출 한도</span>
+                      <span>내 연봉 기준 예상 최대 대출 한도 (DSR)</span>
                       <span className="text-sm tabular-nums text-sky-700">
                         {Math.floor(maxLoanManwon / 10000)}억 {(maxLoanManwon % 10000).toLocaleString('ko-KR')}만 원
                       </span>
                     </div>
                     <p className="text-[11px] text-sky-800 tabular-nums">
-                      심사금리 연 {appliedRate.toFixed(2)}% ({isMetro ? '수도권 +1.5%p' : '지방 +0.75%p'} 적용) · 기준 84㎡({(target84 / 10000).toFixed(1)}억) 대비 대출 커버율 약 {ltvRatio}%
+                      심사금리 연 {appliedRate.toFixed(2)}% ({isMetro ? '수도권 +1.5%p' : '지방 +0.75%p'}) · 국토부 기준 {(target84 / 10000).toFixed(1)}억 (은행 담보예상 93% 약 {((target84 * 0.93) / 10000).toFixed(1)}억) 대비 {ltvRatio}%
+                    </p>
+                    <p className="text-[10px] text-slate-600">
+                      ※ MCI/MCG 보증 미가입 시 지역별 방 공제({/서울/.test(data.region) ? '5,500만' : isMetro ? '4,800만' : '2,500~2,800만'}원) 차감, 실제 창구 심사 시 KB시세(일반/하위평균) 확인 필요
                     </p>
                   </div>
                 </div>

@@ -39,6 +39,7 @@ export default function PersonalBudgetLoanCard({
   const [isSpecialBenefit, setIsSpecialBenefit] = useState(true);
   const [interestRate, setInterestRate] = useState(3.8);
   const [rateTypeUi, setRateTypeUi] = useState<'variable' | 'mixed' | 'fixed'>('variable');
+  const [deductRoomDeposit, setDeductRoomDeposit] = useState(false); // 방 공제(소액임차보증금) 차감 여부
   const [showDsrDetail, setShowDsrDetail] = useState(false);
 
   const nearbyMedian84 =
@@ -47,7 +48,23 @@ export default function PersonalBudgetLoanCard({
     data.priceBenchmark?.nearbyOldAvg84 ||
     data.priceBenchmark?.defaultTargetPrice84 ||
     50000;
+  // 은행 주담대 실무상 실거래가 대비 보수적 담보인정 추정가 (93%, KB시세·한국부동산원 하위/일반평균 근사치)
+  const bankAppraisedPrice = Math.round(nearbyMedian84 * 0.93);
   const realJeonseRatio = data.officialData?.jeonseRatioPercent;
+
+  // 지역별 주택임대차보호법 최우선변제금 (방 공제) 자동 산정 (만 원)
+  const roomDeductionManwon = useMemo(() => {
+    const r = data.region || '';
+    if (/서울/.test(r)) return 5500;
+    if (/수원|성남|안양|부천|광명|과천|의왕|군포|시흥|인천|하남|용인|화성|고양|남양주|세종/.test(r)) {
+      return 4800;
+    }
+    if (/부산|대구|광주|대전|울산/.test(r)) return 2800;
+    return 2500;
+  }, [data.region]);
+
+  // 강남3구·용산구 규제지역 자동 판별 (LTV 50%)
+  const isRegulatedSpeculationZone = /서울.*(강남|서초|송파|용산)/.test(data.region || '');
 
   const calc = useMemo(() => {
     // 9억 초과 고가 주택은 생애최초·신혼 특례 LTV 80% 및 금리 우대 자동 제외
@@ -71,7 +88,10 @@ export default function PersonalBudgetLoanCard({
     const nominalFactor = (1 - Math.pow(1 + nominalMonthlyRate, -months)) / nominalMonthlyRate;
 
     const dsrLoanLimit = Math.round(maxMonthlyPayment * dsrFactor);
-    const ltvLimit = Math.round(nearbyMedian84 * (specialEligible ? 0.8 : 0.7));
+    const ltvRate = specialEligible ? 0.8 : isRegulatedSpeculationZone ? 0.5 : 0.7;
+    const grossLtvLimit = Math.round(bankAppraisedPrice * ltvRate);
+    const appliedRoomDeduction = deductRoomDeposit ? roomDeductionManwon : 0;
+    const ltvLimit = Math.max(0, grossLtvLimit - appliedRoomDeduction);
     const maxLoan = Math.min(dsrLoanLimit, ltvLimit);
     const totalPower = cashManwon + maxLoan;
 
@@ -136,6 +156,8 @@ export default function PersonalBudgetLoanCard({
     return {
       effectiveRate,
       specialEligible,
+      ltvRate,
+      appliedRoomDeduction,
       dsrProfile,
       dsrLoanLimit,
       ltvLimit,
@@ -151,6 +173,10 @@ export default function PersonalBudgetLoanCard({
     interestRate,
     isSpecialBenefit,
     nearbyMedian84,
+    bankAppraisedPrice,
+    deductRoomDeposit,
+    roomDeductionManwon,
+    isRegulatedSpeculationZone,
     assetType,
     transactionType,
     realJeonseRatio,
@@ -174,7 +200,7 @@ export default function PersonalBudgetLoanCard({
               내 연봉 · 현금 기준 대출 & 구매력 계산기
             </h3>
             <p className="text-[11px] text-slate-500">
-              이 동네 84㎡ 기준 시세 약 {formatMoney(nearbyMedian84)}원 대비 바로 계산합니다
+              국토부 실거래가와 은행 담보 인정 예상가를 함께 비교해 실제 가능한 대출을 계산합니다
             </p>
           </div>
         </div>
@@ -213,8 +239,51 @@ export default function PersonalBudgetLoanCard({
                 : 'border-slate-200 bg-slate-50 text-slate-600'
             }`}
           >
-            {isSpecialBenefit ? '✓ 특례(≤9억)' : '일반 주담대'}
+            {isSpecialBenefit ? '✓ 생애최초·특례(80%)' : isRegulatedSpeculationZone ? '일반·규제지역(50%)' : '일반 무주택(70%)'}
           </button>
+
+          <button
+            type="button"
+            onClick={() => setDeductRoomDeposit((prev) => !prev)}
+            title="은행 보증보험(MCI/MCG)에 가입하지 않으면 지역별 세입자 최우선변제금(방 공제)만큼 대출 한도가 줄어듭니다"
+            className={`rounded-full border px-3 py-1 text-[11px] font-extrabold transition ${
+              deductRoomDeposit
+                ? 'border-amber-500 bg-amber-500 text-white'
+                : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-sky-300'
+            }`}
+          >
+            {deductRoomDeposit
+              ? `✓ 방 공제 -${formatMoney(roomDeductionManwon)}`
+              : '방 공제 미차감 (보증보험)'}
+          </button>
+        </div>
+      </div>
+
+      {/* 국토부 실거래 vs 은행 담보인정 예상가 병행 비교표 (초보자 직관 설명) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-2xl border border-sky-100 bg-sky-50/40 p-3">
+        <div className="rounded-xl bg-white border border-slate-200/80 px-3 py-2 flex items-center justify-between gap-2">
+          <div>
+            <span className="block text-[11px] font-extrabold text-slate-700">
+              국토부 실거래 평균
+            </span>
+            <span className="block text-[10px] text-slate-500">최근 실제 거래된 가격</span>
+          </div>
+          <span className="text-sm font-black text-slate-900 tabular-nums">
+            약 {formatMoney(nearbyMedian84)}원
+          </span>
+        </div>
+        <div className="rounded-xl bg-white border border-sky-200 px-3 py-2 flex items-center justify-between gap-2">
+          <div>
+            <span className="block text-[11px] font-extrabold text-sky-800">
+              은행 담보 인정 예상가 (93%)
+            </span>
+            <span className="block text-[10px] text-slate-500">
+              은행은 안전하게 조금 낮춰 계산해요 (LTV {Math.round(calc.ltvRate * 100)}%)
+            </span>
+          </div>
+          <span className="text-sm font-black text-sky-700 tabular-nums">
+            약 {formatMoney(bankAppraisedPrice)}원
+          </span>
         </div>
       </div>
 
@@ -328,11 +397,15 @@ export default function PersonalBudgetLoanCard({
         {showDsrDetail && (
           <div className="rounded-xl border border-sky-100 bg-sky-50/50 px-3 py-2 text-[11px] text-slate-600 space-y-0.5">
             <p>
-              • {calc.dsrProfile.summaryNote} · DSR 한도 {formatMoney(calc.dsrLoanLimit)}원 / LTV 한도{' '}
-              {formatMoney(calc.ltvLimit)}원 중 낮은 금액 적용
+              • {calc.dsrProfile.summaryNote} · 연봉 한도(DSR) {formatMoney(calc.dsrLoanLimit)}원 / 집값 한도(LTV{' '}
+              {Math.round(calc.ltvRate * 100)}%
+              {calc.appliedRoomDeduction > 0
+                ? ` - 방 공제 ${formatMoney(calc.appliedRoomDeduction)}`
+                : ''}
+              ) {formatMoney(calc.ltvLimit)}원 중 적은 금액 적용
             </p>
             <p>
-              • 금리 ±0.5%p 변동 시 한도 및 월 상환액이 약 5~8% 달라질 수 있습니다.
+              • 실제 은행 창구에서는 <strong>KB부동산 시세(일반/하위평균)</strong>를 기준으로 심사하므로 약간의 차이가 날 수 있습니다.
               {isSpecialBenefit && !calc.specialEligible
                 ? ' (시세 9억 초과로 특례 LTV 80% 미적용)'
                 : ''}
