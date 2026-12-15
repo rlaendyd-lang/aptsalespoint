@@ -331,7 +331,7 @@ export default function PersonalAiSearchBar({
               key={`${tag}-${idx}`}
               className="inline-flex items-center rounded-full bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800"
             >
-              {tag}
+              {tag.replace(/\s*\((apt|officetel|villa|commercial|house|land|presale|purchase|rent)\)/gi, '')}
             </span>
           ))}
         </div>

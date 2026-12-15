@@ -237,8 +237,8 @@ export default function PartnerWorkspace({
     setMemberLoaded(true);
     if (loadedMember) {
       setAuthorAlias(loadedMember.nameOrCompany);
-      setDeveloperSignatureInput(loadedMember.nameOrCompany);
       if (loadedMember.verificationType === 'developer') {
+        setDeveloperSignatureInput(loadedMember.nameOrCompany);
         setMainTab('seek');
       }
     }
@@ -628,7 +628,7 @@ export default function PartnerWorkspace({
 
       const regionParts = regionName.trim().split(' ');
       const shortRegion =
-        regionParts.length >= 3 ? regionParts.slice(0, 3).join(' ') : regionParts.slice(0, 2).join(' ') || regionName;
+        regionParts.length >= 4 ? regionParts.slice(0, 4).join(' ') : regionName.trim();
       const autoThemes: DealThemeTag[] = [];
       if (metrics.committedAreaPercent >= 75) autoThemes.push('high_consent');
       if (proposerRole === 'landowner') autoThemes.push('joint_dev');
@@ -1097,7 +1097,7 @@ export default function PartnerWorkspace({
                     <div className="text-xs sm:text-base font-extrabold text-slate-900">
                       개발할 부지 찾기
                     </div>
-                    <div className="text-[10px] sm:text-xs font-semibold text-slate-500">
+                    <div className="text-[10px] sm:text-xs font-semibold text-slate-500 whitespace-nowrap">
                       시행사 · 개발사
                     </div>
                   </div>
@@ -1319,7 +1319,7 @@ export default function PartnerWorkspace({
                           <span>⏳ 국토부·VWorld·국가계획 DB 점수 조회 중...</span>
                         ) : dbAnalysisData ? (
                           <span>
-                            ✓ DB 실측 점수 연동됨: {landInsightScore}점 ({landInsightGrade})
+                            ✓ DB 실측 점수 연동됨: {landInsightScore}점 · {landInsightGrade}
                           </span>
                         ) : (
                           <span>기본 추정 점수: {landInsightScore}점 (실데이터 조회 버튼으로 DB 연동)</span>
@@ -2105,7 +2105,7 @@ export default function PartnerWorkspace({
 
                               <details className="rounded-xl bg-white border border-indigo-100 px-2.5 py-2">
                                 <summary className="cursor-pointer text-[11px] font-extrabold text-indigo-700">
-                                  상세 필지 보기 ({displayParcels.length}건) ▾
+                                  상세 필지 보기 ({displayParcels.length}건)
                                 </summary>
                                 <div className="space-y-1 mt-2">
                                   {displayParcels.map((p) => (
@@ -2302,7 +2302,7 @@ export default function PartnerWorkspace({
                 onClick={handleConfirmNcndaAndDecrypt}
                 className="flex-1 min-h-[44px] rounded-xl bg-indigo-600 py-2.5 text-xs font-extrabold text-white hover:bg-indigo-700 disabled:opacity-40 transition"
               >
-                {DEAL_UNLOCK_COST_CREDITS}크레딧 차감 · 지번 보기
+                {DEAL_UNLOCK_COST_CREDITS} 크레딧 차감 · 지번 보기
               </button>
             </div>
           </div>

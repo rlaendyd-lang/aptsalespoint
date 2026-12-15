@@ -430,8 +430,11 @@ async function searchNearbyFacilities(
     { query: '레미콘', category: '기피시설' },
   ];
 
-  // 기피시설 오탐지 방지용 일반 사무소·상호 노이즈 및 지하화/친환경 완화 키워드
-  const NOISE_COMPANY_REGEX = /(주식회사|㈜|엔지니어링|컨설팅|운반|수집|대리점|빌딩|사무소|상사)/;
+  // 일반 상업·광고·스팸 상호 및 교통/기피시설 오탐 방지 필터
+  const GLOBAL_SPAM_NOISE_REGEX =
+    /(공인중개사|부동산|중개사무소|가변전광판|전광판|미정차|유품정리|고독사|쓰레기집|상담전화|가정생활이사|출장청소|특수청소|상조|꽃배달)/;
+  const NOISE_COMPANY_REGEX =
+    /(주식회사|㈜|엔지니어링|컨설팅|운반|수집|대리점|빌딩|사무소|상사|용역|철거|청소|상담|센터|마트|편의점|약국|식당|카페)/;
   const MITIGATED_FACILITY_REGEX = /(물재생센터|자원회수|지하|옥내|마루공원|친환경|수목장)/;
 
   const bboxSize = 0.025; // 약 반경 2.5km 내외
@@ -481,7 +484,13 @@ async function searchNearbyFacilities(
             const py = Number(item.point?.y);
             if (!item.title || !Number.isFinite(px) || !Number.isFinite(py)) return null;
             const cleanName = item.title.replace(/<[^>]+>/g, '').trim();
-            if (category === '기피시설' && NOISE_COMPANY_REGEX.test(cleanName)) {
+            if (GLOBAL_SPAM_NOISE_REGEX.test(cleanName)) {
+              return null;
+            }
+            if (query === '역' && !/(역(\s|$|\(|\d|출구|광장|선|호|환승)|역사$)/.test(cleanName)) {
+              return null;
+            }
+            if (category === '기피시설' && (NOISE_COMPANY_REGEX.test(cleanName) || cleanName.length > 24)) {
               return null;
             }
             return {

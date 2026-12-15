@@ -197,14 +197,19 @@ export default function ScoreOverviewCard({
   const pType = data.propertyType || 'apt_large';
   const courtWarnLimit =
     pType === 'villa' || pType === 'officetel' ? 75 : isMetroCapital ? 80 : 68;
+  const hasStrongCourtSupport = typeof courtRate === 'number' && courtRate >= 85;
   const auctionRisk: { tone: 'emerald' | 'amber' | 'rose' | 'slate'; text: string } =
     !hasLiveOnbid && typeof courtRate !== 'number'
       ? { tone: 'slate', text: '미조회' }
-      : (hasLiveOnbid &&
-          onbid &&
-          (onbid.avgMinBidRatePercent < 70 || onbid.avgFailedCount >= 3)) ||
-        (typeof courtRate === 'number' && courtRate > 0 && courtRate < courtWarnLimit)
+      : typeof courtRate === 'number' && courtRate > 0 && courtRate < courtWarnLimit
       ? { tone: 'rose', text: '경매가 하락 주의' }
+      : !hasStrongCourtSupport &&
+        hasLiveOnbid &&
+        onbid &&
+        (onbid.avgMinBidRatePercent < 70 || onbid.avgFailedCount >= 3)
+      ? { tone: 'rose', text: '공매 유찰 주의' }
+      : hasStrongCourtSupport
+      ? { tone: 'emerald', text: '하방 지지' }
       : (hasLiveOnbid && onbid && onbid.avgMinBidRatePercent < 88) ||
         (typeof courtRate === 'number' && courtRate < 85)
       ? { tone: 'amber', text: '입찰가 유의' }

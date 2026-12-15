@@ -1099,6 +1099,7 @@ export default function HomePage() {
             }}
             onAnalyzeDealRegion={(region, exactAddress) => {
               handleSelectUserMode('pro');
+              setActiveChapter(4);
               handleSearch(region, false, exactAddress);
             }}
           />
@@ -1575,6 +1576,7 @@ export default function HomePage() {
                 }}
                 onRecordTodaySnapshot={handleRecordTodaySnapshot}
                 onGoToPartnerMode={() => handleSelectUserMode('partner')}
+                userMode={userMode}
                 onOpenReport={() => setIsReportOpen(true)}
                 onOpenRecommend={() => setIsRecommendOpen(true)}
               />

@@ -338,32 +338,48 @@ export function resolveLawdCodeFromAll(region: string): { code: string; label: s
   const clean = region.trim();
   if (!clean) return null;
 
-  // 1순위: 시·도 별칭과 시·군·구 키워드가 모두 일치하는 항목
+  const ambiguous = new Set(['중구', '서구', '동구', '남구', '북구', '강서구', '고성']);
+
+  let bestItem: { code: string; label: string; score: number } | null = null;
+
   for (const item of ALL_LAWD_CODES) {
     const hasSido = item.sidoAliases.some((alias) => clean.includes(alias));
-    if (hasSido && item.keywords.some((kw) => clean.includes(kw))) {
-      return { code: item.code, label: item.label };
+    const labelTokens = item.label.split(' ').filter((t) => t.length >= 2);
+    let score = 0;
+
+    // 1) 공식 라벨의 시·군·구 토큰 직접 일치 (예: '성남시', '분당구', '수원시', '장안구')
+    for (const token of labelTokens) {
+      if (clean.includes(token)) {
+        if (token.endsWith('구') && !ambiguous.has(token)) {
+          score += 120;
+        } else if (token.endsWith('구')) {
+          score += hasSido ? 120 : 30;
+        } else if (token.endsWith('시') || token.endsWith('군')) {
+          score += 80;
+        } else {
+          score += 20;
+        }
+      }
+    }
+
+    // 2) 키워드 일치 점수 (시·군·구급 키워드 vs 읍면동급 키워드 구분)
+    for (const kw of item.keywords) {
+      if (!clean.includes(kw)) continue;
+      if (ambiguous.has(kw) && !hasSido) continue;
+      if (kw.endsWith('구') || kw.endsWith('시') || kw.endsWith('군')) {
+        score += 40 + kw.length;
+      } else {
+        score += 8 + kw.length;
+      }
+    }
+
+    if (score === 0) continue;
+    if (hasSido) score += 25;
+
+    if (!bestItem || score > bestItem.score) {
+      bestItem = { code: item.code, label: item.label, score };
     }
   }
 
-  // 2순위: 동명이인 가능성이 낮은 고유 시/군 키워드 단독 매칭 (예: '안성시 원곡면', '아산시 탕정면')
-  for (const item of ALL_LAWD_CODES) {
-    // '중구', '서구', '동구', '남구', '북구', '강서구', '고성' 등 전국 중복 명칭은 시·도 없이 단독 매칭 제외
-    const ambiguous = ['중구', '서구', '동구', '남구', '북구', '강서구', '고성'];
-    const matched = item.keywords.find(
-      (kw) => clean.includes(kw) && !ambiguous.includes(kw)
-    );
-    if (matched) {
-      return { code: item.code, label: item.label };
-    }
-  }
-
-  // 3순위: fallback
-  for (const item of ALL_LAWD_CODES) {
-    if (item.keywords.some((kw) => clean.includes(kw))) {
-      return { code: item.code, label: item.label };
-    }
-  }
-
-  return null;
+  return bestItem ? { code: bestItem.code, label: bestItem.label } : null;
 }
