@@ -39,6 +39,7 @@ import {
   decryptSensitiveDealVault,
   encryptSensitiveDealVault,
 } from '@/lib/partnerCrypto';
+import { decryptPayload } from '@/lib/payloadCipher';
 import {
   type AssemblyParcelItem,
   type AttachedMaterialItem,
@@ -317,7 +318,8 @@ export default function PartnerWorkspace({
           propertyType: mapPartnerCategoryToPropertyType(cat),
         }),
       });
-      const json = (await res.json()) as RegionAnalysisResult & { error?: string };
+      const rawJson = (await res.json()) as unknown;
+      const json = decryptPayload<RegionAnalysisResult & { error?: string }>(rawJson);
       if (!res.ok || !json?.scores) {
         setDbFetchError(json?.error || 'DB 점수 조회 중 일시적인 오류가 발생했습니다.');
         return;
@@ -2242,8 +2244,8 @@ export default function PartnerWorkspace({
 
             <div className="rounded-2xl bg-indigo-50/60 border border-indigo-100 p-3.5 text-xs text-slate-700 space-y-2 leading-relaxed">
               <p>
-                <strong>대상 부지:</strong> {ncndaTargetDeal.maskedRegionLabel} (
-                {ncndaTargetDeal.approxScaleLabel || ncndaTargetDeal.maskedParcelSummary})
+                <strong>대상 부지:</strong> {ncndaTargetDeal.maskedRegionLabel} ·{' '}
+                {ncndaTargetDeal.approxScaleLabel || ncndaTargetDeal.maskedParcelSummary}
               </p>
               <p>1. 열람한 상세 지번 정보를 외부에 무단 유출하지 않습니다.</p>
               <p>
