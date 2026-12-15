@@ -265,7 +265,7 @@ ${excludeRegionsBlock}
 
 ${histBenchmarks}
 
-${getCurrentPolicyPromptBlock()}
+${getCurrentPolicyPromptBlock(areaScope)}
 
 Google Search와 위 [실제 청약홈 2020~2026 과거 이력 데이터]를 바탕으로, "${areaScope}" 내에서 개인 실거주자·내집마련 수요자에게 현재 가격·생활·학군 대비 가성비가 좋거나 향후 5~10년 교통·정비·생활인프라 개선으로 살기 좋아질 **유망 주거 동네 8곳**을 추천하세요.
 
@@ -290,7 +290,7 @@ ${excludeRegionsBlock}
 
 ${histBenchmarks}
 
-${getCurrentPolicyPromptBlock()}
+${getCurrentPolicyPromptBlock(areaScope)}
 
 Google Search와 위 [실제 청약홈 2020~2026 과거 이력 데이터]를 바탕으로, "${propMeta.label}" 관점에서 지금은 저평가 상태(현재 점수 45~68점 수준)이지만 향후 5년~10년 뒤 확실한 입지 개선과 도약 가능성이 검증된 **순수 미개발 가용지(기개발·타인 개발예정·개발불가 구역 제외)** 후보지 8곳을 엄선해 추천하세요.
 
@@ -366,7 +366,10 @@ ${scaleInstruction}`;
         const histAdj = histRecord ? getHistoricalScoreAdjustment(histRecord) : null;
         const [official, vworld, onbid] = await Promise.all([
           fetchOfficialPublicData(site.region, false, propertyType),
-          fetchVWorldLandSnapshot(site.region, site.representativeLot).catch(() => null),
+          Promise.race([
+            fetchVWorldLandSnapshot(site.region, site.representativeLot).catch(() => null),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000)),
+          ]),
           fetchOnbidAuctionBenchmark(site.region).catch(() => null),
         ]);
         const futureIndicators = await fetchFutureLeadingIndicators(

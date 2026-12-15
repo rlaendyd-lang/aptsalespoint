@@ -330,8 +330,11 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
           } else {
             confirmedPositiveCount += 1;
           }
-          if (vworld.urbanPlanSummary && vworld.urbanPlanSummary.highlights.length > 0) {
-            futureDelta += 2;
+          if (
+            vworld.urbanPlanSummary &&
+            vworld.urbanPlanSummary.districtUnitPlanCount > 0
+          ) {
+            futureDelta += 1;
             confirmedPositiveCount += 1;
           }
           const infraEval =
@@ -409,9 +412,8 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
 
         const baseCurrent = Number.isFinite(item.estimatedScore) ? item.estimatedScore : 70;
         const calibratedCurrent = Math.max(52, Math.min(89, Math.round(baseCurrent + dataDelta)));
-        const rawFuture5Y = Math.max(
-          calibratedCurrent,
-          Math.round((Number.isFinite(item.futureScore5Y) ? item.futureScore5Y : calibratedCurrent + 4) + futureDelta)
+        const rawFuture5Y = Math.round(
+          Number.isFinite(item.futureScore5Y) ? item.futureScore5Y : calibratedCurrent + 4
         );
         const calibratedFutures = calibrateRealisticFutureScores({
           currentScore: calibratedCurrent,
@@ -419,7 +421,7 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
           rawFuture10Y: rawFuture5Y + 4,
           confirmedPositiveCount,
           hasNegativeWarning,
-          netMeasuredDelta: dataDelta + futureDelta,
+          netMeasuredDelta: futureDelta,
         });
 
         // 국토부 실거래 시세가 있으면 참고 문구에 병기 (아파트 84㎡ + 비아파트 토지/상가 평당가)
@@ -449,7 +451,7 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
           dataEvidence:
             dataEvidence.length > 0
               ? dataEvidence
-              : ['행정구역 기본 입지·시세 프로파일 확인 완료'],
+              : ['공공데이터 미연동 (AI 검색 기반 참고 점수)'],
           verifiedCount,
         };
       })

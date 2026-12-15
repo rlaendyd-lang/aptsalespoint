@@ -583,15 +583,33 @@ export async function fetchOfficialPublicData(
   const targetEmd = extractTargetEmd(region);
 
   if (!includeTenYearHistory) {
+    const prevYearYmd = `${baseYear - 1}${monthStr}`;
+    const [latestInitial, prevYearStat, jeonseAvg84] = await Promise.all([
+      fetchSingleMonthTradeAvg(
+        encodedKey,
+        lawd.code,
+        dealYmd,
+        propertyType,
+        targetEmd,
+        120,
+        2400
+      ),
+      fetchSingleMonthTradeAvg(
+        encodedKey,
+        lawd.code,
+        prevYearYmd,
+        propertyType,
+        targetEmd,
+        120,
+        2200
+      ).catch(() => null),
+      fetchSingleMonthJeonseAvg(encodedKey, lawd.code, dealYmd, propertyType).catch(
+        () => null
+      ),
+    ]);
+
     let usedDealYmd = dealYmd;
-    let latest = await fetchSingleMonthTradeAvg(
-      encodedKey,
-      lawd.code,
-      dealYmd,
-      propertyType,
-      targetEmd,
-      120
-    );
+    let latest = latestInitial;
     if (!latest) {
       const prev2Month = new Date(now.getFullYear(), now.getMonth() - 2, 1);
       const fallbackYmd = `${prev2Month.getFullYear()}${String(
@@ -603,19 +621,40 @@ export async function fetchOfficialPublicData(
         fallbackYmd,
         propertyType,
         targetEmd,
-        120
+        120,
+        2200
       );
       if (latest) usedDealYmd = fallbackYmd;
     }
     if (!latest) return null;
+
+    const jeonseRatioPercent =
+      propertyType !== 'land' &&
+      propertyType !== 'factory_warehouse' &&
+      propertyType !== 'data_center' &&
+      propertyType !== 'commercial' &&
+      latest.avg84 &&
+      jeonseAvg84 &&
+      latest.avg84 > 0
+        ? Number(((jeonseAvg84 / latest.avg84) * 100).toFixed(1))
+        : null;
+
+    const tradeVolumeChangePercent =
+      prevYearStat && prevYearStat.count > 0
+        ? Number((((latest.count - prevYearStat.count) / prevYearStat.count) * 100).toFixed(1))
+        : null;
+
     return {
       lawdCd: lawd.code,
       dealYmd: usedDealYmd,
       aptTradeAvg84: latest.avg84,
       aptTradeCount: latest.count,
+      aptJeonseAvg84: jeonseAvg84,
       landAvgPerPyeongManwon: latest.landPerPyeong,
       landRawAvgPerPyeongManwon: latest.landRawPerPyeong ?? null,
       landFilterNote: latest.landFilterNote ?? null,
+      jeonseRatioPercent,
+      tradeVolumeChangePercent,
       aging20PlusRatioPercent: latest.aging20PlusRatioPercent,
       sourceLabel: `국토교통부 ${endpointInfo.label} API (${lawd.label} · ${usedDealYmd})`,
     };
