@@ -18,6 +18,7 @@ import {
   SCORE_WEIGHT_STANDARD,
 } from '@/lib/scoringStandards';
 import { fetchVWorldLandSnapshot } from '@/lib/vworldApi';
+import { getCachedRegionAnalysis, normalizeRegionKey } from '@/lib/cache';
 import { PersonalAssetType, TransactionType } from '@/types/analysis';
 
 export const preferredRegion = 'icn1';
@@ -70,8 +71,6 @@ const PERSONAL_AI_SCHEMA = {
           'region',
           'assetType',
           'transactionType',
-          'estimatedScore',
-          'futureScore5Y',
           'priceRange',
           'matchBadges',
           'reason',
@@ -92,14 +91,6 @@ const PERSONAL_AI_SCHEMA = {
             type: 'string',
             enum: ['presale', 'purchase', 'rent'],
             description: '조건에 가장 적합한 거래 방식 (분양/매매/전월세)',
-          },
-          estimatedScore: {
-            type: 'number',
-            description: '현재 시점 입지·생활·가격 대비 보수적 예상 점수 (55~85점대)',
-          },
-          futureScore5Y: {
-            type: 'number',
-            description: '5년 뒤 교통·정비·수급 반영 보수적 예상 점수 (62~88점대)',
           },
           priceRange: {
             type: 'string',
@@ -182,7 +173,7 @@ export async function POST(req: NextRequest) {
       .filter(Boolean)
       .join(' / ');
 
-    const prompt = `당신은 대한민국 실수요자·일반 개인을 위한 부동산 AI 맞춤 추천 전문가입니다.
+    const prompt = `당신은 대한민국 실수요자·일반 개인의 조건 키워드를 추출해 적합한 행정구역(동네)만 찾아주는 검색 도우미입니다.
 ${historyBlock}
 
 [이번 사용자 요청]
@@ -190,15 +181,14 @@ ${historyBlock}
 
 ${userContextBlock ? `[사용자 기본 참고 정보] ${userContextBlock}` : ''}
 
-위 조건(가족 구성원 수, 필요한 방/평형, 예산, 희망 지역, 지하철역 접근성, 초·중·고 도보 통학권, 학원가, 아파트/빌라/오피스텔/상가/단독/토지 여부, 매매/전월세/분양 여부 등)을 꼼꼼히 해석하고,
-Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **조건에 가장 잘 맞는 대한민국 실제 행정구역(시·구·동 단위) 4곳**을 추천하세요.
+위 발화에서 조건 키워드(예: 가족 구성원, 예산, 희망 지역, 역세권, 초중고 도보권, 학원가, 아파트/빌라/오피스텔/상가/단독/토지, 매매/전월세/분양)만 추출하여 **조건에 가장 잘 맞는 대한민국 실제 행정구역(시·구·동 단위) 4곳**을 찾아주세요. (점수는 우리 DB 채점 엔진이 별도로 실측 계산하므로 점수 추론은 하지 마세요.)
 
 [필수 준수 사항]
-1. 이전 대화 히스토리가 있다면, 앞선 조건(예: 가족수, 지역, 역세권, 학군 등)을 절대 잊지 말고 이번 요청으로 추가·수정된 조건만 덧입혀 좁혀주세요.
-2. 사용자가 "아파트/빌라/오피스텔/상가/단독/토지" 중 특정 유형을 말하지 않았다면 주거 조건(예: 4~5인 가족, 초중고 학군)일 경우 'apt' 또는 예산에 따라 'villa'를 적절히 고르고, 상가·창업이면 'commercial', 수익형 원룸·투룸이면 'officetel'을 선택하세요.
-3. 거래 방식(presale/purchase/rent)도 발화에 맞게 선택하세요 (전세·월세 언급 시 'rent', 청약·분양 언급 시 'presale', 일반 매수·예산 언급 시 'purchase').
-4. region은 반드시 "서울특별시 노원구 중계동"처럼 시/도 + 시/군/구 + 읍/면/동의 정확한 행정구역명으로 적으세요. (바로 실데이터 API 검증 및 동네 분석에 연결됩니다)
-5. 현실에 맞지 않는 과장된 시세(예: 강남구 개포동을 5억으로 추천)는 절대 금지합니다. 예산이 빠듯하면 현실적으로 가능한 동네·평형·유형을 솔직하게 추천하세요.
+1. parsedCriteria에는 영문 코드(apt, purchase 등)를 절대 쓰지 말고 순수 한글 키워드만 담으세요.
+2. 이전 대화 히스토리가 있다면 앞선 조건을 유지하면서 이번 요청 조건을 더해 좁혀주세요.
+3. 사용자가 특정 유형을 말하지 않았다면 주거 조건일 경우 'apt' 또는 예산에 따라 'villa', 상가·창업이면 'commercial', 수익형 원룸·투룸이면 'officetel'을 고르세요.
+4. 거래 방식(presale/purchase/rent)도 발화에 맞게 선택하세요.
+5. region은 반드시 "서울특별시 노원구 중계동"처럼 시/도 + 시/군/구 + 읍/면/동의 정확한 행정구역명으로 적으세요.
 6. 모든 설명은 초보자도 바로 이해할 수 있는 쉬운 한국어 존댓말로 간결하게 작성하세요.`;
 
     const ai = new GoogleGenAI({ apiKey });
@@ -257,6 +247,12 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
           transactionType: rawItem.assetType === 'land' ? ('purchase' as const) : rawItem.transactionType,
         };
         const mappedPropertyType = getPersonalAssetMeta(item.assetType).mappedPropertyType;
+        const normalizedKey = normalizeRegionKey(item.region);
+        const cacheKey =
+          mappedPropertyType === 'apt_large'
+            ? normalizedKey
+            : `${mappedPropertyType}::${normalizedKey}`;
+        const cachedAnalysis = getCachedRegionAnalysis(cacheKey);
         const histRecord = findHistoricalRegionStats(item.region);
         const histAdj = histRecord ? getHistoricalScoreAdjustment(histRecord) : null;
         const pulse = getRegionalPulseForRegion(item.region);
@@ -449,19 +445,23 @@ Google Search로 최신 실거래·시세·교통·학군 현황을 확인해 **
         const cappedCurrentDelta = clampCurrentAdjustmentTotal(dataDelta);
         const cappedFutureDelta = clampFutureAdjustmentTotal(futureDelta);
 
-        const baseCurrent = Number.isFinite(item.estimatedScore) ? item.estimatedScore : 70;
-        const calibratedCurrent = Math.max(52, Math.min(89, Math.round(baseCurrent + cappedCurrentDelta)));
-        const rawFuture5Y = Math.round(
-          Number.isFinite(item.futureScore5Y) ? item.futureScore5Y : calibratedCurrent + 4
-        );
-        const calibratedFutures = calibrateRealisticFutureScores({
-          currentScore: calibratedCurrent,
-          rawFuture5Y,
-          rawFuture10Y: rawFuture5Y + 4,
-          confirmedPositiveCount,
-          hasNegativeWarning,
-          netMeasuredDelta: cappedFutureDelta,
-        });
+        // AI 점수 추론 배제: 본 분석 캐시가 있으면 동일 점수 그대로 사용, 없으면 중립 기준(72점) + DB 실측 가감만 반영
+        const calibratedCurrent = cachedAnalysis
+          ? cachedAnalysis.scores.totalScore
+          : Math.max(45, Math.min(92, Math.round(72 + cappedCurrentDelta)));
+        const calibratedFutures = cachedAnalysis
+          ? {
+              score5Y: cachedAnalysis.forecast5Y?.targetScore ?? calibratedCurrent,
+              score10Y: cachedAnalysis.forecast10Y?.targetScore ?? calibratedCurrent,
+            }
+          : calibrateRealisticFutureScores({
+              currentScore: calibratedCurrent,
+              rawFuture5Y: calibratedCurrent,
+              rawFuture10Y: calibratedCurrent,
+              confirmedPositiveCount,
+              hasNegativeWarning,
+              netMeasuredDelta: cappedFutureDelta,
+            });
 
         // 국토부 실거래 시세가 있으면 참고 문구에 병기 (아파트 84㎡ + 비아파트 토지/상가 평당가)
         let refinedPriceRange = item.priceRange;
