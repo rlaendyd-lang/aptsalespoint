@@ -620,9 +620,14 @@ ${scaleInstruction}`;
           supplyNote = `${site.supplyGapReason} [국토부 실거래 확정 84㎡ 평균 ${label} · ${official.aptTradeCount}건]`;
         }
 
+        const hasRegAlerts = Boolean(
+          vworld?.regulatoryAlerts && vworld.regulatoryAlerts.length > 0
+        );
         const verifiedCheck =
           vworld && vworld.landUseZones.length > 0
-            ? `브이월드 실조회 통과 (${vworld.landUseZones.slice(0, 2).join(', ')}) · 개발제한/상수원/군사 규제 없음 · ${site.developabilityCheck || '기개발·타인 개발예정 해당 없음'}`
+            ? hasRegAlerts
+              ? `브이월드 실조회 (${vworld.landUseZones.slice(0, 2).join(', ')}) · 주의 규제 감지 (${vworld.regulatoryAlerts.join(', ')}) · ${site.developabilityCheck || '세부 필지 규제 확인 필요'}`
+              : `브이월드 실조회 통과 (${vworld.landUseZones.slice(0, 2).join(', ')}) · 개발제한/상수원/군사 규제 없음 · ${site.developabilityCheck || '기개발·타인 개발예정 해당 없음'}`
             : site.developabilityCheck || '기개발·타인 개발예정·법령 개발불가 구역 제외 검증 완료';
 
         // 시골(읍·면·리) 여부 보정 및 더미 전화번호 필터링 (한글 단어 경계 + 0507/1588/16XX 지원)

@@ -77,11 +77,41 @@ export default function ScoreOverviewCard({
   const clampedScore = Math.min(100, Math.max(0, simulatedTotal));
   const strokeDashoffset = circumference - (clampedScore / 100) * circumference;
 
+  const scorePropertyType = data.propertyType || 'apt_large';
+  const isNonResidential = [
+    'commercial',
+    'factory_warehouse',
+    'data_center',
+    'land',
+  ].includes(scorePropertyType);
+
+  const locationLabel =
+    scorePropertyType === 'commercial'
+      ? '입지·상권·유동'
+      : scorePropertyType === 'factory_warehouse'
+      ? '입지·물류·IC'
+      : scorePropertyType === 'data_center'
+      ? '입지·전력·통신'
+      : scorePropertyType === 'land'
+      ? '입지·도로·규제'
+      : '입지·교통·학군';
+
+  const priceSupplyLabel =
+    scorePropertyType === 'commercial'
+      ? '분양가·임대수익'
+      : scorePropertyType === 'factory_warehouse'
+      ? '지가·물류수급'
+      : scorePropertyType === 'data_center'
+      ? '부지·인허가'
+      : scorePropertyType === 'land'
+      ? '공시지가·실거래'
+      : '분양가·공급물량';
+
   const categories = [
     {
       key: 'locationInfra',
-      label: '입지·교통·학군',
-      shortLabel: '입지',
+      label: locationLabel,
+      shortLabel: isNonResidential ? '입지/인프라' : '입지',
       rawScore: data.scores.locationInfra.score,
       rawMax: 30,
       weightedScore: weightedBreakdown.locationInfra.score,
@@ -95,8 +125,8 @@ export default function ScoreOverviewCard({
     },
     {
       key: 'priceSupply',
-      label: '분양가·공급물량',
-      shortLabel: '가격/공급',
+      label: priceSupplyLabel,
+      shortLabel: isNonResidential ? '가격/수급' : '가격/공급',
       rawScore: adjustedPriceSupplyScore,
       rawMax: 30,
       weightedScore: weightedBreakdown.priceSupply.score,

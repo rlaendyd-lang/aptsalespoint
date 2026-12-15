@@ -588,6 +588,14 @@ async function searchNearbyHighwayICs(
             const py = Number(item.point?.y);
             const cleanName = (item.title || '').replace(/<[^>]+>/g, '').trim();
             if (!cleanName || !Number.isFinite(px) || !Number.isFinite(py)) return null;
+            // 고유 지명 없이 '나들목', 'IC' 등 일반명사만 있는 항목은 지도 라벨 혼선 방지를 위해 제외
+            if (
+              /^(?:고속도로)?\s*(?:나들목|IC|TG|요금소|JC|분기점)(?:\s*\([^)]*\))?$/i.test(
+                cleanName
+              )
+            ) {
+              return null;
+            }
             if (IC_NOISE_REGEX.test(cleanName)) return null;
             // 명칭 끝이 IC/나들목/TG/JC이거나 카테고리/명칭에 고속도로가 포함된 실제 출입시설만 허용
             if (!IC_VALID_REGEX.test(cleanName) && !/고속도로/.test(cleanName)) return null;

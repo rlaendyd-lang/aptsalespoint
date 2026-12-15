@@ -540,19 +540,33 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
   );
 
   // 선택된 필지들이 있으면 합산 면적·폴리곤 사용, 없으면 기본 브이월드 폴리곤 사용
+  const buildableSelectedParcels = useMemo(
+    () => selectedParcelObjects.filter((p) => p.isDevelopable !== false),
+    [selectedParcelObjects]
+  );
+
+  const isAllNonBuildableSelection =
+    selectedParcelObjects.length > 0 && buildableSelectedParcels.length === 0;
+
+  const [nonBuildableNotice, setNonBuildableNotice] = useState<string | null>(null);
+
   const effectivePolygons = useMemo(() => {
+    if (buildableSelectedParcels.length > 0) {
+      return buildableSelectedParcels.map((p) => p.polygonMeters);
+    }
     if (selectedParcelObjects.length > 0) {
       return selectedParcelObjects.map((p) => p.polygonMeters);
     }
     return vworld?.parcelPolygonsMeters;
-  }, [selectedParcelObjects, vworld?.parcelPolygonsMeters]);
+  }, [buildableSelectedParcels, selectedParcelObjects, vworld?.parcelPolygonsMeters]);
 
   const effectiveAreaSqm = useMemo(() => {
     if (selectedParcelObjects.length > 0) {
-      return selectedParcelObjects.reduce((acc, p) => acc + p.areaSqm, 0);
+      // 도로·하천·구거 등 건축 불가 필지는 건립 면적 합산에서 제외
+      return buildableSelectedParcels.reduce((acc, p) => acc + p.areaSqm, 0);
     }
     return vworld?.parcelAreaSqm;
-  }, [selectedParcelObjects, vworld?.parcelAreaSqm]);
+  }, [buildableSelectedParcels, selectedParcelObjects.length, vworld?.parcelAreaSqm]);
 
   const sim = useMemo(
     () =>
@@ -599,6 +613,14 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
   );
 
   const handleToggleParcel = (pnu: string) => {
+    const target = nearbyParcels.find((p) => p.pnu === pnu);
+    if (target && target.isDevelopable === false && !selectedPnus.includes(pnu)) {
+      setNonBuildableNotice(
+        `${target.jibun} 필지는 도로·하천·구거 등 건축 불가 지목이므로 합필할 수 없습니다.`
+      );
+      return;
+    }
+    setNonBuildableNotice(null);
     setActiveBundleRank(null);
     setSelectedPnus((prev) => {
       if (prev.includes(pnu)) {
@@ -1149,40 +1171,72 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
           <span className="block text-[11px] text-slate-500">
-            {sim.estimatedHouseholds > 0 ? '예상 건립 세대수' : '예상 배치 주동'}
+            {isAllNonBuildableSelection
+              ? '건축 가능 여부'
+              : sim.estimatedHouseholds > 0
+              ? '예상 건립 세대수'
+              : '예상 배치 주동'}
           </span>
-          <span className="text-lg font-extrabold text-emerald-600 block mt-0.5">
-            {sim.estimatedHouseholds > 0
+          <span
+            className={`text-lg font-extrabold block mt-0.5 ${
+              isAllNonBuildableSelection ? 'text-rose-600' : 'text-emerald-600'
+            }`}
+          >
+            {isAllNonBuildableSelection
+              ? '0세대 (건축 불가)'
+              : sim.estimatedHouseholds > 0
               ? `약 ${sim.estimatedHouseholds.toLocaleString('ko-KR')}세대`
               : `${sim.buildings.length}개동`}
           </span>
           <span className="text-[10px] text-slate-500">
-            최고 약 {sim.estimatedFloors}층 규모
+            {isAllNonBuildableSelection
+              ? '도로·하천·구거 등 비개발 지목'
+              : `최고 약 ${sim.estimatedFloors}층 규모`}
           </span>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
           <span className="block text-[11px] text-slate-500">지상 최대 연면적</span>
           <span className="text-lg font-extrabold text-slate-900 block mt-0.5">
-            {sim.maxTotalFloorAreaPyeong.toLocaleString('ko-KR')}평
+            {isAllNonBuildableSelection
+              ? '0평'
+              : `${sim.maxTotalFloorAreaPyeong.toLocaleString('ko-KR')}평`}
           </span>
           <span className="text-[10px] text-slate-500">
-            건축면적 {Math.round(sim.maxBuildingAreaSqm / 3.3058).toLocaleString('ko-KR')}평
+            {isAllNonBuildableSelection
+              ? '건축면적 0평'
+              : `건축면적 ${Math.round(sim.maxBuildingAreaSqm / 3.3058).toLocaleString('ko-KR')}평`}
           </span>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
           <span className="block text-[11px] text-slate-500">법정 최소 주차</span>
           <span className="text-lg font-extrabold text-amber-700 block mt-0.5">
-            {sim.requiredParkingSpaces.toLocaleString('ko-KR')}대
+            {isAllNonBuildableSelection
+              ? '0대'
+              : `${sim.requiredParkingSpaces.toLocaleString('ko-KR')}대`}
           </span>
           <span className="text-[10px] text-slate-500">
-            {sim.estimatedHouseholds > 0
+            {isAllNonBuildableSelection
+              ? '건축 불가 필지 제외'
+              : sim.estimatedHouseholds > 0
               ? `세대당 ${parkingParam || getDefaultParkingParamByType(propertyType)}대 기준`
               : `${parkingParam || getDefaultParkingParamByType(propertyType)}㎡당 1대 기준`}
           </span>
         </div>
       </div>
+
+      {nonBuildableNotice && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700">
+          ⚠️ {nonBuildableNotice}
+        </div>
+      )}
+
+      {isAllNonBuildableSelection && (
+        <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-800">
+          🚫 현재 선택된 필지가 도로·하천·구거 등 건축 불가 지목이므로 세대수 및 개발 사업성을 산정할 수 없습니다. 주변 대지 필지를 선택해 주세요.
+        </div>
+      )}
 
       {/* 가설계 연동 예상 사업수지(수익성) 자동 계산기 */}
       <div className="rounded-2xl border border-amber-200 bg-slate-50 p-4 space-y-3">

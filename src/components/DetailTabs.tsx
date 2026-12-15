@@ -464,8 +464,14 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
             </div>
           </AccordionCard>
 
-          {/* 초등학교 신설·배정 및 학군 수용 진단 */}
-          {data.schoolCapacity && (
+          {/* 초등학교 신설·배정 및 학군 수용 진단 (주거·복합 유형 전용) */}
+          {data.schoolCapacity &&
+            ![
+              'commercial',
+              'factory_warehouse',
+              'data_center',
+              'land',
+            ].includes(data.propertyType || '') && (
             <AccordionCard
               title="초등학교 배정 · 신설 수용 진단"
               badge={data.schoolCapacity.status}

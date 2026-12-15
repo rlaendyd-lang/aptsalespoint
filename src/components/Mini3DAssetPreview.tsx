@@ -69,8 +69,8 @@ export default function Mini3DAssetPreview({
 
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 200);
-        camera.position.set(0, 2.2, 5.2);
-        camera.lookAt(0, 0.6, 0);
+        camera.position.set(0, 2.35, 5.9);
+        camera.lookAt(0, 0.45, 0);
 
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         renderer.setSize(w, h);
@@ -85,7 +85,7 @@ export default function Mini3DAssetPreview({
         controls.enablePan = false;
         controls.enableDamping = true;
         controls.dampingFactor = 0.08;
-        controls.target.set(0, 0.5, 0);
+        controls.target.set(0, 0.45, 0);
 
         const ambient = new THREE.AmbientLight(0xffffff, 1.05);
         scene.add(ambient);
@@ -128,14 +128,15 @@ export default function Mini3DAssetPreview({
             const box = new THREE.Box3().setFromObject(model);
             const size = box.getSize(new THREE.Vector3());
             const maxDim = Math.max(size.x, size.y, size.z, 0.1);
-            const scale = 2.6 / maxDim;
+            // 좁은 카드 높이(180px)에서도 상단 지붕이 잘리지 않도록 여유 스케일 적용
+            const scale = 1.95 / maxDim;
             model.scale.setScalar(scale);
 
             const scaledBox = new THREE.Box3().setFromObject(model);
             const center = scaledBox.getCenter(new THREE.Vector3());
             model.position.x -= center.x;
             model.position.z -= center.z;
-            model.position.y -= scaledBox.min.y + 0.15;
+            model.position.y -= scaledBox.min.y + 0.35;
 
             pivot = new THREE.Group();
             pivot.add(model);

@@ -36,12 +36,12 @@ export function calibrateRealisticFutureScores(
 ): FutureCalibrationResult {
   const cur = Math.min(92, Math.max(0, Math.round(input.currentScore)));
 
-  // 실측 선행지표 뒷받침 정도에 따른 5년 최대 상승폭 상한
-  let maxAllowed5YJump = 10; // 실측 근거가 부족할 때는 보수적으로 최대 +10점 제한
+  // 실측 선행지표 뒷받침 정도에 따른 5년 최대 상승폭 상한 (보수적 기준 유지)
+  let maxAllowed5YJump = 8; // 실측 근거가 부족할 때는 보수적으로 최대 +8점 제한
   if (input.confirmedPositiveCount >= 3) {
-    maxAllowed5YJump = 21; // 다수 실측 호재 동시 충족 특급 도약지
+    maxAllowed5YJump = 16; // 다수 실측 호재 동시 충족 특급 도약지
   } else if (input.confirmedPositiveCount >= 1) {
-    maxAllowed5YJump = 16; // 실측 호재 확인된 유망지
+    maxAllowed5YJump = 12; // 실측 호재 확인된 유망지
   }
 
   if (input.hasNegativeWarning) {
