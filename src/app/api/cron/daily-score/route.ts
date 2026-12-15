@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCachedRegionAnalysis, normalizeRegionKey, setCachedRegionAnalysis } from '@/lib/cache';
 import { syncLatestApplyhomeStats } from '@/lib/liveMarketCalibration';
+import { pingSupabaseKeepAlive } from '@/lib/supabaseStore';
 import { DEFAULT_PINNED_REGIONS } from '@/data/sampleRegions';
 
 /**
@@ -18,7 +19,10 @@ export async function GET(request: NextRequest) {
     : DEFAULT_PINNED_REGIONS;
 
   // 1. 청약홈 최신 데이터 증분 수집 & 통계·시장 온도 갱신
-  const liveStats = await syncLatestApplyhomeStats();
+  const [liveStats, supabaseKeepAlive] = await Promise.all([
+    syncLatestApplyhomeStats(),
+    pingSupabaseKeepAlive(),
+  ]);
 
   // 2. 관심 지역 일일 스냅샷 누적
   const processed: Array<{ region: string; status: string; score?: number }> = [];
@@ -48,6 +52,7 @@ export async function GET(request: NextRequest) {
       regionalPulseCount: Object.keys(liveStats.regionalPulse || {}).length,
     },
     snapshotCount: processed.length,
+    supabaseKeepAlive,
     processed,
   });
 }

@@ -239,3 +239,46 @@ export async function saveSystemConfigToDb<T>(
     return false;
   }
 }
+
+/**
+ * Supabase 무료 플랜 7일 미사용 자동 일시중지(Pause) 방지용 가벼운 Keep-Alive 핑
+ * - PostgREST 루트 및 테이블 조회 요청을 보내 DB 활동 기록을 갱신합니다.
+ */
+export async function pingSupabaseKeepAlive(): Promise<{
+  enabled: boolean;
+  ok: boolean;
+  status: number | null;
+}> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) {
+    return { enabled: false, ok: false, status: null };
+  }
+
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/`, {
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+      },
+      signal: AbortSignal.timeout(3000),
+      cache: 'no-store',
+    });
+
+    // 실제 테이블 쿼리도 1회 병행해 Postgres 활동 로그를 확실히 남김
+    await fetch(
+      `${cfg.url}/rest/v1/live_backtest_snapshots?select=id&limit=1`,
+      {
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+        signal: AbortSignal.timeout(3000),
+        cache: 'no-store',
+      }
+    ).catch(() => null);
+
+    return { enabled: true, ok: res.ok, status: res.status };
+  } catch {
+    return { enabled: true, ok: false, status: null };
+  }
+}
