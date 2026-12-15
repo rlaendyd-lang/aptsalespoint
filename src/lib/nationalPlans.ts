@@ -143,8 +143,38 @@ const NATIONAL_INDUSTRIAL_PLANS: PlanRule[] = [
   },
   {
     pattern: /울산/,
-    planName: '도심융합특구(KTX 울산역세권·테크노파크)',
-    note: '울산 도심융합특구(모빌리티·이차전지) 지정권역',
+    planName: '도심융합특구(KTX 울산역세권·테크노파크) · 이차전지 특화단지',
+    note: '울산 도심융합특구(모빌리티·이차전지) 및 국가첨단전략산업 이차전지 특화단지 지정권역',
+    futureBoost: 1,
+  },
+  {
+    pattern: /포항/,
+    planName: '국가첨단전략산업 특화단지(포항 이차전지·수소연료전지)',
+    note: '포항 영일만·블루밸리 이차전지 양극재 국가첨단전략산업 특화단지 권역',
+    futureBoost: 1,
+  },
+  {
+    pattern: /구미/,
+    planName: '국가첨단전략산업 특화단지(구미 반도체 소재·부품)',
+    note: '구미 국가산단 반도체 핵심 소재·부품 국가첨단전략산업 특화단지 권역',
+    futureBoost: 1,
+  },
+  {
+    pattern: /(군산|김제|부안|새만금)/,
+    planName: '새만금 기본계획 · 국가첨단전략산업 특화단지(이차전지)',
+    note: '새만금 국가산단 이차전지 특화단지 및 새만금 신항만·국제공항 개발 축',
+    futureBoost: 1,
+  },
+  {
+    pattern: /(인천.*송도|화순|원주)/,
+    planName: '국가첨단전략산업 특화단지(바이오 특화단지)',
+    note: '송도·화순·원주 바이오 의약품·디지털헬스케어 국가첨단전략산업 특화단지',
+    futureBoost: 1,
+  },
+  {
+    pattern: /(천안|아산)/,
+    planName: '국가첨단전략산업 특화단지(천안·아산 디스플레이)',
+    note: '천안·아산 차세대 디스플레이 국가첨단전략산업 특화단지 배후권역',
     futureBoost: 1,
   },
 ];
@@ -179,6 +209,18 @@ const RAIL_AND_HOUSING_PLANS: PlanRule[] = [
     pattern: /(분당|일산|평촌|중동|산본)/,
     planName: '노후계획도시 특별법(1기 신도시 선도지구)',
     note: '노후계획도시 선도지구 용적률 상향·통합재건축 추진 권역',
+    futureBoost: 1,
+  },
+  {
+    pattern: /(인천.*(?:연수|구월|계산)|부산.*(?:해운대|화명|만덕)|대전.*(?:둔산|송촌)|수원.*영통|용인.*수지|창원.*(?:성산|의창))/,
+    planName: '노후계획도시 특별법(수도권·지방 거점 기본계획)',
+    note: '노후계획도시 특별법 확대 적용 대상 거점 택지(용적률 완화·기반시설 정비)',
+    futureBoost: 1,
+  },
+  {
+    pattern: /(안산.*(?:초지|고잔|중앙)|대전.*대덕|대전조차장|부산.*(?:동구|부산진)|군포|안양|구로|영등포|용산)/,
+    planName: '철도 지하화 및 철도부지 통합개발 선도사업',
+    note: '국토부 철도 지하화 특별법 선도사업(경부선·안산선·대전조차장 상부 복합개발)',
     futureBoost: 1,
   },
   {
@@ -256,6 +298,22 @@ const HIGHWAY_EXPANSION_PLANS: PlanRule[] = [
     pattern: /(영월|정선|태백|삼척|동해|진천|영동|포천|세종|안성)/,
     planName: '제2차 고속도로 건설계획(동서6축 영월~삼척·영동~진천·세종~포천)',
     note: '국가 간선도로망 단절구간 신설(영월~삼척·영동~진천·세종~포천) 광역 접근성 개선 축',
+    futureBoost: 1,
+  },
+];
+
+// 4-1. 공간혁신구역(화이트존) 선도사업 & 제3차 항만재개발 기본계획
+const SPATIAL_INNOVATION_AND_PORT_PLANS: PlanRule[] = [
+  {
+    pattern: /(서초.*양재|강서.*(?:김포공항|방화)|동대문.*청량리|수원.*팔달|수원역|부산.*(?:영도|금정)|대전.*동구)/,
+    planName: '공간혁신구역(한국판 화이트존) 선도사업',
+    note: '국토부 공간혁신구역(용도·용적률 규제 특례) 복합개발 거점 후보지',
+    futureBoost: 1,
+  },
+  {
+    pattern: /(부산.*(?:북항|동구|중구)|인천.*중구|여수|광양|평택.*포승)/,
+    planName: '제3차 항만재개발 기본계획(항만·수변 복합거점)',
+    note: '해양수산부 항만재개발 기본계획(부산 북항·인천 내항·광양항·평택당진항) 수변·물류 복합화',
     futureBoost: 1,
   },
 ];
@@ -381,6 +439,24 @@ export function resolveNationalPlanContext(
       summaryNotes.push(`[고속도로 신설·지하화] ${rule.note}`);
       futureDelta += rule.futureBoost;
       hasStrategicCatalyst = true;
+    }
+  }
+
+  // 4-1. 공간혁신구역(화이트존) 및 제3차 항만재개발 기본계획 매칭
+  for (const rule of SPATIAL_INNOVATION_AND_PORT_PLANS) {
+    if (rule.pattern.test(clean)) {
+      matchedPlans.push(rule.planName);
+      summaryNotes.push(`[공간혁신·항만재개발] ${rule.note}`);
+      futureDelta += rule.futureBoost;
+      hasStrategicCatalyst = true;
+      if (
+        propertyType === 'commercial' ||
+        propertyType === 'officetel' ||
+        propertyType === 'data_center' ||
+        propertyType === 'factory_warehouse'
+      ) {
+        policyDelta += 1;
+      }
     }
   }
 
