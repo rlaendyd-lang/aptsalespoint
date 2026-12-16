@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parseEncryptedResponse } from '@/lib/payloadCipher';
 import {
   AlertCircle,
@@ -149,6 +149,9 @@ export default function HomePage() {
   const [isSourcesOpen, setIsSourcesOpen] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [navNotice, setNavNotice] = useState<string | null>(null);
+  const [cameFromPartner, setCameFromPartner] = useState<boolean>(false);
+  const isPopStateRestoringRef = useRef<boolean>(false);
+  const lastHistorySigRef = useRef<string>('');
   const [isDownloadingPdf, setIsDownloadingPdf] = useState<boolean>(false);
   const [lastFailedQuery, setLastFailedQuery] = useState<{
     region: string;
@@ -539,6 +542,9 @@ export default function HomePage() {
 
   const handleSelectUserMode = useCallback(
     (mode: UserMode) => {
+      if (mode === 'partner') {
+        setCameFromPartner(false);
+      }
       setUserMode(mode);
       setHasPickedUserMode(true);
       setIsModeSelectorOpen(false);
@@ -564,6 +570,113 @@ export default function HomePage() {
       setIsModeSelectorOpen(true);
     }
   }, [hasPickedUserMode]);
+
+  // 모바일·브라우저 뒤로가기 시 앱이 종료되지 않고 한 단계 전 화면으로 돌아가도록 히스토리 동기화
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handlePopState = (event: PopStateEvent) => {
+      // 열려 있는 모달이 있으면 모달부터 닫고 현재 화면 유지
+      if (
+        isModeSelectorOpen ||
+        isRecommendOpen ||
+        isGuideOpen ||
+        isReportOpen ||
+        isReliabilityOpen ||
+        isApiKeysOpen ||
+        isSourcesOpen
+      ) {
+        setIsModeSelectorOpen(false);
+        setIsRecommendOpen(false);
+        setIsGuideOpen(false);
+        setIsReportOpen(false);
+        setIsReliabilityOpen(false);
+        setIsApiKeysOpen(false);
+        setIsSourcesOpen(false);
+        return;
+      }
+
+      const st = event.state as
+        | {
+            appNav?: boolean;
+            userMode?: UserMode;
+            activeChapter?: 1 | 2 | 3 | 4 | 5 | 6;
+            chapter4Tab?: 'map' | 'massing' | 'sim';
+            hasData?: boolean;
+            cameFromPartner?: boolean;
+          }
+        | null;
+
+      if (!st?.appNav) return;
+
+      isPopStateRestoringRef.current = true;
+      if (st.userMode) setUserMode(st.userMode);
+      if (st.activeChapter) setActiveChapter(st.activeChapter);
+      if (st.chapter4Tab) setChapter4Tab(st.chapter4Tab);
+      if (typeof st.cameFromPartner === 'boolean') {
+        setCameFromPartner(st.cameFromPartner);
+      }
+      if (st.hasData === false) {
+        setCurrentData(null);
+      }
+      lastHistorySigRef.current = JSON.stringify({
+        userMode: st.userMode ?? userMode,
+        activeChapter: st.activeChapter ?? activeChapter,
+        chapter4Tab: st.chapter4Tab ?? chapter4Tab,
+        hasData: Boolean(st.hasData),
+        cameFromPartner: Boolean(st.cameFromPartner),
+      });
+      setTimeout(() => {
+        isPopStateRestoringRef.current = false;
+      }, 0);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [
+    isModeSelectorOpen,
+    isRecommendOpen,
+    isGuideOpen,
+    isReportOpen,
+    isReliabilityOpen,
+    isApiKeysOpen,
+    isSourcesOpen,
+    userMode,
+    activeChapter,
+    chapter4Tab,
+  ]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (isPopStateRestoringRef.current) return;
+
+    const statePayload = {
+      appNav: true,
+      userMode,
+      activeChapter,
+      chapter4Tab,
+      hasData: Boolean(currentData),
+      cameFromPartner,
+    };
+    const sig = JSON.stringify({
+      userMode,
+      activeChapter,
+      chapter4Tab,
+      hasData: Boolean(currentData),
+      cameFromPartner,
+    });
+
+    if (!lastHistorySigRef.current) {
+      window.history.replaceState(statePayload, '');
+      lastHistorySigRef.current = sig;
+      return;
+    }
+
+    if (lastHistorySigRef.current !== sig) {
+      window.history.pushState(statePayload, '');
+      lastHistorySigRef.current = sig;
+    }
+  }, [userMode, activeChapter, chapter4Tab, currentData, cameFromPartner]);
 
   const handleResetSimulation = useCallback(() => {
     const baseData = currentData ?? ANSEONG_WONGOK_SAMPLE;
@@ -1089,6 +1202,26 @@ export default function HomePage() {
           </nav>
         )}
 
+        {/* 공동개발에서 3D·사업성 분석으로 넘어온 경우 상단 1터치 복귀 바 */}
+        {cameFromPartner && userMode !== 'partner' && !isLoading && (
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/90 px-3.5 py-2 shadow-sm">
+            <button
+              type="button"
+              onClick={() => {
+                setCameFromPartner(false);
+                handleSelectUserMode('partner');
+              }}
+              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-indigo-800 hover:text-indigo-950 transition"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              <span>공동개발 매물 목록으로 돌아가기</span>
+            </button>
+            <span className="text-[11px] font-semibold text-indigo-600 hidden sm:inline">
+              모바일 뒤로가기 버튼으로도 바로 복귀됩니다
+            </span>
+          </div>
+        )}
+
         {/* 로딩 중 스켈레톤 / 토지작업·공동개발(partner) / 미검색 첫 화면 / 5~6단계 챕터 본문 */}
         {isLoading ? (
           <DashboardSkeleton stepIndex={loadingStep} />
@@ -1097,10 +1230,12 @@ export default function HomePage() {
             currentData={currentData}
             onOpenModeSelector={() => setIsModeSelectorOpen(true)}
             onGoToManagement={(targetMode) => {
+              setCameFromPartner(false);
               handleSelectUserMode(targetMode);
               setActiveChapter(5);
             }}
             onAnalyzeDealRegion={(region, exactAddress, aiScore) => {
+              setCameFromPartner(true);
               handleSelectUserMode('pro');
               setActiveChapter(4);
               setChapter4Tab('massing');
@@ -1324,7 +1459,10 @@ export default function HomePage() {
                       assetType === 'villa' ||
                       assetType === 'officetel' ||
                       assetType === 'house') && (
-                      <PersonalSafetyCard data={currentData} />
+                      <PersonalSafetyCard
+                        data={currentData}
+                        transactionType={transactionType}
+                      />
                     )}
                     {assetType === 'apt' && (
                       <PersonalLifestyleCard
