@@ -146,12 +146,12 @@ export default function ModeSelectorModal({
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-indigo-950/15 via-transparent to-transparent" />
             </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-base font-extrabold text-indigo-950 whitespace-nowrap">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <span className="inline-flex items-center gap-1.5 text-sm sm:text-base font-extrabold text-indigo-950">
                 <Handshake className="h-4 w-4 text-indigo-600 shrink-0" />
                 토지작업·공동개발
               </span>
-              <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700 whitespace-nowrap shrink-0">
+              <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700 shrink-0">
                 지주·중개·시행
               </span>
             </div>

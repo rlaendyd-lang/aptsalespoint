@@ -20,6 +20,7 @@ import {
   calculateProjectFeasibility,
   getDefaultBuildCostPerPyeong,
 } from '@/lib/feasibilityEngine';
+import { calculateMaxLandPrice } from '@/lib/landValuation';
 import {
   areParcelsConnected,
   arePolygonsAdjacent,
@@ -612,6 +613,47 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     ]
   );
 
+  const isAptOrLandResidual =
+    propertyType === 'apt_large' || propertyType === 'apt_small' || propertyType === 'land';
+  const residualLandBench = useMemo(() => {
+    if (!isAptOrLandResidual) return null;
+    const est84Manwon = Math.round(salePerPyeong * 34);
+    return calculateMaxLandPrice(data.region, {
+      targetPrice84Manwon: est84Manwon,
+      farPercent: sim.zoningRule.farLimitPercent || 200,
+      askingLandPricePerPyeong: landPerPyeong || 350,
+      donationRatePercent: donationRate,
+      projectYears: 2.5,
+    });
+  }, [isAptOrLandResidual, data.region, salePerPyeong, sim.zoningRule.farLimitPercent, landPerPyeong, donationRate]);
+
+  // 지적상 도로(지목 '도') 접도 여부 4중 오탐 가드 검사
+  const roadAccessCheck = useMemo(() => {
+    const hasLotPrecision =
+      data.precisionLevel === 'lot' || Boolean(data.lotAddress?.trim());
+    if (!hasLotPrecision || isLoadingNearby || nearbyParcels.length < 2) {
+      return null;
+    }
+    const selectedObjects = nearbyParcels.filter((p) => selectedPnus.includes(p.pnu));
+    if (selectedObjects.length === 0) return null;
+    const roadParcels = nearbyParcels.filter((p) => p.ineligibleReason === '도로');
+    if (roadParcels.length === 0) {
+      return {
+        status: 'unknown' as const,
+        label: '지목상 도로 미검출 · 토지이음 확인 권장',
+      };
+    }
+    const hasAdjacentRoad = selectedObjects.some((sel) =>
+      roadParcels.some((rd) => arePolygonsAdjacent(sel.polygonMeters, rd.polygonMeters, 2.5))
+    );
+    return hasAdjacentRoad
+      ? { status: 'connected' as const, label: '지적상 도로(도) 접도 확인' }
+      : {
+          status: 'warning' as const,
+          label: '지적상 도로(도) 미접 · 현황도로/접도 확인 필요',
+        };
+  }, [data.precisionLevel, data.lotAddress, isLoadingNearby, nearbyParcels, selectedPnus]);
+
   const handleToggleParcel = (pnu: string) => {
     const target = nearbyParcels.find((p) => p.pnu === pnu);
     if (target && target.isDevelopable === false && !selectedPnus.includes(pnu)) {
@@ -804,8 +846,12 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         </div>
 
         {massingViewMode === '3d' ? (
-          <div className="rounded-2xl bg-white p-2.5">
-            <WebGLMassingViewer sim={sim} propertyType={propertyType} />
+          <div className="rounded-2xl border border-slate-700 bg-slate-900 p-2.5">
+            <WebGLMassingViewer
+              sim={sim}
+              propertyType={propertyType}
+              theme="dark"
+            />
           </div>
         ) : (
           <div className="w-full h-72 sm:h-80 flex items-center justify-center">
@@ -1245,17 +1291,38 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
             <Calculator className="h-4 w-4 shrink-0" />
             <span>가설계 연동 예상 사업수지 (매출 · 원가 · 순이익)</span>
           </h4>
-          <span
-            className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
-              feasibility.verdict === '우수'
-                ? 'bg-emerald-600 text-white'
-                : feasibility.verdict === '적정'
-                ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                : 'bg-rose-600 text-white'
-            }`}
-          >
-            사업성 {feasibility.verdict} (이익률 {feasibility.profitMarginPercent}% · 본전 분양률 {feasibility.bepSaleRatePercent}%)
-          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {roadAccessCheck && (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                  roadAccessCheck.status === 'connected'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : roadAccessCheck.status === 'warning'
+                    ? 'border-amber-300 bg-amber-50 text-amber-800'
+                    : 'border-slate-200 bg-white text-slate-600'
+                }`}
+              >
+                {roadAccessCheck.label}
+              </span>
+            )}
+            {residualLandBench && (
+              <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-bold text-sky-800">
+                {propertyType === 'land' ? '공동주택 가정 ' : ''}적정 땅값 상한 평당{' '}
+                {residualLandBench.maxLandPricePerPyeong.toLocaleString('ko-KR')}만
+              </span>
+            )}
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
+                feasibility.verdict === '우수'
+                  ? 'bg-emerald-600 text-white'
+                  : feasibility.verdict === '적정'
+                  ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                  : 'bg-rose-600 text-white'
+              }`}
+            >
+              사업성 {feasibility.verdict} (이익률 {feasibility.profitMarginPercent}% · 본전 분양률 {feasibility.bepSaleRatePercent}%)
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
@@ -1357,7 +1424,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           </div>
         </div>
 
-        {/* 내 예산 · 예상 대출 · 유형별 실전 대출 프로그램 & 금리 이자 계산 */}
+        {/* 내 예산 · 예상 대출 · 유형별 실전 대출 프로그램 & 금리 이자 계산 (feasibilityEngine 단일화) */}
         {(() => {
           const totalDirectCostEok = Number(
             (feasibility.landCostEok + feasibility.constructionCostEok).toFixed(1)
@@ -1366,8 +1433,10 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
             ((totalDirectCostEok * ltvPercent) / 100).toFixed(1)
           );
           const totalAvailableEok = Number((myBudgetEok + expectedLoanEok).toFixed(1));
-          const fundingGapEok = Number((totalAvailableEok - totalDirectCostEok).toFixed(1));
-          // PF/기성고 인출 상품은 평균 잔액 비율(avgUtilizationRatio)을 반영해 실제 이자를 현실화
+          const requiredEquityEok = Number(
+            Math.max(0, feasibility.totalCostEok - expectedLoanEok).toFixed(1)
+          );
+          const fundingGapEok = Number((myBudgetEok - requiredEquityEok).toFixed(1));
           const effectiveLoanEok = expectedLoanEok * activeProgram.avgUtilizationRatio;
           const annualInterestEok = Number(
             (effectiveLoanEok * (annualRatePercent / 100)).toFixed(1)
@@ -1381,31 +1450,36 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           const monthlyInterestManwon = Math.round(
             (effectiveLoanEok * 10000 * (annualRatePercent / 100)) / 12
           );
-          // 5년(60개월) 이상 장기 보유·시설자금 대출은 전체 기간(10~30년) 이자를 단발성 개발 순이익에서 빼면 왜곡되므로 초기 1년분만 차감
-          const isLongTermHold = loanMonths >= 60;
-          const profitInterestDeductionEok = isLongTermHold
-            ? annualInterestEok
-            : totalInterestEok;
+          const loanPhase =
+            activeProgram.loanPhase ?? (loanMonths >= 60 ? 'long_term_hold' : 'development_pf');
+          const isLongTermHold = loanPhase === 'long_term_hold';
+          const effectiveYears = isLongTermHold ? Math.min(loanMonths / 12, 2) : loanMonths / 12;
+          const profitInterestDeductionEok = Number(
+            (feasibility.financeCostEok - originationFeeEok).toFixed(1)
+          );
           const stressExtraInterestEok = Number(
-            (effectiveLoanEok * 0.01 * (isLongTermHold ? 1 : loanMonths / 12)).toFixed(1)
+            (effectiveLoanEok * 0.01 * effectiveYears).toFixed(1)
           );
           const isCustomRateModified =
             Math.abs(annualRatePercent - rateEstimate.estimatedRatePercent) > 0.01;
-          // 간접비(10%) + 실제 대출 이자 + 취급수수료를 반영한 실질 순이익 & 내 예산 대비 수익률
-          const indirectOnlyEok = Number((totalDirectCostEok * 0.1).toFixed(1));
-          const financeAdjustedProfitEok = Number(
-            (
-              feasibility.totalRevenueEok -
-              totalDirectCostEok -
-              indirectOnlyEok -
-              profitInterestDeductionEok -
-              originationFeeEok
-            ).toFixed(1)
-          );
+          const financeAdjustedProfitEok = feasibility.netProfitEok;
+          const equityBaseEok = Math.max(myBudgetEok, requiredEquityEok);
           const roePercent =
-            myBudgetEok > 0
-              ? Math.round((financeAdjustedProfitEok / myBudgetEok) * 100)
+            equityBaseEok > 0
+              ? Math.round((financeAdjustedProfitEok / equityBaseEok) * 100)
               : 0;
+          const isNonResidentialPf =
+            !isLongTermHold &&
+            (propertyType === 'commercial' ||
+              propertyType === 'officetel' ||
+              propertyType === 'factory_warehouse' ||
+              propertyType === 'data_center' ||
+              propertyType === 'land');
+          const equityRatioPercent =
+            feasibility.totalCostEok > 0
+              ? Number(((myBudgetEok / feasibility.totalCostEok) * 100).toFixed(1))
+              : 0;
+          const hasPfEquityRisk = isNonResidentialPf && equityRatioPercent < 20;
           const activeDurationLabel =
             activeProgram.durationOptionsMonths.find((d) => d.months === loanMonths)?.label ??
             (loanMonths >= 12 && loanMonths % 12 === 0
@@ -1418,17 +1492,24 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
                 <span className="text-xs font-extrabold text-slate-900">
                   내 예산 · 유형별 대출 프로그램 · 예상 금리 계산
                 </span>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
-                    fundingGapEok >= 0
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'border-rose-200 bg-rose-50 text-rose-700'
-                  }`}
-                >
-                  {fundingGapEok >= 0
-                    ? `자금 여유 +${fundingGapEok.toLocaleString('ko-KR')}억`
-                    : `자금 부족 ${Math.abs(fundingGapEok).toLocaleString('ko-KR')}억`}
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {hasPfEquityRisk && (
+                    <span className="rounded-full border border-rose-300 bg-rose-50 px-2.5 py-0.5 text-[11px] font-extrabold text-rose-700">
+                      자기자본 {equityRatioPercent}% (&lt;20% · 2027 비주거 PF 규제 위험)
+                    </span>
+                  )}
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                      fundingGapEok >= 0
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : 'border-rose-200 bg-rose-50 text-rose-700'
+                    }`}
+                  >
+                    {fundingGapEok >= 0
+                      ? `자금 여유 +${fundingGapEok.toLocaleString('ko-KR')}억`
+                      : `자금 부족 ${Math.abs(fundingGapEok).toLocaleString('ko-KR')}억`}
+                  </span>
+                </div>
               </div>
 
               {/* 부동산 유형별 실전 대출 프로그램 선택 */}

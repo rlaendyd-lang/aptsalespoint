@@ -33,6 +33,7 @@ export interface ParcelAtPointResult {
   polygonMeters: Array<{ x: number; y: number }>;
   centerLat: number;
   centerLng: number;
+  regulatoryAlerts?: string[];
   buildingInfo?: BuildingRegistryInfo;
 }
 
@@ -193,8 +194,21 @@ export async function GET(request: NextRequest) {
     size: '5',
   });
 
+  const buildRegParams = (layer: string) =>
+    new URLSearchParams({
+      service: 'data',
+      request: 'GetFeature',
+      data: layer,
+      crs: 'EPSG:4326',
+      key: apiKey,
+      domain,
+      format: 'json',
+      geomFilter: pointFilter,
+      size: '3',
+    });
+
   try {
-    const [parcelRes, zoneRes] = await Promise.all([
+    const [parcelRes, zoneRes, gbRes, waterRes, milRes] = await Promise.all([
       fetch(`https://api.vworld.kr/req/data?${parcelParams.toString()}`, {
         signal: AbortSignal.timeout(4500),
         cache: 'no-store',
@@ -203,6 +217,18 @@ export async function GET(request: NextRequest) {
         signal: AbortSignal.timeout(4500),
         cache: 'no-store',
       }),
+      fetch(`https://api.vworld.kr/req/data?${buildRegParams('LT_C_UD801').toString()}`, {
+        signal: AbortSignal.timeout(3000),
+        cache: 'no-store',
+      }).catch(() => null),
+      fetch(`https://api.vworld.kr/req/data?${buildRegParams('LT_C_UM710').toString()}`, {
+        signal: AbortSignal.timeout(3000),
+        cache: 'no-store',
+      }).catch(() => null),
+      fetch(`https://api.vworld.kr/req/data?${buildRegParams('LT_C_UO301').toString()}`, {
+        signal: AbortSignal.timeout(3000),
+        cache: 'no-store',
+      }).catch(() => null),
     ]);
 
     const parcelJson = parcelRes.ok
@@ -294,6 +320,23 @@ export async function GET(request: NextRequest) {
       )
     );
 
+    const hasRegFeature = async (res: Response | null) => {
+      if (!res || !res.ok) return false;
+      const json = (await res.json().catch(() => null)) as {
+        response?: { result?: { featureCollection?: { features?: unknown[] } } };
+      } | null;
+      return (json?.response?.result?.featureCollection?.features?.length ?? 0) > 0;
+    };
+    const [hasGb, hasWater, hasMil] = await Promise.all([
+      hasRegFeature(gbRes),
+      hasRegFeature(waterRes),
+      hasRegFeature(milRes),
+    ]);
+    const regulatoryAlerts: string[] = [];
+    if (hasGb) regulatoryAlerts.push('개발제한구역(그린벨트)');
+    if (hasWater) regulatoryAlerts.push('상수원보호구역');
+    if (hasMil) regulatoryAlerts.push('군사기지·보호구역');
+
     const buildingInfo = await fetchBuildingRegistryByPnu(pnu);
 
     const result: ParcelAtPointResult = {
@@ -311,6 +354,7 @@ export async function GET(request: NextRequest) {
       polygonMeters,
       centerLat: lat,
       centerLng: lng,
+      ...(regulatoryAlerts.length > 0 ? { regulatoryAlerts } : {}),
       buildingInfo,
     };
 

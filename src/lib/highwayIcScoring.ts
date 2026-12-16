@@ -113,8 +113,7 @@ export function evaluateHighwayIcWeights(
     propertyType === 'house';
   const isLogisticsHeavy =
     propertyType === 'factory_warehouse' ||
-    propertyType === 'land' ||
-    propertyType === 'commercial';
+    propertyType === 'land';
 
   let locDelta = 0;
   const notes: string[] = [];
@@ -225,8 +224,7 @@ export function evaluatePlannedHighwayIcFutureDelta(
   const openTag = nearest.expectedOpenYear ? ` · ${nearest.expectedOpenYear} 개통예정` : ' · 개통예정';
   const isLogisticsHeavy =
     propertyType === 'factory_warehouse' ||
-    propertyType === 'land' ||
-    propertyType === 'commercial';
+    propertyType === 'land';
 
   let futureDelta = 0;
   const notes: string[] = [];

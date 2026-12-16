@@ -335,7 +335,7 @@ export interface StressDsrProfile {
  */
 export function calculateStressDsrProfile(params: {
   region?: string;
-  rateType: 'fixed' | 'variable';
+  rateType: 'fixed' | 'mixed' | 'variable';
   nominalRatePercent: number;
   propertyPriceManwon?: number;
 }): StressDsrProfile {
@@ -359,8 +359,9 @@ export function calculateStressDsrProfile(params: {
         : 1.5;
   }
 
-  // 변동금리는 스트레스 금리 100% 전가, 고정·혼합(주기)형은 금리변동 위험 감면(30% 수준)
-  const rateTypeWeight = params.rateType === 'variable' ? 1.0 : 0.3;
+  // 변동금리는 스트레스 금리 100% 전가, 혼합형은 60%, 고정·주기형은 30% 수준 반영
+  const rateTypeWeight =
+    params.rateType === 'variable' ? 1.0 : params.rateType === 'mixed' ? 0.6 : 0.3;
   const appliedStressSpreadPercent = Number(
     (baseStressRatePercent * rateTypeWeight).toFixed(2)
   );
@@ -374,7 +375,12 @@ export function calculateStressDsrProfile(params: {
       ? '수도권·고가 상향'
       : '수도권 3단계'
     : '지방 완화 유예';
-  const rateLabel = params.rateType === 'variable' ? '변동 100%' : '고정·주기형 감면';
+  const rateLabel =
+    params.rateType === 'variable'
+      ? '변동 100%'
+      : params.rateType === 'mixed'
+      ? '혼합형 60%'
+      : '고정·주기형 감면';
   const summaryNote = `DSR 심사금리 ${dsrScreeningRatePercent}% (${tierLabel} · ${rateLabel} +${appliedStressSpreadPercent}%p)`;
 
   return {
@@ -394,7 +400,7 @@ export function calculateStressDsrProfile(params: {
  */
 export function estimateLoanRate(
   program: LoanProgramPreset,
-  rateType: 'fixed' | 'variable',
+  rateType: 'fixed' | 'mixed' | 'variable',
   regionScore: number,
   options?: {
     region?: string;

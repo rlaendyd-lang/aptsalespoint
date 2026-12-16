@@ -181,7 +181,7 @@ export default function PersonalAssetScorecard({
             desc:
               assetType === 'officetel'
                 ? '주거용 전입 시 주택수에 포함될 수 있으므로 세제(취득·종부)와 수익률을 함께 따져보세요.'
-                : '노후 빌라의 경우 모아타운·재개발 구역 여부와 대지지분을 꼭 확인하세요.',
+                : '노후 빌라의 경우 권리산정기준일 이후 신축·지분쪼개기(현금청산) 여부와 대지지분을 꼭 확인하세요.',
           }
     );
   } else if (assetType === 'land') {
@@ -228,16 +228,16 @@ export default function PersonalAssetScorecard({
     signals.push(
       onbid && onbid.sampleCount > 0 && onbid.avgMinBidRatePercent > 0
         ? {
-            title: '공매 입찰가 · 인도명령 주의',
+            title: '공매 · 농취증 · 취득세',
             tone: onbid.avgMinBidRatePercent < 70 ? 'rose' : 'amber',
-            badge: '보증금=입찰가10% · 인도명령X',
-            desc: `주변 공매 ${onbid.sampleCount}건(평균 최저가율 ${onbid.avgMinBidRatePercent}%). 온비드는 내 입찰가의 10%가 보증금이며 인도명령이 없어 나대지·무점유 확인이 필수입니다.`,
+            badge: '보증금=입찰가10% · 농취증주의',
+            desc: `주변 공매 ${onbid.sampleCount}건(평균 최저가율 ${onbid.avgMinBidRatePercent}%). 온비드는 내 입찰가 10%가 보증금·인도명령이 없으며, 전·답은 농취증 미발급 시 보증금이 몰수됩니다.`,
           }
         : {
-            title: '농취증 · 양도세·취득세',
+            title: '농취증 · 분묘 · 취득세',
             tone: 'amber',
             badge: '취득세 3.4~4.6%',
-            desc: '전·답은 농지취득자격증명, 임야는 경사도·산지전용 허가가 필요하며 비사업용 토지 세율을 체크하세요.',
+            desc: '전·답은 기한 내 농취증 미발급 시 보증금이 몰수되며, 임야는 분묘기지권·경사도·산지전용 허가를 확인하세요.',
           }
     );
   } else if (assetType === 'house') {

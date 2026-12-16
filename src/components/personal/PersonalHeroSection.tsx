@@ -100,7 +100,7 @@ export default function PersonalHeroSection({
         <img
           src="/assets/hero-building-3d.jpg"
           alt="우리 가족 새 보금자리 일러스트"
-          className="hidden sm:block w-28 h-28 rounded-2xl object-cover border border-sky-200 shadow-sm shrink-0"
+          className="w-16 h-16 sm:w-28 sm:h-28 rounded-2xl object-cover border border-sky-200 shadow-sm shrink-0"
         />
       </div>
 

@@ -378,6 +378,8 @@ export interface RegionAnalysisResult {
       supplyPressureStatus?: '공급과잉경고' | '적정공급' | '공급공백수혜' | null;
       factoryRegistryNote?: string | null;
       unsoldHousingCount?: number | null;
+      afterCompletionUnsoldCount?: number | null;
+      unsoldIsSidoFallback?: boolean;
       unsoldHousingNote?: string | null;
       activeSources: string[];
     };

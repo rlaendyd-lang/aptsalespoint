@@ -16,6 +16,10 @@ import { PropertyType } from '@/types/analysis';
 interface WebGLMassingViewerProps {
   sim: MassingSimulationResult;
   propertyType: PropertyType;
+  /** 사업지 실제 위도 (미입력 시 서울 37.5°N 기준) */
+  lat?: number;
+  /** B2B 다크/라이트 캔버스 테마 */
+  theme?: 'light' | 'dark';
 }
 
 type SeasonType = 'winter' | 'equinox' | 'summer';
@@ -48,8 +52,8 @@ const SEASON_META: Record<
  * 서울 위도(37.5°N) 기준 계절·시각별 태양 고도각(altitude)과 방위각(azimuth) 계산
  * 반환 벡터는 Three.js 월드 좌표(-Z = 북, +Z = 남, +X = 동, -X = 서, +Y = 상) 기준 태양 방향 단위벡터
  */
-function computeSunPosition(season: SeasonType, hour: number) {
-  const latRad = (37.5 * Math.PI) / 180;
+function computeSunPosition(season: SeasonType, hour: number, latDeg = 37.5) {
+  const latRad = (latDeg * Math.PI) / 180;
   const declRad = (SEASON_META[season].declDeg * Math.PI) / 180;
   const hourAngleRad = ((hour - 12) * 15 * Math.PI) / 180;
 
@@ -91,11 +95,13 @@ function computeSunPosition(season: SeasonType, hour: number) {
 function analyzeSolarInterference(
   buildings: MassingSimulationResult['buildings'],
   season: SeasonType,
-  hour: number
+  hour: number,
+  latDeg = 37.5
 ) {
   if (buildings.length === 0) {
     return {
       shadedRatioPercent: 0,
+      shadedIndices: [] as number[],
       maxHeightMeters: 0,
       northSetbackMeters: 0,
       daylightHoursEstimate: 0,
@@ -103,7 +109,7 @@ function analyzeSolarInterference(
     };
   }
 
-  const sun = computeSunPosition(season, hour);
+  const sun = computeSunPosition(season, hour, latDeg);
   const maxFloors = Math.max(...buildings.map((b) => b.floors));
   const maxHeightMeters = Number((maxFloors * 2.9).toFixed(1));
   // 정북방향 일조 사선제한 법정 필요 이격거리 (9m 이하 1.5m, 초과 시 높이의 1/2)
@@ -117,6 +123,7 @@ function analyzeSolarInterference(
   const sz = (-sun.dirZ / Math.max(0.15, sun.dirY));
 
   let shadedCount = 0;
+  const shadedIndices: number[] = [];
   if (buildings.length > 1) {
     for (let i = 0; i < buildings.length; i++) {
       const target = buildings[i];
@@ -142,7 +149,10 @@ function analyzeSolarInterference(
           break;
         }
       }
-      if (isShaded) shadedCount += 1;
+      if (isShaded) {
+        shadedCount += 1;
+        shadedIndices.push(i);
+      }
     }
   }
 
@@ -152,7 +162,7 @@ function analyzeSolarInterference(
   // 09:00 ~ 15:00 (6시간) 중 음영 간섭 비율에 따른 평균 연속 일조시간 추정
   let clearSlots = 0;
   for (let h = 9; h <= 15; h += 0.5) {
-    const s = computeSunPosition(season, h);
+    const s = computeSunPosition(season, h, latDeg);
     if (s.altDeg >= 12) {
       // 동간 거리가 그림자 길이보다 크면 가점
       clearSlots += shadedRatioPercent <= 25 ? 0.5 : shadedRatioPercent <= 50 ? 0.35 : 0.2;
@@ -169,6 +179,7 @@ function analyzeSolarInterference(
 
   return {
     shadedRatioPercent,
+    shadedIndices,
     maxHeightMeters,
     northSetbackMeters,
     daylightHoursEstimate,
@@ -277,8 +288,18 @@ function createCompassSprite(
 export default function WebGLMassingViewer({
   sim,
   propertyType,
+  lat = 37.5,
+  theme = 'light',
 }: WebGLMassingViewerProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const isDark = theme === 'dark';
+  const buildingMatsRef = useRef<
+    Array<{
+      sideMat: { color: { setHex: (h: number) => void } };
+      roofMat: { color: { setHex: (h: number) => void } };
+      edgeMat: { color: { setHex: (h: number) => void } };
+    }>
+  >([]);
   const sunLightRef = useRef<{
     position: { set: (x: number, y: number, z: number) => void };
     color: { setHex: (hex: number) => void };
@@ -297,12 +318,12 @@ export default function WebGLMassingViewer({
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
   const solarMetrics = useMemo(
-    () => analyzeSolarInterference(sim.buildings, season, sunHour),
-    [sim.buildings, season, sunHour]
+    () => analyzeSolarInterference(sim.buildings, season, sunHour, lat),
+    [sim.buildings, season, sunHour, lat]
   );
   const currentSun = useMemo(
-    () => computeSunPosition(season, sunHour),
-    [season, sunHour]
+    () => computeSunPosition(season, sunHour, lat),
+    [season, sunHour, lat]
   );
 
   // 하루 일조 애니메이션 자동 재생 (07:00 ~ 18:00 반복)
@@ -366,8 +387,9 @@ export default function WebGLMassingViewer({
       const camDist = Math.max(span * 1.45, maxBuildH * 2.4, 55);
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color('#eef4f9');
-      scene.fog = new THREE.Fog('#eef4f9', camDist * 2.2, camDist * 5.2);
+      const bgHex = isDark ? '#0f172a' : '#eef4f9';
+      scene.background = new THREE.Color(bgHex);
+      scene.fog = new THREE.Fog(bgHex, camDist * 2.2, camDist * 5.2);
 
       const camera = new THREE.PerspectiveCamera(40, width / height, 0.5, camDist * 8);
       camera.position.set(cx + camDist * 0.78, camDist * 0.68, cz + camDist * 0.92);
@@ -532,20 +554,12 @@ export default function WebGLMassingViewer({
         );
       }
 
-      // 고품질 건축 매스 배치 (층별 파사드 텍스처 + 옥상 코어 + 파라펫)
-      const roofMat = new THREE.MeshStandardMaterial({
-        color: 0xf8fafc,
-        roughness: 0.65,
-      });
+      // 각 동별 일조 히트맵(0ms 컬러 갱신)을 위해 머티리얼을 동별로 분리 생성해 ref에 보관
       const coreMat = new THREE.MeshStandardMaterial({
-        color: 0x94a3b8,
+        color: isDark ? 0x64748b : 0x94a3b8,
         roughness: 0.5,
       });
-      const edgeMat = new THREE.LineBasicMaterial({
-        color: 0x334155,
-        transparent: true,
-        opacity: 0.45,
-      });
+      buildingMatsRef.current = [];
 
       for (const b of sim.buildings) {
         const h = Math.max(4.5, b.floors * 2.9);
@@ -560,6 +574,16 @@ export default function WebGLMassingViewer({
               metalness: 0.1,
             })
           : new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.4 });
+        const roofMat = new THREE.MeshStandardMaterial({
+          color: 0x10b981,
+          roughness: 0.65,
+        });
+        const edgeMat = new THREE.LineBasicMaterial({
+          color: isDark ? 0x38bdf8 : 0x334155,
+          transparent: true,
+          opacity: 0.55,
+        });
+        buildingMatsRef.current.push({ sideMat, roofMat, edgeMat });
 
         const boxGeo = new THREE.BoxGeometry(b.width, h, b.height);
         // BoxGeometry 6면: [+x, -x, +y(지붕), -y(바닥), +z, -z]
@@ -595,7 +619,7 @@ export default function WebGLMassingViewer({
       }
 
       // 초기 태양 위치 즉시 반영
-      const initSun = computeSunPosition(season, sunHour);
+      const initSun = computeSunPosition(season, sunHour, lat);
       const sunDist = Math.max(span * 2.2, maxBuildH * 3.5);
       sunLight.position.set(
         cx + initSun.dirX * sunDist,
@@ -629,7 +653,39 @@ export default function WebGLMassingViewer({
         window.removeEventListener('resize', handleResize);
         cancelAnimationFrame(frameId);
         controls.dispose();
+        buildingMatsRef.current = [];
+        // Three.js GPU 자원 누수 방지를 위해 Geometry · 배열 Material · Texture 완전 해제
+        scene.traverse((obj) => {
+          const item = obj as {
+            geometry?: { dispose: () => void };
+            material?: unknown;
+          };
+          if (item.geometry) item.geometry.dispose();
+          const mats = Array.isArray(item.material)
+            ? item.material
+            : item.material
+            ? [item.material]
+            : [];
+          for (const mat of mats) {
+            if (!mat || typeof mat !== 'object') continue;
+            const rec = mat as Record<string, unknown>;
+            for (const val of Object.values(rec)) {
+              if (
+                val &&
+                typeof val === 'object' &&
+                'isTexture' in val &&
+                typeof (val as { dispose?: () => void }).dispose === 'function'
+              ) {
+                (val as unknown as { dispose: () => void }).dispose();
+              }
+            }
+            if (typeof (mat as { dispose?: () => void }).dispose === 'function') {
+              (mat as { dispose?: () => void }).dispose?.();
+            }
+          }
+        });
         renderer.dispose();
+        if (container) container.innerHTML = '';
       };
     }
 
@@ -641,7 +697,7 @@ export default function WebGLMassingViewer({
     };
     // season 변경 시 태양 궤적 아크를 다시 그리기 위해 dependency에 포함
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sim, propertyType, season]);
+  }, [sim, propertyType, season, lat, isDark]);
 
   // 시간대 변경 시 태양광 & 태양 구체 위치 실시간 이동
   useEffect(() => {
@@ -671,7 +727,7 @@ export default function WebGLMassingViewer({
     const sunDist = Math.max(span * 2.2, maxBuildH * 3.5);
     const orbitR = Math.max(span * 1.25, maxBuildH * 2.2);
 
-    const pos = computeSunPosition(season, sunHour);
+    const pos = computeSunPosition(season, sunHour, lat);
     sun.position.set(
       cx + pos.dirX * sunDist,
       pos.dirY * sunDist,
@@ -693,7 +749,16 @@ export default function WebGLMassingViewer({
       sun.color.setHex(0xfffbeb);
       sun.intensity = 1.9;
     }
-  }, [sunHour, season, sim]);
+
+    // 씬 재빌드 없이 0ms로 동별 일조 히트맵 컬러(양호 에메랄드 vs 음영간섭 로즈) 반영
+    const shadedSet = new Set(solarMetrics.shadedIndices);
+    buildingMatsRef.current.forEach((mats, idx) => {
+      const isShaded = shadedSet.has(idx);
+      mats.sideMat.color.setHex(isShaded ? 0xfecaca : 0xffffff);
+      mats.roofMat.color.setHex(isShaded ? 0xf43f5e : 0x10b981);
+      mats.edgeMat.color.setHex(isShaded ? 0xfb7185 : isDark ? 0x38bdf8 : 0x334155);
+    });
+  }, [sunHour, season, sim, lat, isDark, solarMetrics.shadedIndices]);
 
   const formatHour = (h: number) => {
     const hh = Math.floor(h);

@@ -11,6 +11,7 @@ import {
   Target,
 } from 'lucide-react';
 import { PresaleNoticeItem } from '@/app/api/upcoming-presales/route';
+import { calculateStressDsrProfile } from '@/lib/loanPrograms';
 import { parseEncryptedResponse } from '@/lib/payloadCipher';
 import {
   evaluateUserSubscription,
@@ -65,10 +66,20 @@ export default function PersonalPresaleRadarCard({
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
   const subEval = useMemo(() => evaluateUserSubscription(profile), [profile]);
-  const estimatedBudgetManwon = useMemo(
-    () => cashManwon + Math.round(annualIncomeManwon * 5.2),
-    [annualIncomeManwon, cashManwon]
-  );
+  const estimatedBudgetManwon = useMemo(() => {
+    const regionForDsr = areaScope === '전국' ? '수도권' : areaScope;
+    const dsrProfile = calculateStressDsrProfile({
+      region: regionForDsr,
+      rateType: 'variable',
+      nominalRatePercent: 4.0,
+      propertyPriceManwon: cashManwon + annualIncomeManwon * 4,
+    });
+    const monthlyRate = dsrProfile.dsrScreeningRatePercent / 100 / 12;
+    const maxMonthlyPay = (annualIncomeManwon * 0.4) / 12;
+    const dsrFactor = (1 - Math.pow(1 + monthlyRate, -360)) / monthlyRate;
+    const dsrLimit = Math.round(maxMonthlyPay * dsrFactor);
+    return cashManwon + dsrLimit;
+  }, [annualIncomeManwon, cashManwon, areaScope]);
 
   const handleFetchPresales = async (forceRefresh = false, overrideScope?: string) => {
     const targetScope = overrideScope ?? areaScope;
@@ -287,6 +298,31 @@ export default function PersonalPresaleRadarCard({
                       <p className="text-[11px] text-slate-700 leading-relaxed">
                         {it.personalStrategy}
                       </p>
+                      {typeof it.estimatedPriceManwon === 'number' && it.estimatedPriceManwon > 0 ? (
+                        (() => {
+                          const down10 = Math.round(it.estimatedPriceManwon * 0.1);
+                          const down20 = Math.round(it.estimatedPriceManwon * 0.2);
+                          if (cashManwon < down10) {
+                            return (
+                              <p className="text-[11px] font-bold text-rose-700">
+                                • 계약금(10% · 약 {down10.toLocaleString('ko-KR')}만) 현금 부족 — 선당후곰 주의
+                              </p>
+                            );
+                          }
+                          if (cashManwon < down20) {
+                            return (
+                              <p className="text-[11px] font-bold text-amber-700">
+                                • 계약금 10% 가능(20% 단지·발코니 확장비 추가 현금 주의)
+                              </p>
+                            );
+                          }
+                          return null;
+                        })()
+                      ) : (
+                        <p className="text-[10px] text-slate-500">
+                          • 모집공고문 확정 분양가 확인 후 계약금(10~20%) 및 잔금 DSR 점검 필요
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">

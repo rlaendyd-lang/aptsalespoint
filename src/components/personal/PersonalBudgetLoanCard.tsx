@@ -72,7 +72,7 @@ export default function PersonalBudgetLoanCard({
     const effectiveRate = Math.max(2.2, interestRate - (specialEligible ? 0.5 : 0));
     const dsrProfile = calculateStressDsrProfile({
       region: data.region,
-      rateType: rateTypeUi === 'variable' ? 'variable' : 'fixed',
+      rateType: rateTypeUi,
       nominalRatePercent: effectiveRate,
       propertyPriceManwon: nearbyMedian84,
     });
@@ -109,6 +109,14 @@ export default function PersonalBudgetLoanCard({
     const jeonseEstimate = Math.round(nearbyMedian84 * jeonseRatioUsed);
     const unitName = assetType === 'villa' ? '빌라·다세대' : '84㎡(34평)';
 
+    // 청약(presale) 단계별 자금 산출 (계약금 10% · 중도금 60% · 잔금 스트레스 DSR)
+    const presaleDownPayment = Math.round(nearbyMedian84 * 0.1);
+    const presaleInterimLoan = Math.round(nearbyMedian84 * 0.6);
+    const presaleInterimInterest = Math.round(
+      presaleInterimLoan * (effectiveRate / 100) * 0.5 * 2.5
+    );
+    const presaleNeededBalanceLoan = Math.max(0, nearbyMedian84 - cashManwon);
+
     let verdict: {
       tone: 'emerald' | 'amber' | 'rose';
       title: string;
@@ -116,6 +124,9 @@ export default function PersonalBudgetLoanCard({
     };
     if (transactionType === 'rent') {
       const jeonseGap = cashManwon + Math.min(30000, Math.round(annualIncomeManwon * 4)) - jeonseEstimate;
+      const monthlyRentEquivalent = Math.round(
+        (Math.max(0, jeonseEstimate - cashManwon) * (effectiveRate / 100)) / 12
+      );
       verdict =
         jeonseGap >= 0
           ? {
@@ -123,13 +134,41 @@ export default function PersonalBudgetLoanCard({
               title: `현재 예산으로 이 동네 전세(약 ${formatMoney(jeonseEstimate)}원대) 가능해요`,
               detail: `보유 현금과 전세자금대출 여력을 합하면 동네 예상 전세가(실측 전세가율 ${Math.round(
                 jeonseRatioUsed * 100
-              )}% 기준)에 충분히 진입할 수 있습니다.`,
+              )}% 기준 · 전세대출 월 이자 약 ${monthlyRentEquivalent.toLocaleString('ko-KR')}만 원)에 충분히 진입할 수 있습니다.`,
             }
           : {
               tone: 'amber',
               title: `전세 보증금 약 ${formatMoney(Math.abs(jeonseGap))}원 부족 — 보증부 월세·소형 추천`,
               detail: `무리한 대출보다는 반전세(보증부 월세) 또는 인접 동네 실거래 전세가를 함께 비교해 보세요.`,
             };
+    } else if (transactionType === 'presale') {
+      if (cashManwon < presaleDownPayment) {
+        verdict = {
+          tone: 'rose',
+          title: `계약금(10% · 약 ${formatMoney(presaleDownPayment)}원) 현금 부족 — 선당후곰 주의`,
+          detail: `청약 당첨 직후 계약금 ${formatMoney(presaleDownPayment)}원은 대출 없이 현금 납부가 필요합니다(현재 ${formatMoney(
+            presaleDownPayment - cashManwon
+          )}원 부족).`,
+        };
+      } else if (presaleNeededBalanceLoan > maxLoan) {
+        verdict = {
+          tone: 'amber',
+          title: `계약금은 가능하나 입주 잔금 대출이 약 ${formatMoney(
+            presaleNeededBalanceLoan - maxLoan
+          )}원 부족해요`,
+          detail: `중도금(60% · 추정 이자 약 ${formatMoney(presaleInterimInterest)}원) 이후 입주 시 스트레스 DSR 한도(${formatMoney(
+            maxLoan
+          )}원) 초과 위험이 있어 소형 평형·자금 버퍼를 검토하세요.`,
+        };
+      } else {
+        verdict = {
+          tone: 'emerald',
+          title: `계약금·중도금·잔금(DSR 적용)까지 안정적으로 청약 가능해요`,
+          detail: `계약금(10% · ${formatMoney(presaleDownPayment)}원) 현금 충족 및 입주 시 스트레스 DSR 한도(${formatMoney(
+            maxLoan
+          )}원) 이내입니다(중도금 추정 이자 약 ${formatMoney(presaleInterimInterest)}원 별도).`,
+        };
+      }
     } else if (gap >= 0) {
       verdict = {
         tone: 'emerald',

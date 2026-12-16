@@ -166,8 +166,18 @@ export function getCurrentPolicyPromptBlock(
   const nationalBlock = region
     ? `\n\n${resolveNationalPlanContext(region, propertyType).promptBlock}`
     : '';
+  const isNonResidentialDev =
+    propertyType === 'commercial' ||
+    propertyType === 'officetel' ||
+    propertyType === 'factory_warehouse' ||
+    propertyType === 'data_center' ||
+    propertyType === 'land';
+  const sectorPolicyLine = isNonResidentialDev
+    ? '\n4. [기업·비주거 PF 규제] 2027년 비주거 PF 자기자본비율 20% 위험가중치 차등 규제 예고에 따라 자기자본 부족 시 브릿지 연장·본PF 전환 거절 및 조달금리 급등(EOD) 리스크를 [정책·개발 20점]과 [tab3Strategy.risks]에 반영하세요.'
+    : '\n4. [정비·분양권 정책] 재개발·모아타운·신통기획 정비사업 대상지인 경우 지자체 권리산정기준일 고시일과 기준일 이후 신축·지분쪼개기 현금청산 위험을 [tab1Infra.announcements]와 [tab3Strategy.risks]에 반드시 확인·명시하세요.';
+
   return `[현행 국토부 공시 및 부동산 정책 필수 반영 사항 (2026년 12월 기준)]
 1. 금융·대출 규제: 스트레스 DSR 3단계 시행(수도권·규제지역 가산금리 상향 vs 지방 한시 완화) 및 고가 분양가 단지의 실수요자 자금 조달 부담 감점 요인 반영.
 2. 청약·분양가 고시·세제: 강남3구·용산 분양가상한제·전매제한·실거주의무, 지자체 분양가 심의·고시 적정성, 공사비 상승에 따른 사업성 압박, 지방 준공 후 미분양 감면·CR리츠 적용 여부.
-3. 최신 국토부·지자체 국가계획·공시: 제5차 국토종합계획(균형·스마트국토), 제4차 수도권정비계획(과밀억제·성장관리·자연보전권역), 제4·5차 국가철도망(GTX-A~F 및 지방 광역·고속철도), 제2차 고속도로 건설계획(지하화·신설), 신규 국가산단 15곳, 기회발전특구·도심융합특구·교육발전특구, 토지거래허가구역·개발행위허가제한 고시 현황을 반드시 Google Search로 확인해 [정책·개발 환경 20점]과 [가격·수급 30점]에 직접 반영하세요.${nationalBlock}`;
+3. 최신 국토부·지자체 국가계획·공시: 제5차 국토종합계획(균형·스마트국토), 제4차 수도권정비계획(과밀억제·성장관리·자연보전권역), 제4·5차 국가철도망(GTX-A~F 및 지방 광역·고속철도), 제2차 고속도로 건설계획(지하화·신설), 신규 국가산단 15곳, 기회발전특구·도심융합특구·교육발전특구, 토지거래허가구역·개발행위허가제한 고시 현황을 반드시 Google Search로 확인해 [정책·개발 환경 20점]과 [가격·수급 30점]에 직접 반영하세요.${sectorPolicyLine}${nationalBlock}`;
 }

@@ -656,7 +656,10 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
                       <strong className="text-rose-700">· 인도명령 부재:</strong> 법원 경매와 달리 점유자 강제집행이 불가해 <b>명도소송 기간·비용</b>이 발생할 수 있습니다.
                     </li>
                     <li>
-                      <strong className="text-amber-700">· 압류재산 조세채권:</strong> 압류 체납 세금의 <b>법정기일</b>이 등기보다 빠르면 배분 순위가 역전될 수 있습니다.
+                      <strong className="text-amber-700">· 당해세 최우선 &amp; 법정기일:</strong> 재산세·종부세 등 <b>당해세</b>는 법정기일과 무관하게 선순위 근저당보다 우선 배분될 수 있으며, 일반 조세는 <b>세금 법정기일</b>과 근저당 설정일 선후로 배분·배당 순위가 결정됩니다.
+                    </li>
+                    <li>
+                      <strong className="text-sky-700">· 경매 vs 공매 배분 차이:</strong> 법원 경매는 배당요구종기·인도명령이 적용되나, 온비드 공매는 배분요구종기 확인이 필수이며 인도명령이 없어 명도소송 리스크를 별도 산정해야 합니다.
                     </li>
                     <li>
                       <strong className="text-violet-700">· 신탁공매 인수위험:</strong> 신탁재산은 <b>신탁원부·우선수익권·미지급 보증금</b> 등 매각조건별 인수 위험을 반드시 확인하세요.

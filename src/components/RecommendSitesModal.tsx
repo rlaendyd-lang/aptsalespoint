@@ -63,10 +63,10 @@ const AREA_SCOPES = [
 ];
 
 const STRATEGY_FOCUS = [
-  '산단·대기업 일자리 배후 + 저평가',
+  '첨단산단·반도체/AI 일자리 배후 (과잉 지산·물류 제외)',
   '신설 철도·고속도로 IC 예정지 인접',
   '향후 3년 입주물량 부족(공급 공백) 지역',
-  '데이터센터·AI시설 (법령 적합·전력 여유·비주거)',
+  '데이터센터·AI시설 (전력·수자원·비주거 법령 적합)',
 ];
 
 const PERSONAL_STRATEGY_FOCUS = [
@@ -139,8 +139,13 @@ function SiteLandHelper({
   onSaveParcels,
   onToast,
 }: SiteLandHelperProps) {
+  const isApartmentLike = propertyType === 'apt_large' || propertyType === 'apt_small' || propertyType === 'villa';
+  const isLandOnly = propertyType === 'land';
   const [targetPrice84, setTargetPrice84] = useState(() =>
     parsePriceFromText(site.recommendedPrice84)
+  );
+  const [nonResSalePerPyeong, setNonResSalePerPyeong] = useState(() =>
+    propertyType === 'data_center' ? 2200 : propertyType === 'commercial' ? 2800 : 780
   );
   const [farPercent, setFarPercent] = useState(200);
   const [donationRatePercent, setDonationRatePercent] = useState(20);
@@ -156,17 +161,58 @@ function SiteLandHelper({
   const [memoInput, setMemoInput] = useState('');
   const [showCards, setShowCards] = useState(false);
 
-  const valuation = useMemo(
-    () =>
-      calculateMaxLandPrice(site.region, {
+  const valuation = useMemo(() => {
+    if (isApartmentLike) {
+      return calculateMaxLandPrice(site.region, {
         targetPrice84Manwon: targetPrice84,
         farPercent,
         askingLandPricePerPyeong: askingPerPyeong,
         donationRatePercent,
         projectYears,
-      }),
-    [site.region, targetPrice84, farPercent, askingPerPyeong, donationRatePercent, projectYears]
-  );
+      });
+    }
+    // 비주거(데이터센터·공장/지산·물류·상가)는 연면적 평당가 기준 잔여법 역산으로 34평 아파트 왜곡 차단
+    const buildPerPyeong =
+      propertyType === 'data_center' ? 1450 : propertyType === 'commercial' ? 680 : 480;
+    const indirectPerPyeong = Math.round(nonResSalePerPyeong * 0.18);
+    const residual = Math.max(0, nonResSalePerPyeong - buildPerPyeong - indirectPerPyeong);
+    const usableRatio = (100 - Math.min(40, Math.max(0, donationRatePercent))) / 100;
+    const financeFactor = 1 / (1 + Math.max(0.5, projectYears) * 0.075);
+    const maxLandPricePerPyeong = isLandOnly
+      ? askingPerPyeong
+      : Math.max(
+          50,
+          Math.round(residual * Math.max(0.8, farPercent / 100) * usableRatio * financeFactor)
+        );
+    const gapPercent = Number(
+      (((Math.max(1, askingPerPyeong) - maxLandPricePerPyeong) / maxLandPricePerPyeong) * 100).toFixed(1)
+    );
+    const verdict: '추천' | '협상필요' | '위험' =
+      gapPercent > 15 ? '위험' : gapPercent > 0 ? '협상필요' : '추천';
+    return {
+      salePricePerPyeong: nonResSalePerPyeong,
+      maxLandPricePerPyeong,
+      usableLandRatePercent: 100 - donationRatePercent,
+      financeCostImpactPercent: Number(((1 - financeFactor) * 100).toFixed(1)),
+      gapPercent,
+      verdict,
+      verdictMessage: isLandOnly
+        ? '단순 토지 매입은 분양 역산 대신 공시지가·실거래 평당가와 다필지 매입 현황을 기준으로 비교하세요.'
+        : `연면적 평당 ${nonResSalePerPyeong.toLocaleString('ko-KR')}만 원 가정 시 원토지 적정 상한은 평당 ${maxLandPricePerPyeong.toLocaleString('ko-KR')}만 원입니다.`,
+      persuasionScript: `[${site.region} 부지 협의 안내] 연면적 평당 매각/가치 ${nonResSalePerPyeong.toLocaleString('ko-KR')}만 원 기준 원토지 매입 상한선은 평당 ${maxLandPricePerPyeong.toLocaleString('ko-KR')}만 원입니다.`,
+    };
+  }, [
+    isApartmentLike,
+    isLandOnly,
+    propertyType,
+    site.region,
+    targetPrice84,
+    nonResSalePerPyeong,
+    farPercent,
+    askingPerPyeong,
+    donationRatePercent,
+    projectYears,
+  ]);
 
   const regionParcels = useMemo(
     () => parcels.filter((p) => p.region === site.region),

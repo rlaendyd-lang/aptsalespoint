@@ -13,6 +13,7 @@ import {
   Sparkles,
   Wallet,
 } from 'lucide-react';
+import { calculateStressDsrProfile } from '@/lib/loanPrograms';
 import { getPersonalAssetMeta, PERSONAL_ASSETS } from '@/lib/propertyTypes';
 import { PersonalAssetType, TransactionType } from '@/types/analysis';
 
@@ -169,7 +170,17 @@ export default function PersonalWizardHero({
   const assetMeta = getPersonalAssetMeta(assetType);
   const step2Options = getStep2Options(assetType);
   const selectedStep2 = step2Options[step2ChoiceIdx] || step2Options[0];
-  const estimatedBudget = cashManwon + Math.round(annualIncomeManwon * 5.2);
+  // 스트레스 DSR 3단계(수도권 보수 기본값) 반영 현실적 가용 예산
+  const dsrProfile = calculateStressDsrProfile({
+    region: '수도권',
+    rateType: 'variable',
+    nominalRatePercent: 4.0,
+    propertyPriceManwon: cashManwon + annualIncomeManwon * 4,
+  });
+  const monthlyRate = dsrProfile.dsrScreeningRatePercent / 100 / 12;
+  const maxMonthlyPay = (annualIncomeManwon * 0.4) / 12;
+  const dsrFactor = (1 - Math.pow(1 + monthlyRate, -360)) / monthlyRate;
+  const estimatedBudget = cashManwon + Math.round(maxMonthlyPay * dsrFactor);
 
   return (
     <section className="rounded-3xl border border-sky-200/90 bg-gradient-to-br from-sky-50/80 via-white to-blue-50/50 p-5 sm:p-7 shadow-[0_10px_32px_rgba(2,132,199,0.08)] space-y-5">
@@ -204,19 +215,26 @@ export default function PersonalWizardHero({
         )}
       </div>
 
-      {/* STEP 1: 무엇을 알아보고 계신가요? (6가지 중 1개만 고르기) */}
+      {/* STEP 1: 무엇을 알아보고 계신가요? (6가지 중 1개만 고르기 + 1초 바로 탐색 숏컷) */}
       {step === 1 && (
         <div className="space-y-4">
-          <div className="space-y-1">
-            <span className="text-xs font-extrabold text-sky-700">
-              질문 1 / 3 · 공적 데이터 입지·상권 검증
-            </span>
-            <h2 className="text-xl sm:text-2xl font-black text-slate-900">
-              어느 동네·상권의 안전성과 가치를 검증해 볼까요?
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500">
-              개별 호가 매물 대신 국토부 실거래·전세안전·학군·공매/경매 데이터를 유형별로 정밀 검증합니다.
-            </p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200/80 bg-amber-50/80 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-800">
+                질문 1 / 3 · 공적 데이터 입지·상권 검증
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+                어느 동네·상권의 안전성과 가치를 검증해 볼까요?
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500">
+                개별 호가 매물 대신 국토부 실거래·전세안전·학군·공매/경매 데이터를 유형별로 정밀 검증합니다.
+              </p>
+            </div>
+            <img
+              src="/assets/hero-building-3d.jpg"
+              alt="우리 동네 3D 보금자리"
+              className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl object-cover border border-sky-200 shadow-sm shrink-0"
+            />
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
@@ -242,6 +260,43 @@ export default function PersonalWizardHero({
                 <p className="text-[11px] text-slate-500 line-clamp-1">{item.subtitle}</p>
               </button>
             ))}
+          </div>
+
+          {/* 1초 법칙: 3단계 강제 없이 인기 동네·검색·TOP 5 즉시 진입 */}
+          <div className="rounded-2xl border border-sky-100 bg-white/85 p-3 space-y-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <span className="shrink-0 text-[11px] font-extrabold text-sky-700">
+                바로 보기:
+              </span>
+              {(POPULAR_BY_ASSET[assetType] || POPULAR_BY_ASSET.apt).map((loc) => (
+                <button
+                  key={loc}
+                  type="button"
+                  onClick={() => onQuickSearch(loc)}
+                  className="shrink-0 rounded-full border border-sky-200 bg-sky-50/70 px-2.5 py-1 text-[11px] font-bold text-sky-800 hover:bg-sky-100 transition"
+                >
+                  {loc}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onFocusSearchBar}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-extrabold text-slate-700 hover:border-sky-300 hover:text-sky-700 transition"
+              >
+                <Search className="h-3.5 w-3.5" />
+                동네 직접 검색하기
+              </button>
+              <button
+                type="button"
+                onClick={onOpenRecommend}
+                className="inline-flex items-center gap-1 rounded-xl bg-sky-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-sky-500 transition"
+              >
+                <Award className="h-3.5 w-3.5" />
+                내 예산 유망 동네 TOP 5
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -283,6 +338,43 @@ export default function PersonalWizardHero({
                 <ArrowRight className="h-5 w-5 text-slate-300 group-hover:text-sky-600 shrink-0 transition" />
               </button>
             ))}
+          </div>
+
+          {/* 1초 법칙: 3단계 강제 없이 인기 동네·검색·TOP 5 즉시 진입 */}
+          <div className="rounded-2xl border border-sky-100 bg-white/85 p-3 space-y-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <span className="shrink-0 text-[11px] font-extrabold text-sky-700">
+                바로 보기:
+              </span>
+              {(POPULAR_BY_ASSET[assetType] || POPULAR_BY_ASSET.apt).map((loc) => (
+                <button
+                  key={loc}
+                  type="button"
+                  onClick={() => onQuickSearch(loc)}
+                  className="shrink-0 rounded-full border border-sky-200 bg-sky-50/70 px-2.5 py-1 text-[11px] font-bold text-sky-800 hover:bg-sky-100 transition"
+                >
+                  {loc}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onFocusSearchBar}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-extrabold text-slate-700 hover:border-sky-300 hover:text-sky-700 transition"
+              >
+                <Search className="h-3.5 w-3.5" />
+                동네 직접 검색하기
+              </button>
+              <button
+                type="button"
+                onClick={onOpenRecommend}
+                className="inline-flex items-center gap-1 rounded-xl bg-sky-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-sky-500 transition"
+              >
+                <Award className="h-3.5 w-3.5" />
+                내 예산 유망 동네 TOP 5
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -439,6 +531,43 @@ export default function PersonalWizardHero({
                 {addr.split(' ').slice(-2).join(' ')}
               </button>
             ))}
+          </div>
+
+          {/* 1초 법칙: 3단계 강제 없이 인기 동네·검색·TOP 5 즉시 진입 */}
+          <div className="rounded-2xl border border-sky-100 bg-white/85 p-3 space-y-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <span className="shrink-0 text-[11px] font-extrabold text-sky-700">
+                바로 보기:
+              </span>
+              {(POPULAR_BY_ASSET[assetType] || POPULAR_BY_ASSET.apt).map((loc) => (
+                <button
+                  key={loc}
+                  type="button"
+                  onClick={() => onQuickSearch(loc)}
+                  className="shrink-0 rounded-full border border-sky-200 bg-sky-50/70 px-2.5 py-1 text-[11px] font-bold text-sky-800 hover:bg-sky-100 transition"
+                >
+                  {loc}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onFocusSearchBar}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-extrabold text-slate-700 hover:border-sky-300 hover:text-sky-700 transition"
+              >
+                <Search className="h-3.5 w-3.5" />
+                동네 직접 검색하기
+              </button>
+              <button
+                type="button"
+                onClick={onOpenRecommend}
+                className="inline-flex items-center gap-1 rounded-xl bg-sky-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-sky-500 transition"
+              >
+                <Award className="h-3.5 w-3.5" />
+                내 예산 유망 동네 TOP 5
+              </button>
+            </div>
           </div>
         </div>
       )}

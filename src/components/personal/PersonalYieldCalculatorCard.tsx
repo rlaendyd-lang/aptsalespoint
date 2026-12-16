@@ -61,7 +61,14 @@ export default function PersonalYieldCalculatorCard({
   // 수익형(오피스텔·상가·단독) 계산
   const yieldCalc = useMemo(() => {
     const loanAmount = Math.round((purchasePrice * ltvPercent) / 100);
-    const acqTaxRate = assetType === 'house' ? 0.011 : 0.046;
+    const acqTaxRate =
+      assetType === 'house'
+        ? 0.011
+        : assetType === 'land'
+        ? isFarmland
+          ? 0.034
+          : 0.046
+        : 0.046;
     const acqTax = Math.round(purchasePrice * acqTaxRate);
     const actualCashNeeded = Math.max(1000, purchasePrice - loanAmount - deposit + acqTax);
     const annualRent = monthlyRent * 12;
@@ -77,6 +84,7 @@ export default function PersonalYieldCalculatorCard({
 
     return {
       loanAmount,
+      acqTaxRate,
       acqTax,
       actualCashNeeded,
       grossYield,
@@ -105,6 +113,7 @@ export default function PersonalYieldCalculatorCard({
 
     return {
       loanAmount,
+      acqTaxRate,
       acqTax,
       requiredCash,
       monthlyInterest,
@@ -503,7 +512,7 @@ export default function PersonalYieldCalculatorCard({
 
       <p className="flex items-center gap-1 text-[11px] text-slate-500">
         <Info className="h-3.5 w-3.5 shrink-0 text-sky-600" />
-        취득세 4.6%(약 {formatMoney(yieldCalc.acqTax)}원) 포함 기준이며, 관리비·부가세·공실 기간을 보수적으로 감안하세요.
+        취득세 {(yieldCalc.acqTaxRate * 100).toFixed(1)}%(약 {formatMoney(yieldCalc.acqTax)}원) 포함 기준이며, 관리비·부가세·공실 기간을 보수적으로 감안하세요.
       </p>
     </section>
   );
