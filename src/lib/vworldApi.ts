@@ -654,11 +654,11 @@ export async function fetchVWorldLandSnapshot(
   const apiKey = process.env.VWORLD_API_KEY;
   if (!apiKey) return null;
 
-  // 쉼표(,)로 구분된 다필지 지번 파싱 (최대 5개)
+  // 쉼표(,)로 구분된 다필지 지번 파싱 (최대 5개, "외 N필지" 표기 제거)
   const rawLots = lotAddress
     ? lotAddress
         .split(',')
-        .map((s) => s.trim())
+        .map((s) => s.replace(/\s*외\s*\d+\s*필지.*$/, '').trim())
         .filter(Boolean)
         .slice(0, 5)
     : [];
