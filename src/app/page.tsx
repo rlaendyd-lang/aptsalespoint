@@ -137,6 +137,7 @@ export default function HomePage() {
   const [assetType, setAssetType] = useState<PersonalAssetType>('apt');
   const [transactionType, setTransactionType] = useState<TransactionType>('presale');
   const [lifestyleId, setLifestyleId] = useState<PersonalLifestyleId>('first_home');
+  void setLifestyleId;
   const [annualIncomeManwon, setAnnualIncomeManwon] = useState<number>(7500);
   const [cashManwon, setCashManwon] = useState<number>(20000);
   const [subscriptionProfile, setSubscriptionProfile] = useState<UserSubscriptionProfile>(
@@ -1815,6 +1816,53 @@ export default function HomePage() {
                     <span>{isDownloadingPdf ? 'PDF 생성 중...' : 'PDF 보고서 저장'}</span>
                   </button>
                 )}
+              </div>
+            )}
+
+            {/* 개인용 분석 결과 진입 시 모바일 하단 고정 엄지존 4버튼 바 */}
+            {currentData && userMode === 'personal' && (
+              <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-sky-200 bg-white/95 backdrop-blur-md px-3 py-2 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
+                <div className="grid grid-cols-4 gap-1.5 max-w-md mx-auto">
+                  <button
+                    type="button"
+                    disabled={activeChapter === 1}
+                    onClick={() => {
+                      const order = [1, 2, 3, 6, 4, 5] as const;
+                      const idx = order.indexOf(activeChapter as (typeof order)[number]);
+                      handleSelectChapter(idx > 0 ? order[idx - 1] : 1);
+                    }}
+                    className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-extrabold text-slate-700 disabled:opacity-35"
+                  >
+                    ← 이전
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectChapter(5)}
+                    className="min-h-[42px] rounded-xl border border-sky-200 bg-sky-50 text-[11px] font-extrabold text-sky-800"
+                  >
+                    찜·비교
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsRecommendOpen(true)}
+                    className="min-h-[42px] rounded-xl border border-indigo-200 bg-indigo-50 text-[11px] font-extrabold text-indigo-700"
+                  >
+                    맞춤추천
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const order = [1, 2, 3, 6, 4, 5] as const;
+                      const idx = order.indexOf(activeChapter as (typeof order)[number]);
+                      handleSelectChapter(
+                        idx >= 0 && idx < order.length - 1 ? order[idx + 1] : 5
+                      );
+                    }}
+                    className="min-h-[42px] rounded-xl bg-sky-600 text-[11px] font-extrabold text-white"
+                  >
+                    다음 장 →
+                  </button>
+                </div>
               </div>
             )}
 

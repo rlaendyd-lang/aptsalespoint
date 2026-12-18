@@ -4,6 +4,7 @@ import { RegionalMarketPulse } from '@/lib/liveMarketCalibration';
 import { calculateStressDsrProfile } from '@/lib/loanPrograms';
 import { resolveNationalPlanContext } from '@/lib/nationalPlans';
 import { OfficialPublicDataSnapshot } from '@/lib/publicDataApi';
+import { clampCurrentAdjustmentTotal } from '@/lib/scoringStandards';
 import { VWorldLandSnapshot } from '@/lib/vworldApi';
 import { PropertyType, RegionAnalysisResult } from '@/types/analysis';
 
@@ -251,6 +252,8 @@ export function applyDeterministicCalibration(
   let priceDelta = 0;
   let policyDelta = 0;
   let sentDelta = 0;
+  // 원천 법령 부적격·규제 감점은 일반 수급/입지 보정(-6 ~ +6)과 별도 트랙(최대 -10점)으로 분리
+  let regulatoryPenalty = 0;
   let infraEvalSummary = { locDelta: 0, hasUnmitigatedDirectNimby: false };
 
   // 1. 유형별 전세가율 / 토지·상가 공시지가 배수 채점
@@ -393,11 +396,11 @@ export function applyDeterministicCalibration(
           : propertyType === 'land' || propertyType === 'factory_warehouse'
           ? 4
           : 2;
-      policyDelta -= penalty;
+      regulatoryPenalty = Math.max(-10, regulatoryPenalty - penalty);
       notes.push(
         `브이월드 규제지역(${vworldInfo.regulatoryAlerts.join(', ')}) 확인 · ${
           propertyType === 'data_center' ? '법령상 설치 불가/부적격 위험' : '인허가 주의'
-        } (정책 -${penalty}점)`
+        } (법령규제 별도트랙 -${penalty}점)`
       );
     }
 
@@ -539,6 +542,17 @@ export function applyDeterministicCalibration(
     notes.push(...nationalPlan.summaryNotes.slice(0, 2));
   }
 
+  // 일반 수급·입지 보정 트랙 합계에 단일 상하한 캡(-6 ~ +6점) 적용 후 원천 규제 트랙을 별도 차감
+  const rawNormalSum = locDelta + priceDelta + policyDelta + sentDelta;
+  const clampedNormalSum = clampCurrentAdjustmentTotal(rawNormalSum);
+  if (rawNormalSum !== 0 && clampedNormalSum !== rawNormalSum) {
+    const scale = clampedNormalSum / rawNormalSum;
+    locDelta = Math.round(locDelta * scale);
+    priceDelta = Math.round(priceDelta * scale);
+    policyDelta = Math.round(policyDelta * scale);
+    sentDelta = clampedNormalSum - locDelta - priceDelta - policyDelta;
+  }
+
   result.scores.locationInfra.score = Math.min(
     30,
     Math.max(0, result.scores.locationInfra.score + locDelta)
@@ -549,7 +563,7 @@ export function applyDeterministicCalibration(
   );
   result.scores.policyDev.score = Math.min(
     20,
-    Math.max(0, result.scores.policyDev.score + policyDelta)
+    Math.max(0, result.scores.policyDev.score + policyDelta + regulatoryPenalty)
   );
   result.scores.sentimentMomentum.score = Math.min(
     20,

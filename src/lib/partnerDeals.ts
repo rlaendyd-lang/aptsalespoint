@@ -5,6 +5,10 @@
  */
 
 import type { EncryptedVaultPayload } from '@/lib/partnerCrypto';
+import { calculateProjectFeasibility } from '@/lib/feasibilityEngine';
+import { getLoanProgramsForPropertyType } from '@/lib/loanPrograms';
+import { buildMassingSimulation } from '@/lib/massingEngine';
+import { PropertyType } from '@/types/analysis';
 
 export type PartnerRole = 'landowner' | 'agent_pm' | 'developer';
 
@@ -131,6 +135,12 @@ export interface AssemblyParcelItem {
   pricePerPyeongManwon: number;
   /** 기존 필지와 연접(붙어있음) 여부 */
   isContiguous: boolean;
+  /** 권리관계 상태 (정상 / 근저당 / 소송·압류 / 임차권 위험) */
+  rightsStatus?: 'clean' | 'mortgage' | 'litigation' | 'lease_risk';
+  /** 지주 소유 지분율 (%) - 100 미만이면 공유지분 */
+  ownershipSharePercent?: number;
+  /** 4m 이상 도로 접도 여부 */
+  hasRoadFrontage?: boolean;
   /** 비고 (권리관계·지주 성향 등) */
   note?: string;
 }
@@ -235,8 +245,18 @@ export interface PartnerEconomicsResult {
   constructionAndOtherCostEok: number;
   /** 세전 예상 개발이익 (억원) */
   grossDevProfitEok: number;
-  /** 예상 사업 IRR (%) */
+  /** 예상 사업 IRR (%) - 총투자비 기준 연환산 */
   estimatedIrrPercent: number;
+  /** 프로젝트 IRR (%) */
+  projectIrrPercent?: number;
+  /** 자기자본 IRR (%) */
+  equityIrrPercent?: number;
+  /** 적자 시 하방 노출 손실액 (억원) */
+  downsideExposureEok?: number;
+  /** 적용 사업 방식 ('cash_buyout' | 'land_in_kind_trust') */
+  dealStructure?: 'cash_buyout' | 'land_in_kind_trust';
+  /** 손익분기 분양률 (%) */
+  bepSaleRatePercent?: number;
   /** [대지주] 단독 매각 시 추정 가치 (억원, 소필지 할인 12% 반영) */
   soloSaleValueEok: number;
   /** [대지주] 합필 매각 시 추정 가치 (억원) */
@@ -338,6 +358,9 @@ export function calculatePartnerEconomics(params: {
   landownerSharePercent: number;
   landInsightScore: number;
   buildCostPerPyeongManwon?: number;
+  propertyCategory?: PartnerPropertyCategory;
+  dealStructure?: 'cash_buyout' | 'land_in_kind_trust';
+  saleRatePercent?: number;
 }): PartnerEconomicsResult {
   const {
     metrics,
@@ -347,35 +370,75 @@ export function calculatePartnerEconomics(params: {
     landownerSharePercent,
     landInsightScore,
     buildCostPerPyeongManwon = 1050,
+    propertyCategory = 'apt',
+    dealStructure = 'cash_buyout',
+    saleRatePercent = 100,
   } = params;
 
-  // 연면적(지상) = 대지면적(평) × 용적률(%)
-  const grossFloorPyeong = metrics.totalAreaPyeong * (targetFarPercent / 100);
-  // 전용·공용 포함 분양가능면적 비율(약 78% 보수 적용)
-  const saleablePyeong = grossFloorPyeong * 0.78;
-  // 84㎡(공급 약 34평 기준) 분양가 → 평당 분양가 환산
-  const presalePerPyeongManwon = presalePrice84Manwon / 34;
+  const mappedPropType: PropertyType =
+    propertyCategory === 'commercial'
+      ? 'commercial'
+      : propertyCategory === 'officetel'
+      ? 'officetel'
+      : propertyCategory === 'industrial'
+      ? 'factory_warehouse'
+      : 'apt_large';
 
-  const totalRevenueManwon = saleablePyeong * presalePerPyeongManwon;
-  const totalRevenueEok = Number((totalRevenueManwon / 10000).toFixed(1));
+  // massingEngine + feasibilityEngine 단일 엔진으로 지하층 가산·PF 이자·분양률 통합 계산
+  const sim = buildMassingSimulation({
+    propertyType: mappedPropType,
+    regionName: '서울특별시',
+    landUseZones: ['제3종일반주거지역'],
+    customAreaPyeong: Math.max(100, metrics.totalAreaPyeong),
+    donationRatePercent: 10,
+  });
+  sim.maxTotalFloorAreaPyeong = Math.round(metrics.totalAreaPyeong * (targetFarPercent / 100));
+  sim.maxTotalFloorAreaSqm = Math.round(sim.maxTotalFloorAreaPyeong * 3.3058);
 
-  const totalLandCostEok = metrics.totalLandCostEok;
-  // 평당 건축비 + 인허가 + PF 금융비 + 분양경비 보수적 합산
-  const constructionAndOtherCostManwon =
-    grossFloorPyeong * buildCostPerPyeongManwon + totalRevenueManwon * 0.08;
-  const constructionAndOtherCostEok = Number((constructionAndOtherCostManwon / 10000).toFixed(1));
+  const presalePerPyeongManwon = Math.round(presalePrice84Manwon / 34);
+  const programPresets = getLoanProgramsForPropertyType(mappedPropType);
+  const pfPreset =
+    programPresets.find((p) => p.id === 'project_pf') || programPresets[0];
 
-  const grossDevProfitEok = Number(
-    (totalRevenueEok - totalLandCostEok - constructionAndOtherCostEok).toFixed(1)
+  const totalLandManwon = Math.round(metrics.totalLandCostEok * 10000);
+  const equityManwon =
+    dealStructure === 'land_in_kind_trust'
+      ? Math.round(totalLandManwon * 0.8)
+      : Math.round(totalLandManwon * 0.25);
+
+  const feas = calculateProjectFeasibility(sim, {
+    landPricePerPyeongManwon: metrics.avgPricePerPyeongManwon,
+    salePricePerFloorPyeongManwon: presalePerPyeongManwon,
+    buildCostPerFloorPyeongManwon: buildCostPerPyeongManwon,
+    propertyType: mappedPropType,
+    loanProgram: pfPreset,
+    ltvPercent: dealStructure === 'land_in_kind_trust' ? 50 : 70,
+    loanMonths: dealStructure === 'land_in_kind_trust' ? 24 : 30,
+    saleRatePercent,
+    equityManwon,
+  });
+
+  const totalRevenueEok = feas.totalRevenueEok;
+  const totalLandCostEok = feas.landCostEok;
+  const constructionAndOtherCostEok = Number(
+    (feas.constructionCostEok + feas.indirectAndFinanceCostEok).toFixed(1)
   );
+  const grossDevProfitEok = feas.netProfitEok;
+  const downsideExposureEok =
+    grossDevProfitEok < 0 ? Number(Math.abs(grossDevProfitEok).toFixed(1)) : 0;
 
-  // 사업 기간 2.8년 가정 단순 연환산 수익률(IRR 근사치)
-  const totalCostEok = Math.max(1, totalLandCostEok + constructionAndOtherCostEok);
-  const rawMarginPercent = (grossDevProfitEok / totalCostEok) * 100;
-  const scoreAdjust = (landInsightScore - 65) * 0.12;
-  const estimatedIrrPercent = Number(Math.max(0, Math.min(35, rawMarginPercent * 0.75 + scoreAdjust)).toFixed(1));
+  const years = dealStructure === 'land_in_kind_trust' ? 2.2 : 2.6;
+  const totalCostSafe = Math.max(1, feas.totalCostEok);
+  const equityEok = Math.max(1, equityManwon / 10000);
+  const scoreAdj = (landInsightScore - 70) * 0.08;
+  const projectIrrPercent = Number(
+    Math.max(0, Math.min(30, ((grossDevProfitEok / totalCostSafe) * 100) / years + scoreAdj)).toFixed(1)
+  );
+  const equityIrrPercent = Number(
+    Math.max(0, Math.min(45, ((grossDevProfitEok / equityEok) * 100) / years)).toFixed(1)
+  );
+  const estimatedIrrPercent = projectIrrPercent;
 
-  // 1) 대지주 관점: 소필지 단독 매각은 개발 제약으로 약 12% 할인 평가, 합필 시 정상가, 공동사업 시 개발이익 지분 배분
   const soloSaleValueEok = Number((totalLandCostEok * 0.88).toFixed(1));
   const assembledSaleValueEok = totalLandCostEok;
   const positiveProfitEok = Math.max(0, grossDevProfitEok);
@@ -383,12 +446,10 @@ export function calculatePartnerEconomics(params: {
   const jointDevExpectedReturnEok = Number((assembledSaleValueEok + jointDevBonusEok).toFixed(1));
   const jointDevUpsideEok = Number((jointDevExpectedReturnEok - soloSaleValueEok).toFixed(1));
 
-  // 2) 공인중개사 / 부지발굴(PM) 관점: 법정 중개보수(0.9%)와 PM 용역 성과보수 분리 산정
   const statutoryBrokerageManwon = Math.round(totalLandCostEok * 10000 * 0.009);
   const pmConsultingFeeManwon = Math.round(positiveProfitEok * 10000 * (pmFeeRatePercent / 100));
   const totalPartnerCompensationManwon = statutoryBrokerageManwon + pmConsultingFeeManwon;
 
-  // 3) 시행사 관점: 지주공동 셰어 + PM 성과보수 차감 후 순이익
   const netDeveloperProfitEok = Number(
     (grossDevProfitEok - jointDevBonusEok - pmConsultingFeeManwon / 10000).toFixed(1)
   );
@@ -399,6 +460,11 @@ export function calculatePartnerEconomics(params: {
     constructionAndOtherCostEok,
     grossDevProfitEok,
     estimatedIrrPercent,
+    projectIrrPercent,
+    equityIrrPercent,
+    downsideExposureEok,
+    dealStructure,
+    bepSaleRatePercent: feas.bepSaleRatePercent,
     soloSaleValueEok,
     assembledSaleValueEok,
     jointDevExpectedReturnEok,
@@ -670,6 +736,21 @@ export function evaluatePartnerDealFeasibility(params: {
   // 1. 비연접 필지 체크
   if (!allContiguous) {
     blockedReasons.push('서로 떨어진(비연접) 필지가 포함되어 있어 단일 단지·건축 인허가가 불가능합니다.');
+  }
+
+  // 1-1. 전체 합필 필지 기준 맹지 미해소 및 소송·압류·공유지분 특수권리 게이트
+  if (parcels.length > 0 && parcels.every((p) => p.hasRoadFrontage === false)) {
+    blockedReasons.push('합필된 전체 필지가 4m 이상 도로와 접하지 않은 맹지 상태여서 건축 인허가가 불가합니다.');
+  }
+  const hasLitigation = parcels.some((p) => p.rightsStatus === 'litigation');
+  if (hasLitigation) {
+    conditionalReasons.push('소송·압류·가처분 등 특수권리 필지가 포함되어 있어 말소·합의 조건 확인이 필수입니다.');
+  }
+  const hasPartialShare = parcels.some(
+    (p) => typeof p.ownershipSharePercent === 'number' && p.ownershipSharePercent < 100
+  );
+  if (hasPartialShare) {
+    conditionalReasons.push('공유지분(100% 미만) 필지가 포함되어 전 지분권자 매도 동의 확보가 필요합니다.');
   }
 
   // 2. 절대 개발 불가 법령 구역 체크 (동의어 중복 방지)

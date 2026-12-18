@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { FormEvent, useState } from 'react';
 import { Lock, ArrowRight, ShieldCheck, AlertCircle, KeyRound } from 'lucide-react';
 
@@ -69,9 +70,11 @@ export default function AccessPage() {
         <div className="flex flex-col items-center text-center mb-7">
           <div className="mb-4 relative">
             <div className="h-20 w-20 overflow-hidden rounded-[22px] shadow-md">
-              <img
+              <Image
                 src="/assets/brand-logo.jpg"
                 alt="랜드 인사이트 공식 로고"
+                width={80}
+                height={80}
                 className="h-full w-full object-cover scale-[1.08]"
               />
             </div>

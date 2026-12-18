@@ -113,15 +113,28 @@ export default function PersonalLifestyleCard({
         ? 76
         : clampScore(82 + (data.scores.locationInfra.score - 18));
 
-    // 전세·집값 안전 점수: 경매 낙찰가율 + 준공 후 악성 미분양 + 가격·수급 점수 기반
+    // 전세·집값 안전 점수: 경매 낙찰가율 + 준공 후 악성 미분양 + 전세가율 + VWorld 규제 + 공매 신탁/지분 + 가격·수급 점수 통합 (PersonalSafetyCard와 일치)
     const auctionRate = data.officialData?.courtAuction?.avgWinningRatePercent;
     const unsoldCount = data.officialData?.futureIndicators?.unsoldHousingCount ?? 0;
+    const afterUnsoldCount =
+      data.officialData?.futureIndicators?.afterCompletionUnsoldCount ?? 0;
+    const jeonseRatio = data.officialData?.jeonseRatioPercent ?? 0;
+    const regulatoryAlertsCount =
+      data.officialData?.vworldLandInfo?.regulatoryAlerts?.length ?? 0;
+    const trustOrShareCount =
+      data.officialData?.onbidAuction?.trustOrShareCount ?? 0;
+
     let safetyRaw = (data.scores.priceSupply.score / 30) * 84 + 10;
     if (typeof auctionRate === 'number' && auctionRate > 0) {
-      if (auctionRate < 70) safetyRaw -= 12;
+      if (auctionRate < 72) safetyRaw -= 12;
       else if (auctionRate >= 85) safetyRaw += 6;
     }
-    if (unsoldCount >= 1500) safetyRaw -= 10;
+    if (unsoldCount >= 1500) safetyRaw -= 8;
+    if (afterUnsoldCount >= 300) safetyRaw -= 10;
+    if (jeonseRatio >= 80) safetyRaw -= 12;
+    else if (jeonseRatio >= 72) safetyRaw -= 4;
+    if (regulatoryAlertsCount > 0) safetyRaw -= 6;
+    if (trustOrShareCount > 0) safetyRaw -= 5;
     const assetSafetyScore = clampScore(safetyRaw);
 
     const confidence = evaluateScoreConfidence(data);

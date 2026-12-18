@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -633,7 +634,9 @@ export default function PartnerWorkspace({
       if (metrics.committedAreaPercent >= 75) autoThemes.push('high_consent');
       if (proposerRole === 'landowner') autoThemes.push('joint_dev');
       if (economics.estimatedIrrPercent >= 15) autoThemes.push('high_irr');
-      autoThemes.push('station_core');
+      if (/역세권|역|GTX|신분당|지하철/.test(`${regionName} ${privateOwnerNote}`)) {
+        autoThemes.push('station_core');
+      }
 
       const newDeal: PartnerDealCard = {
         id: `deal-user-${Date.now()}`,
@@ -808,12 +811,30 @@ export default function PartnerWorkspace({
       return;
     }
 
+    if (!alreadyUnlocked) {
+      if (memberAccount?.isDemo && !ncndaTargetDeal.isSample) {
+        setDecryptError(
+          '체험용 예시 계정에서는 실전 등록 매물을 열람할 수 없습니다. 정식 정보로 가입·인증해 주세요.'
+        );
+        return;
+      }
+    }
+
     if (ncndaTargetDeal.encryptedVault && escrowPreviewMap[ncndaTargetDeal.id] === undefined) {
+      // 암호화 금고가 있는 경우 복호화 시도 후 평문 폴백
+      const decrypted =
+        vaultPassphrase.trim().length >= 4
+          ? await decryptSensitiveDealVault<PrivateVaultContent>(
+              ncndaTargetDeal.encryptedVault,
+              vaultPassphrase.trim()
+            ).catch(() => null)
+          : null;
       setEscrowPreviewMap((prev) => ({
         ...prev,
         [ncndaTargetDeal.id]: {
-          exactAddress: ncndaTargetDeal.exactAddress,
-          parcels: ncndaTargetDeal.parcels,
+          exactAddress: decrypted?.exactAddress || ncndaTargetDeal.exactAddress,
+          parcels: decrypted?.parcels || ncndaTargetDeal.parcels,
+          privateOwnerNote: decrypted?.privateOwnerNote,
         },
       }));
     }
@@ -856,24 +877,6 @@ export default function PartnerWorkspace({
     setNcndaTargetDeal(null);
     setNcndaAgreed(false);
   };
-
-  const handleSelfDecryptOptional = async (deal: PartnerDealCard, pass: string) => {
-    if (!deal.encryptedVault || !pass) return;
-    try {
-      const plain = await decryptSensitiveDealVault<PrivateVaultContent>(deal.encryptedVault, pass);
-      setEscrowPreviewMap((prev) => ({
-        ...prev,
-        [deal.id]: {
-          exactAddress: plain.exactAddress,
-          parcels: plain.parcels,
-          privateOwnerNote: plain.privateOwnerNote,
-        },
-      }));
-    } catch {
-      // ignore
-    }
-  };
-  void handleSelfDecryptOptional;
 
   const activeDetailFilterCount =
     (boardThemeFilter !== 'all' ? 1 : 0) + (boardCategoryFilter !== 'all' ? 1 : 0);
@@ -924,9 +927,11 @@ export default function PartnerWorkspace({
       <div className="rounded-2xl border border-indigo-200/80 bg-white px-3.5 py-2.5 shadow-[0_4px_16px_rgba(79,70,229,0.06)] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl ring-1 ring-indigo-200 shadow-sm">
-            <img
+            <Image
               src="/assets/brand-logo.jpg"
               alt="랜드 인사이트 로고"
+              width={36}
+              height={36}
               className="h-full w-full object-cover scale-[1.08] hue-rotate-[110deg] saturate-[1.15] brightness-[1.02]"
             />
           </div>
@@ -2189,13 +2194,24 @@ export default function PartnerWorkspace({
                                 {onAnalyzeDealRegion && (
                                   <button
                                     type="button"
-                                    onClick={() =>
+                                    onClick={() => {
+                                      const targetParcels =
+                                        escrowData?.parcels?.length
+                                          ? escrowData.parcels
+                                          : deal.parcels;
+                                      const assembledLotQuery =
+                                        targetParcels && targetParcels.length > 0
+                                          ? targetParcels
+                                              .slice(0, 5)
+                                              .map((p) => p.jibun)
+                                              .join(', ')
+                                          : escrowData?.exactAddress || deal.exactAddress;
                                       onAnalyzeDealRegion(
                                         deal.region,
-                                        escrowData?.exactAddress || deal.exactAddress,
+                                        assembledLotQuery,
                                         deal.landInsightScore
-                                      )
-                                    }
+                                      );
+                                    }}
                                     className="w-full inline-flex items-center justify-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/60 px-3 py-2 text-[11px] font-extrabold text-indigo-700 hover:bg-indigo-100 transition"
                                   >
                                     <Compass className="h-3.5 w-3.5" />

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   ExternalLink,
@@ -65,6 +65,13 @@ export default function PersonalPresaleRadarCard({
   const [items, setItems] = useState<PresaleNoticeItem[]>([]);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
+  // 관심 지역(currentRegion)이 변경되면 권역 필터를 자동으로 동기화
+  useEffect(() => {
+    if (currentRegion) {
+      setAreaScope(inferDefaultScope(currentRegion));
+    }
+  }, [currentRegion]);
+
   const subEval = useMemo(() => evaluateUserSubscription(profile), [profile]);
   const estimatedBudgetManwon = useMemo(() => {
     const regionForDsr = areaScope === '전국' ? '수도권' : areaScope;
@@ -92,6 +99,9 @@ export default function PersonalPresaleRadarCard({
         body: JSON.stringify({
           areaScope: targetScope,
           regionHint: currentRegion || '',
+          housingTrack: profile.housingTrack,
+          savingsTotalManwon: profile.savingsTotalManwon,
+          incomePercentTier: profile.incomePercentTier,
           generalScore: subEval.generalScore,
           multiChildScore: subEval.multiChildScore,
           hasMultiChild: profile.minorChildrenCount >= 2,

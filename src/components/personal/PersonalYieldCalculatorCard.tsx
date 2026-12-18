@@ -38,12 +38,12 @@ export default function PersonalYieldCalculatorCard({
 }: PersonalYieldCalculatorCardProps) {
   const defaultPrice =
     assetType === 'commercial'
-      ? 55000
+      ? Math.max(35000, Math.round((data.officialData?.aptTradeAvg84 ?? 55000) * 0.85))
       : assetType === 'land'
       ? Math.max(20000, (data.officialData?.landAvgPerPyeongManwon ?? 300) * 100)
       : assetType === 'house'
-      ? 65000
-      : 28000;
+      ? Math.max(30000, data.officialData?.aptTradeAvg84 ?? 65000)
+      : Math.max(18000, Math.round((data.officialData?.aptTradeAvg84 ?? 45000) * 0.55));
 
   const [purchasePrice, setPurchasePrice] = useState<number>(defaultPrice);
   const [deposit, setDeposit] = useState<number>(
@@ -58,29 +58,48 @@ export default function PersonalYieldCalculatorCard({
   const [interestRate, setInterestRate] = useState<number>(4.5);
   const [isFarmland, setIsFarmland] = useState<boolean>(false);
 
-  // 수익형(오피스텔·상가·단독) 계산
+  // 수익형(오피스텔·상가·단독) 계산: 보수적 20년 원리금 분할상환 + OpEx(공실·관리비 10%) 기본, 이자만 거치 비교 병기
   const yieldCalc = useMemo(() => {
-    const loanAmount = Math.round((purchasePrice * ltvPercent) / 100);
-    const acqTaxRate =
-      assetType === 'house'
-        ? 0.011
-        : assetType === 'land'
-        ? isFarmland
-          ? 0.034
-          : 0.046
-        : 0.046;
+    const rawLoanAmount = Math.round((purchasePrice * ltvPercent) / 100);
+    // 대출+보증금 합산이 매매가의 85%를 넘지 않도록 레버리지 상한 가드 적용
+    const maxLeverageTotal = Math.round(purchasePrice * 0.85);
+    const loanAmount = Math.max(0, Math.min(rawLoanAmount, maxLeverageTotal - deposit));
+    const acqTaxRate = assetType === 'house' ? 0.011 : 0.046;
     const acqTax = Math.round(purchasePrice * acqTaxRate);
-    const actualCashNeeded = Math.max(1000, purchasePrice - loanAmount - deposit + acqTax);
+    // 최소 자기자본 15% 분모 방어로 수백 % 수익률 왜곡 차단
+    const minEquityFloor = Math.max(1000, Math.round(purchasePrice * 0.15));
+    const actualCashNeeded = Math.max(
+      minEquityFloor,
+      purchasePrice - loanAmount - deposit + acqTax
+    );
     const annualRent = monthlyRent * 12;
     const grossYield = Number(((annualRent / purchasePrice) * 100).toFixed(2));
-    const monthlyInterest = Math.round((loanAmount * (interestRate / 100)) / 12);
-    const monthlyNetCash = monthlyRent - monthlyInterest;
+    const opExMonthly = Math.round(monthlyRent * 0.1); // 공실·수선·관리비 10%
+    const effectiveMonthlyRent = monthlyRent - opExMonthly;
+
+    // 20년(240개월) 원리금 균등 분할상환 월 납입액
+    const mRate = interestRate / 100 / 12;
+    const amortMonths = 240;
+    const monthlyAmortPayment =
+      loanAmount > 0 && mRate > 0
+        ? Math.round((loanAmount * mRate) / (1 - Math.pow(1 + mRate, -amortMonths)))
+        : 0;
+    const monthlyInterestOnly = Math.round((loanAmount * (interestRate / 100)) / 12);
+
+    // 기본 보수 순현금흐름(20년 원리금 + OpEx 10% 차감) vs 이자 거치 단순 비교
+    const monthlyNetCash = effectiveMonthlyRent - monthlyAmortPayment;
+    const monthlyInterestOnlyNet = monthlyRent - monthlyInterestOnly;
     const netYield = Number(
       (((monthlyNetCash * 12) / actualCashNeeded) * 100).toFixed(2)
     );
-    const vacancy3MonthCost = monthlyInterest * 3;
+    const interestOnlyYield = Number(
+      (((monthlyInterestOnlyNet * 12) / actualCashNeeded) * 100).toFixed(2)
+    );
+    const vacancy3MonthCost = monthlyAmortPayment * 3;
     const rtiRatio =
-      monthlyInterest > 0 ? Number((monthlyRent / monthlyInterest).toFixed(2)) : 9.9;
+      monthlyInterestOnly > 0
+        ? Number((monthlyRent / monthlyInterestOnly).toFixed(2))
+        : 9.9;
 
     return {
       loanAmount,
@@ -88,9 +107,12 @@ export default function PersonalYieldCalculatorCard({
       acqTax,
       actualCashNeeded,
       grossYield,
-      monthlyInterest,
+      monthlyInterest: monthlyAmortPayment,
+      monthlyInterestOnly,
       monthlyNetCash,
       netYield,
+      interestOnlyYield,
+      opExMonthly,
       vacancy3MonthCost,
       rtiRatio,
       isCashEnough: cashManwon >= actualCashNeeded,
@@ -502,8 +524,8 @@ export default function PersonalYieldCalculatorCard({
             : `이자 차감 순수익률이 연 ${yieldCalc.netYield}%로 낮아 분양·매입가 네고가 필요합니다`}
         </p>
         <p className="text-xs opacity-90">
-          예상 대출 {formatMoney(yieldCalc.loanAmount)}원(월 이자 {yieldCalc.monthlyInterest}만 원) ·
-          공실 3개월 버팀 비용 약 {yieldCalc.vacancy3MonthCost.toLocaleString('ko-KR')}만 원
+          [보수 기준: 20년 원리금 분할상환 + 공실·관리비 10%({yieldCalc.opExMonthly}만)] 예상 대출 {formatMoney(yieldCalc.loanAmount)}원(월 원리금 {yieldCalc.monthlyInterest}만 원 · 이자만 거치 시 연 {yieldCalc.interestOnlyYield}%) ·
+          3개월 버팀 비용 약 {yieldCalc.vacancy3MonthCost.toLocaleString('ko-KR')}만 원
           {assetType === 'commercial'
             ? ` · 은행 대출 심사(RTI) ${yieldCalc.rtiRatio}배 (${yieldCalc.rtiRatio >= 1.5 ? '1.5배↑ 양호' : '1.5배 미만 주의'})`
             : ''}

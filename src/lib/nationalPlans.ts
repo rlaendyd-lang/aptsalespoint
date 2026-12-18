@@ -183,7 +183,7 @@ const NATIONAL_INDUSTRIAL_PLANS: PlanRule[] = [
 // 3. 제4·5차 국가철도망 구축계획(GTX A·B·C·D·E·F 및 2복선화) & 노후계획도시/3기 신도시
 const RAIL_AND_HOUSING_PLANS: PlanRule[] = [
   {
-    pattern: /(파주|운정|고양|킨텍스|삼성|수서|성남|용인|동탄|화성|평택)/,
+    pattern: /(파주|운정|고양|킨텍스|강남.*삼성|강남.*수서|성남|용인|동탄|화성|평택)/,
     planName: '제4·5차 국가철도망(GTX-A · 수서~평택 2복선화)',
     note: 'GTX-A 수혜 및 수도권 남북 광역급행철도 축',
     futureBoost: 1,
@@ -195,7 +195,7 @@ const RAIL_AND_HOUSING_PLANS: PlanRule[] = [
     futureBoost: 1,
   },
   {
-    pattern: /(양주|덕정|의정부|창동|광운대|삼성|양재|과천|금정|수원|안산|천안|아산)/,
+    pattern: /(양주|덕정|의정부|창동|광운대|강남.*삼성|양재|과천|군포.*금정|수원|안산|천안|아산)/,
     planName: '제4·5차 국가철도망(GTX-C)',
     note: 'GTX-C 수도권 종단·충청권 연장 광역급행철도 축',
     futureBoost: 1,
@@ -207,9 +207,9 @@ const RAIL_AND_HOUSING_PLANS: PlanRule[] = [
     futureBoost: 1,
   },
   {
-    pattern: /(분당|일산|평촌|중동|산본)/,
+    pattern: /(분당|일산|안양.*평촌|부천.*중동|군포.*산본)/,
     planName: '노후계획도시 특별법(1기 신도시 선도지구)',
-    note: '노후계획도시 선도지구 용적률 상향·통합재건축 추진 권역',
+    note: '노후계획도시 선도지구 용적률 상향·통합재건축 추진 권역 (추가분담금·공공기여·재초환 리스크 병행 확인 필수)',
     futureBoost: 1,
   },
   {
@@ -262,7 +262,7 @@ const RAIL_AND_HOUSING_PLANS: PlanRule[] = [
     futureBoost: 1,
   },
   {
-    pattern: /(원주|춘천|태백|영동|삼척|강릉|감곡|음성|진천)/,
+    pattern: /(원주|춘천|태백|(?:충북|충청).*영동|삼척|강릉|감곡|음성|진천)/,
     planName: '제5차 국가철도망(원주~춘천·태백영동·중부내륙 지선)',
     note: '원주~춘천선·태백영동선 고속화·중부내륙선 감곡~혁신도시 지선 축',
     futureBoost: 1,
@@ -296,7 +296,7 @@ const HIGHWAY_EXPANSION_PLANS: PlanRule[] = [
     futureBoost: 1,
   },
   {
-    pattern: /(영월|정선|태백|삼척|동해|진천|영동|포천|세종|안성)/,
+    pattern: /(영월|정선|태백|삼척|동해|진천|(?:충북|충청).*영동|포천|세종|안성)/,
     planName: '제2차 고속도로 건설계획(동서6축 영월~삼척·영동~진천·세종~포천)',
     note: '국가 간선도로망 단절구간 신설(영월~삼척·영동~진천·세종~포천) 광역 접근성 개선 축',
     futureBoost: 1,
@@ -464,12 +464,17 @@ export function resolveNationalPlanContext(
   // 5. 기회발전특구 통합고시(비수도권 투자 세제·규제 특례 · 단독 매칭만으로 미래 상한 해제 금지)
   if (capitalZone === '비수도권' && OPPORTUNITY_ZONES_PATTERN.test(clean)) {
     matchedPlans.push('기회발전특구 통합고시(산업통상부 고시 제2026-010호)');
-    const isIndustryOrCommercial =
-      propertyType === 'factory_warehouse' ||
-      propertyType === 'data_center' ||
-      propertyType === 'land' ||
-      propertyType === 'commercial';
-    if (isIndustryOrCommercial) {
+    if (propertyType === 'factory_warehouse') {
+      policyDelta += 1;
+      summaryNotes.push(
+        '[기회발전특구 · 산업/물류] 비수도권 세제·규제 특례 권역 (+1점 · 지식산업센터 공실률 및 저온/상온 물류 수급 구분 확인 필수)'
+      );
+    } else if (propertyType === 'data_center') {
+      policyDelta += 1;
+      summaryNotes.push(
+        '[기회발전특구 · 데이터센터] 분산에너지법 전력계통영향평가 및 변전소·송전망 전력 여유 용량 확보 여부가 핵심 (+1점)'
+      );
+    } else if (propertyType === 'land' || propertyType === 'commercial') {
       policyDelta += 1;
       summaryNotes.push(
         '[기회발전특구] 비수도권 세제·규제 특례 및 기업투자 유치 권역 (산업 인허가 우대 +1점)'

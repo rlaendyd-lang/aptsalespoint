@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useMemo } from 'react';
 import { ArrowRight, Compass, HeartHandshake, MapPin, ShieldCheck, Wallet } from 'lucide-react';
 import {
@@ -97,9 +98,11 @@ export default function PersonalHeroSection({
           </p>
         </div>
 
-        <img
+        <Image
           src="/assets/hero-building-3d.jpg"
           alt="우리 가족 새 보금자리 일러스트"
+          width={112}
+          height={112}
           className="w-16 h-16 sm:w-28 sm:h-28 rounded-2xl object-cover border border-sky-200 shadow-sm shrink-0"
         />
       </div>

@@ -76,8 +76,10 @@ export function mergePolygonsUnion(polys: Point2D[][]): Point2D[] {
 export function resolveZoningRule(
   landUseZones: string[],
   propertyType: PropertyType = 'apt_large',
-  regionName = ''
+  regionName = '',
+  donationRatePercent = 0
 ): ZoningRuleSpec {
+  void donationRatePercent;
   const isSeoul = /서울/.test(regionName);
   const isGyeonggiIncheon = /경기|인천/.test(regionName);
 
@@ -386,11 +388,35 @@ export function buildMassingSimulation(params: {
   parkingParamOverride?: number;
 }): MassingSimulationResult {
   const propertyType = params.propertyType || 'apt_large';
-  const zoningRule = resolveZoningRule(
+  const zoningRuleRaw = resolveZoningRule(
     params.landUseZones || [],
     propertyType,
-    params.regionName || ''
+    params.regionName || '',
+    params.donationRatePercent ?? 0
   );
+  const isSpatialInnovation = /도시혁신|복합용도|입지규제최소/.test(
+    (params.landUseZones || []).join(' ')
+  );
+  const donationBonus =
+    (params.donationRatePercent ?? 0) > 10
+      ? Math.min(
+          Math.round(zoningRuleRaw.farLimitPercent * 0.2),
+          Math.round(((params.donationRatePercent ?? 0) - 10) * 1.5)
+        )
+      : 0;
+  const zoningRule: ZoningRuleSpec =
+    isSpatialInnovation || donationBonus > 0
+      ? {
+          ...zoningRuleRaw,
+          zoneName: isSpatialInnovation
+            ? `${zoningRuleRaw.zoneName}·복합용도특례`
+            : `${zoningRuleRaw.zoneName}(기부채납 인센티브)`,
+          farLimitPercent:
+            zoningRuleRaw.farLimitPercent +
+            donationBonus +
+            (isSpatialInnovation ? Math.round(zoningRuleRaw.farLimitPercent * 0.25) : 0),
+        }
+      : zoningRuleRaw;
 
   const rawPolygons =
     Array.isArray(params.realPolygons) && params.realPolygons.length > 0
@@ -530,8 +556,26 @@ export function buildMassingSimulation(params: {
       ? 3
       : 2;
 
+  // 2026.11 시행 정북방향 일조 이격 (주거지역 한정: 10m 이하 1.5m, 10~17m 5m, 17m 초과 H/2)
+  const isResidentialZone = !['commercial', 'factory_warehouse', 'data_center'].includes(
+    propertyType
+  );
+  const buildHeightM = estimatedFloors * 2.9;
+  const northSetbackM = !isResidentialZone
+    ? 0
+    : buildHeightM <= 10
+    ? 1.5
+    : buildHeightM <= 17
+    ? 5.0
+    : buildHeightM * 0.5;
+  // 소형 필지 0개동 방지 가드: 북측 이격 후 최소 남북 여유폭이 확보되도록 남측 축소 보정
+  const effectiveMaxY = Math.max(
+    minY + blockH + gapY * 0.5,
+    maxY - Math.min(northSetbackM, spanY * 0.35)
+  );
+
   let dongIdx = 1;
-  for (let y = minY + gapY * 0.4; y + blockH <= maxY - gapY * 0.2; y += blockH + gapY) {
+  for (let y = minY + gapY * 0.4; y + blockH <= effectiveMaxY; y += blockH + gapY) {
     for (let x = minX + gapX * 0.4; x + blockW <= maxX - gapX * 0.2; x += blockW + gapX) {
       if (buildings.length >= maxBuildings) break;
       if (isRectInsideMergedParcels(x, y, blockW, blockH, polygons)) {

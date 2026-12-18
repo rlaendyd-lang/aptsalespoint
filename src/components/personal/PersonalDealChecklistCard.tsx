@@ -269,37 +269,58 @@ export default function PersonalDealChecklistCard({
         })}
       </div>
 
-      {/* 토지·상가 경·공매 참여 시 접이식 필수 체크 */}
-      {(assetType === 'land' || assetType === 'commercial') && (
-        <div className="rounded-2xl border border-amber-200/90 bg-amber-50/40 p-3 space-y-2">
-          <button
-            type="button"
-            onClick={() => setShowOnbidChecklist((v) => !v)}
-            className="w-full flex items-center justify-between gap-2 text-left text-xs font-extrabold text-amber-900"
-          >
-            <span>온비드 공매·경매 참여 시 추가 필수 체크 (보증금 10% · 인도명령 부재)</span>
-            <ChevronDown
-              className={`h-4 w-4 shrink-0 transition-transform ${
-                showOnbidChecklist ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
-          {showOnbidChecklist && (
-            <ul className="space-y-1.5 text-[11px] text-slate-700 leading-relaxed pt-1 border-t border-amber-200/70">
-              <li>
-                • <b>보증금 기준 차이</b>: 법원 경매는 최저매각가격의 10%이지만, 온비드 공매는{' '}
-                <b>내가 써낸 입찰가의 10%</b>를 가상계좌에 입금해야 합니다.
-              </li>
-              <li>
-                • <b>인도명령 부재</b>: 공매는 인도명령 제도가 없어 점유자가 버틸 경우 명도소송이 필요합니다. 나대지·무점유 여부를 우선 확인하세요.
-              </li>
-              <li>
-                • <b>유찰 저감·감정시점</b>: 공매는 매주 10%씩 최대 50% 저감되므로 회차별 저감가와 감정평가 기준시점 시세 괴리를 비교하세요.
-              </li>
-            </ul>
-          )}
-        </div>
-      )}
+      {/* 전 유형 경·공매 및 신탁·당해세 접이식 필수 체크 (기본 접힘) */}
+      <div className="rounded-2xl border border-amber-200/90 bg-amber-50/40 p-3 space-y-2">
+        <button
+          type="button"
+          onClick={() => setShowOnbidChecklist((v) => !v)}
+          className="w-full flex items-center justify-between gap-2 text-left text-xs font-extrabold text-amber-900"
+        >
+          <span>경·공매 · 담보신탁 · 당해세 필수 체크 (보증금·배당요구·인도명령)</span>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 transition-transform ${
+              showOnbidChecklist ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+        {showOnbidChecklist && (
+          <ul className="space-y-1.5 text-[11px] text-slate-700 leading-relaxed pt-1 border-t border-amber-200/70">
+            <li>
+              • <b>담보신탁 매물</b>: 등기부상 소유자가 신탁사인 경우 임대차 계약 전 <b>신탁원부</b> 발급 및 신탁사(우선수익자) 서면 임대 동의를 반드시 확인하세요.
+            </li>
+            <li>
+              • <b>압류공매 당해세 법정기일 예외</b>: 개정 세법에 따라 임차인의 확정일자가 당해세(재산세·종부세) 법정기일보다 빠르면 보증금이 우선 변제될 수 있습니다.
+            </li>
+            <li>
+              • <b>법원 경매 선순위·특수권리</b>: 말소기준권리보다 앞선 대항력 임차인의 <b>배당요구 여부</b>, 전입세대열람내역, 유치권·법정지상권·가처분 등 특수권리를 확인하세요.
+            </li>
+            <li>
+              • <b>보증금 · 인도명령 차이</b>: 법원 경매는 최저매각가의 10%·인도명령이 가능하지만, 온비드 공매는 <b>내가 써낸 입찰가의 10%</b>가 보증금이며 인도명령이 없어 명도소송이 필요할 수 있습니다.
+            </li>
+            <li className="pt-1 flex flex-wrap gap-2">
+              <a
+                href="https://www.onbid.co.kr"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-50"
+              >
+                온비드 공매 조회 ↗
+              </a>
+              <a
+                href="https://www.courtauction.go.kr"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-[11px] font-bold text-sky-800 hover:bg-sky-50"
+              >
+                대법원 경매정보 ↗
+              </a>
+            </li>
+            <li>
+              • <b>유찰 저감·감정시점</b>: 공매는 매주 10%씩 최대 50% 저감되므로 회차별 저감가와 감정평가 기준시점 시세 괴리를 비교하세요.
+            </li>
+          </ul>
+        )}
+      </div>
 
       {/* 공적장부 바로가기 (토지이음·브이월드·인터넷등기소·건축물대장) */}
       <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">

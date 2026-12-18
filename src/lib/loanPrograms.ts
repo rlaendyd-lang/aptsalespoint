@@ -335,7 +335,7 @@ export interface StressDsrProfile {
  */
 export function calculateStressDsrProfile(params: {
   region?: string;
-  rateType: 'fixed' | 'mixed' | 'variable';
+  rateType: 'fixed' | 'periodic' | 'mixed' | 'variable';
   nominalRatePercent: number;
   propertyPriceManwon?: number;
 }): StressDsrProfile {
@@ -359,9 +359,15 @@ export function calculateStressDsrProfile(params: {
         : 1.5;
   }
 
-  // 변동금리는 스트레스 금리 100% 전가, 혼합형은 60%, 고정·주기형은 30% 수준 반영
+  // 순수고정(0.0) · 주기형(0.3) · 혼합형(0.6) · 변동금리(1.0) 스트레스 가중치 적용
   const rateTypeWeight =
-    params.rateType === 'variable' ? 1.0 : params.rateType === 'mixed' ? 0.6 : 0.3;
+    params.rateType === 'variable'
+      ? 1.0
+      : params.rateType === 'mixed'
+      ? 0.6
+      : params.rateType === 'periodic'
+      ? 0.3
+      : 0.0;
   const appliedStressSpreadPercent = Number(
     (baseStressRatePercent * rateTypeWeight).toFixed(2)
   );
@@ -380,7 +386,9 @@ export function calculateStressDsrProfile(params: {
       ? '변동 100%'
       : params.rateType === 'mixed'
       ? '혼합형 60%'
-      : '고정·주기형 감면';
+      : params.rateType === 'periodic'
+      ? '주기형 30%'
+      : '순수고정 0%';
   const summaryNote = `DSR 심사금리 ${dsrScreeningRatePercent}% (${tierLabel} · ${rateLabel} +${appliedStressSpreadPercent}%p)`;
 
   return {
@@ -400,7 +408,7 @@ export function calculateStressDsrProfile(params: {
  */
 export function estimateLoanRate(
   program: LoanProgramPreset,
-  rateType: 'fixed' | 'mixed' | 'variable',
+  rateType: 'fixed' | 'periodic' | 'mixed' | 'variable',
   regionScore: number,
   options?: {
     region?: string;
@@ -421,8 +429,9 @@ export function estimateLoanRate(
   else if (regionScore >= 70) scoreSpreadAdjust = -0.2;
   else if (regionScore < 60) scoreSpreadAdjust = 0.8;
 
-  // 고정금리는 변동금리 대비 약 +0.3%p 안정 프리미엄 반영
-  const fixedPremium = rateType === 'fixed' ? 0.3 : 0;
+  // 순수고정금리는 변동금리 대비 약 +0.3%p, 주기형은 +0.15%p 안정 프리미엄 반영
+  const fixedPremium =
+    rateType === 'fixed' ? 0.3 : rateType === 'periodic' ? 0.15 : 0;
 
   const estimatedRatePercent = Number(
     Math.max(

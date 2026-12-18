@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useState } from 'react';
 import {
   AlertTriangle,
@@ -189,6 +190,8 @@ export default function ScoreOverviewCard({
   const regRisk: { tone: 'emerald' | 'amber' | 'rose'; text: string } =
     regulatoryAlerts.length > 0
       ? { tone: 'rose', text: `규제 ${regulatoryAlerts.length}건` }
+      : isMetroCapital && isOvercrowdedSchool
+      ? { tone: 'amber', text: '대출축소·학군과밀' }
       : isMetroCapital || isOvercrowdedSchool
       ? { tone: 'amber', text: isMetroCapital ? '대출 한도 축소' : '학군 협의필요' }
       : { tone: 'emerald', text: '규제 양호' };
@@ -307,9 +310,19 @@ export default function ScoreOverviewCard({
             </h2>
           </div>
 
-          <img
-            src="/assets/hero-building-3d.jpg"
-            alt="3D 모던 랜드마크 건물"
+          <Image
+            src={
+              scorePropertyType === 'commercial'
+                ? '/assets/commercial-tower-3d.jpg'
+                : scorePropertyType === 'land'
+                ? '/assets/map-pin-3d.jpg'
+                : scorePropertyType === 'apt_large' || scorePropertyType === 'apt_small'
+                ? '/assets/apt-complex-3d.jpg'
+                : '/assets/hero-building-3d.jpg'
+            }
+            alt="유형별 3D 건물 썸네일"
+            width={96}
+            height={96}
             className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-2xl object-cover border border-slate-200/80 shadow-sm"
           />
         </div>

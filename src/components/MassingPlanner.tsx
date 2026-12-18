@@ -503,7 +503,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
     return () => {
       cancelled = true;
     };
-  }, [vworld?.lat, vworld?.lng, data.region, data.lotAddress, propertyType, data.isRecommendedAutoAssemble]);
+  }, [vworld?.lat, vworld?.lng, vworld?.landUseZones, data.region, data.lotAddress, propertyType, data.isRecommendedAutoAssemble]);
 
   const recommendedBundles = useMemo(
     () => buildRecommendedBundles(nearbyParcels, propertyType),
@@ -549,6 +549,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
   const isAllNonBuildableSelection =
     selectedParcelObjects.length > 0 && buildableSelectedParcels.length === 0;
 
+  const [svgZoom, setSvgZoom] = useState<number>(1);
   const [nonBuildableNotice, setNonBuildableNotice] = useState<string | null>(null);
 
   const effectivePolygons = useMemo(() => {
@@ -585,7 +586,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
         donationRatePercent: donationRate,
         parkingParamOverride: parkingParam,
       }),
-    [propertyType, vworld, fallbackZones, effectivePolygons, effectiveAreaSqm, customPyeong, donationRate, parkingParam]
+    [propertyType, data.region, vworld, fallbackZones, effectivePolygons, effectiveAreaSqm, customPyeong, donationRate, parkingParam]
   );
 
   const feasibility = useMemo(
@@ -854,9 +855,38 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
             />
           </div>
         ) : (
-          <div className="w-full h-72 sm:h-80 flex items-center justify-center">
+          <div className="relative w-full h-72 sm:h-80 flex items-center justify-center overflow-hidden rounded-xl">
+            <div className="absolute top-2 right-2 z-10 flex items-center gap-1 rounded-lg bg-slate-800/85 border border-slate-600/80 px-1.5 py-1 text-[10px] font-bold text-white shadow">
+              <button
+                type="button"
+                onClick={() => setSvgZoom((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))}
+                className="px-1.5 hover:text-cyan-300"
+                title="축소"
+              >
+                -
+              </button>
+              <span className="tabular-nums">{Math.round(svgZoom * 100)}%</span>
+              <button
+                type="button"
+                onClick={() => setSvgZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
+                className="px-1.5 hover:text-cyan-300"
+                title="확대"
+              >
+                +
+              </button>
+              {svgZoom !== 1 && (
+                <button
+                  type="button"
+                  onClick={() => setSvgZoom(1)}
+                  className="px-1 text-cyan-300 hover:underline"
+                >
+                  초기화
+                </button>
+              )}
+            </div>
           <svg
             viewBox={svgMeta.viewBox}
+            style={{ transform: `scale(${svgZoom})`, transition: 'transform 0.15s ease-out' }}
             className="w-full h-full select-none"
             role="img"
             aria-label="주변 필지 터치 합필 및 가설계 배치도"
@@ -1457,6 +1487,7 @@ export default function MassingPlanner({ data }: MassingPlannerProps) {
           const profitInterestDeductionEok = Number(
             (feasibility.financeCostEok - originationFeeEok).toFixed(1)
           );
+          void profitInterestDeductionEok;
           const stressExtraInterestEok = Number(
             (effectiveLoanEok * 0.01 * effectiveYears).toFixed(1)
           );

@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { Building2, Home } from 'lucide-react';
 
@@ -31,6 +32,7 @@ export default function Mini3DAssetPreview({
 }: Mini3DAssetPreviewProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [hasError, setHasError] = useState(false);
   const [loadPercent, setLoadPercent] = useState(0);
   // GLB 재다운로드 없이 시간대 조명만 갱신하기 위한 ref
   const keyLightRef = useRef<{
@@ -47,6 +49,7 @@ export default function Mini3DAssetPreview({
     let frameId = 0;
     let cleanup: (() => void) | null = null;
     setLoaded(false);
+    setHasError(false);
     setLoadPercent(0);
 
     async function init() {
@@ -78,6 +81,20 @@ export default function Mini3DAssetPreview({
         renderer.shadowMap.enabled = true;
         container.innerHTML = '';
         container.appendChild(renderer.domElement);
+
+        // 일조 모드(sunSlot)일 때 그림자 투영을 위한 원형 지반(receiveShadow) 추가
+        if (sunSlot !== undefined) {
+          const groundGeo = new THREE.CircleGeometry(3.4, 48);
+          const groundMat = new THREE.MeshStandardMaterial({
+            color: tone === 'sky' ? 0xe0f2fe : 0xd1fae5,
+            roughness: 0.92,
+          });
+          const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+          groundMesh.rotation.x = -Math.PI / 2;
+          groundMesh.position.y = -0.35;
+          groundMesh.receiveShadow = true;
+          scene.add(groundMesh);
+        }
 
         // 모바일 세로 스크롤 간섭 차단을 위해 줌·팬 비활성화, 회전만 허용
         const controls = new OrbitControls(camera, renderer.domElement);
@@ -198,7 +215,10 @@ export default function Mini3DAssetPreview({
           if (container) container.innerHTML = '';
         };
       } catch {
-        if (!cancelled) setLoaded(false);
+        if (!cancelled) {
+          setLoaded(false);
+          setHasError(true);
+        }
       }
     }
 
@@ -208,6 +228,8 @@ export default function Mini3DAssetPreview({
       cancelled = true;
       if (cleanup) cleanup();
     };
+    // GLB 재로드는 modelPath/tone/height 변경 시에만 수행 (sunSlot은 아래 useEffect에서 조명만 갱신)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modelPath, tone, height]);
 
   // 시간대 버튼 변경 시 GLB 재로드 없이 태양광 각도·색온도만 즉시 전환
@@ -229,7 +251,7 @@ export default function Mini3DAssetPreview({
       style={{ height }}
     >
       <div ref={mountRef} className="w-full h-full" />
-      {!loaded && (
+      {!loaded && !hasError && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
           {tone === 'sky' ? (
             <Home className="h-8 w-8 text-sky-500/80 animate-pulse" />
@@ -241,6 +263,25 @@ export default function Mini3DAssetPreview({
               3D 로딩 {loadPercent}%
             </span>
           )}
+        </div>
+      )}
+      {hasError && (
+        <div className="absolute inset-0 flex items-center justify-center bg-slate-50">
+          <Image
+            src={
+              modelPath.includes('commercial')
+                ? '/assets/commercial-tower-3d.jpg'
+                : modelPath.includes('industrial')
+                ? '/assets/hero-building-3d.jpg'
+                : '/assets/apt-complex-3d.jpg'
+            }
+            alt="3D 건물 미리보기 대체 이미지"
+            fill
+            className="object-cover opacity-90"
+          />
+          <span className="relative z-10 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold text-slate-700 shadow-sm">
+            3D 이미지 대체 보기
+          </span>
         </div>
       )}
       <span

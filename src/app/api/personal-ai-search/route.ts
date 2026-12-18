@@ -482,23 +482,53 @@ ${userContextBlock ? `[사용자 기본 참고 정보] ${userContextBlock}` : ''
           )}만)`;
         }
 
+        // 서버 후처리 강제 경고 배지 및 Soft Ranking 패널티 (토지거래허가·전세위험·공매위험)
+        const warningBadges: string[] = [];
+        let softPenalty = 0;
+        if (/강남|서초|송파|용산|목동|여의도|성수|잠실/.test(item.region)) {
+          warningBadges.push('토허제·실거주의무 확인');
+          softPenalty += 2;
+        }
+        if ((official?.jeonseRatioPercent ?? 0) >= 80) {
+          warningBadges.push(`전세가율 고위험(${official?.jeonseRatioPercent}%)`);
+          softPenalty += 5;
+        }
+        if ((vworld?.regulatoryAlerts?.length ?? 0) > 0) {
+          warningBadges.push(`규제주의(${vworld?.regulatoryAlerts?.[0]})`);
+          softPenalty += 3;
+        }
+
         return {
           ...item,
           estimatedScore: calibratedCurrent,
           futureScore5Y: calibratedFutures.score5Y,
           priceRange: refinedPriceRange,
+          warningBadges,
+          _softRankScore: calibratedCurrent - softPenalty,
           dataEvidence:
             dataEvidence.length > 0
-              ? dataEvidence
+              ? [
+                  ...dataEvidence,
+                  ...warningBadges.map((b) => `⚠️ ${b}`),
+                ]
               : ['공공데이터 미연동 (AI 검색 기반 참고 점수)'],
           verifiedCount,
-        };
+        } as typeof item & { warningBadges: string[]; _softRankScore: number };
       })
     );
 
+    // 4곳 추천(0건 방지)은 유지하되, 토허제·전세위험 지역은 후순위로 Soft Ranking 정렬
+    const rankedRecommendations = [...verifiedRecommendations]
+      .sort((a, b) => (b as { _softRankScore?: number })._softRankScore! - (a as { _softRankScore?: number })._softRankScore!)
+      .map((rec) => {
+        const copy = { ...rec } as Record<string, unknown>;
+        delete copy._softRankScore;
+        return copy;
+      });
+
     return NextResponse.json({
       ...rawResult,
-      recommendations: verifiedRecommendations,
+      recommendations: rankedRecommendations,
     });
   } catch (err) {
     console.error('personal-ai-search error:', err);

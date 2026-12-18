@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import {
   Building2,
@@ -84,7 +85,7 @@ export default function DiscoMapExplorer({
     expectedOpenYear?: string;
     routeName?: string;
   } | null>(null);
-  const [showRadiusOverlay, setShowRadiusOverlay] = useState(false);
+  const [showRadiusOverlay, setShowRadiusOverlay] = useState(() => Boolean(isPersonal));
   const [isLayerDrawerOpen, setIsLayerDrawerOpen] = useState(false);
   const [isSheetExpanded, setIsSheetExpanded] = useState(false);
   const [isFetchingParcel, setIsFetchingParcel] = useState(false);
@@ -452,7 +453,7 @@ export default function DiscoMapExplorer({
         }).addTo(baseParcelLayer);
       }
     }
-  }, [mapReady, centerLat, centerLng, data.region, data.lotAddress, vworldInfo, geocodedCenter, fallbackBaseParcel]);
+  }, [mapReady, centerLat, centerLng, hasValidCenter, data.region, data.lotAddress, vworldInfo, geocodedCenter, fallbackBaseParcel]);
 
   // 브라우저 직접 WMS 키가 확보되면 지적선·용도지역도를 브이월드 직접 WMS(클라이언트 IP)로 전환해 서버 504 우회
   useEffect(() => {
@@ -808,16 +809,18 @@ export default function DiscoMapExplorer({
         interactive: false,
       }).addTo(radiusLayer);
     }
-  }, [mapReady, centerLat, centerLng, showRadiusOverlay]);
+  }, [mapReady, centerLat, centerLng, showRadiusOverlay, hasValidCenter]);
 
   return (
     <section className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_6px_24px_rgba(15,23,42,0.06)] space-y-3.5">
       {/* 상단 헤더 & 3D 에셋 + 레이어 컨트롤 */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
-          <img
+          <Image
             src="/assets/map-pin-3d.jpg"
             alt="3D 지적도 필지 보드"
+            width={44}
+            height={44}
             className="h-11 w-11 shrink-0 rounded-xl object-cover border border-slate-200/80 shadow-sm"
           />
           <div>
@@ -1152,6 +1155,18 @@ export default function DiscoMapExplorer({
                 <p className="text-[10px] text-slate-500">
                   PNU: {selectedParcel.pnu || '-'} · 용도: {selectedParcel.landUseZones.join(', ') || '미확인'}
                 </p>
+                {vworldInfo?.regulatoryAlerts && vworldInfo.regulatoryAlerts.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {vworldInfo.regulatoryAlerts.map((alert, idx) => (
+                      <span
+                        key={idx}
+                        className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700"
+                      >
+                        ⚠️ {isPersonal ? `생활·규제 주의: ${alert}` : alert}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 {selectedParcel.buildingInfo && (
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-[11px] space-y-1">
                     <span className="inline-flex items-center gap-1 font-bold text-slate-800">
@@ -1170,7 +1185,18 @@ export default function DiscoMapExplorer({
                           규모: <b>지상 {selectedParcel.buildingInfo.grndFlrCnt ?? '-'}층</b>
                         </div>
                         <div>
-                          사용승인: <b>{selectedParcel.buildingInfo.useAprDay || '-'}</b>
+                          사용승인:{' '}
+                          <b>{selectedParcel.buildingInfo.useAprDay || '-'}</b>
+                          {(() => {
+                            const rawYear = String(selectedParcel.buildingInfo.useAprDay || '').slice(0, 4);
+                            const yr = Number(rawYear);
+                            const age = yr >= 1950 && yr <= new Date().getFullYear() ? new Date().getFullYear() - yr : null;
+                            return age !== null ? (
+                              <span className="ml-1 rounded bg-sky-100 px-1 py-0.5 text-[9px] font-extrabold text-sky-800">
+                                준공 {age}년차
+                              </span>
+                            ) : null;
+                          })()}
                         </div>
                       </div>
                     ) : selectedParcel.buildingInfo.status === 'empty' ? (

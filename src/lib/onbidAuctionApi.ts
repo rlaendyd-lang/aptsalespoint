@@ -27,6 +27,8 @@ export interface OnbidAuctionSampleItem {
 
 export interface OnbidAuctionBenchmark {
   sampleCount: number;
+  /** 지분·신탁 등으로 시세 평균 산출에서 제외된 공매 건수 */
+  trustOrShareCount?: number;
   avgAppraisalManwon: number;
   avgMinBidManwon: number;
   avgMinBidRatePercent: number;
@@ -399,9 +401,11 @@ export async function fetchOnbidAuctionBenchmark(
   const normalItems = collected.filter(
     (i) => !/지분/.test(i.name) && i.propertyDivision !== '신탁·기타'
   );
+  const trustOrShareCount = collected.length - normalItems.length;
   if (normalItems.length === 0) {
     return {
       sampleCount: 0,
+      trustOrShareCount,
       avgAppraisalManwon: 0,
       avgMinBidManwon: 0,
       avgMinBidRatePercent: 0,
@@ -434,8 +438,8 @@ export async function fetchOnbidAuctionBenchmark(
       : 0;
   const avgFailedCount = Number((totalFailed / metricCount).toFixed(1));
 
-  // 토지 면적(landSqms)이 있는 물건들로 평당 감정가·평당 최저가 산출
-  const landItems = collected.filter((i) => i.landSqm && i.landSqm > 5);
+  // 토지 면적(landSqms)이 있는 일반 물건들로만 평당 감정가·평당 최저가 산출 (지분·신탁 제외)
+  const landItems = normalItems.filter((i) => i.landSqm && i.landSqm > 5);
   let appraisalPricePerPyeong: number | null = null;
   let minBidPricePerPyeong: number | null = null;
   if (landItems.length > 0) {

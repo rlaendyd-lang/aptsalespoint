@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useMemo, useState } from 'react';
 import {
   CartesianGrid,
@@ -84,9 +85,11 @@ export default function TimelineAndForecast({
       {/* 상단 헤더 + 3D 일러스트 */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <img
+          <Image
             src="/assets/growth-chart-3d.jpg"
             alt="3D 미래가치 상승 그래프"
+            width={64}
+            height={64}
             className="w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-2xl object-cover border border-slate-200/80 shadow-sm"
           />
           <div className="min-w-0">

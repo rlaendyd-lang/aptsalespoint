@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useState } from 'react';
 import {
   ArrowLeft,
@@ -230,9 +231,11 @@ export default function PersonalWizardHero({
                 개별 호가 매물 대신 국토부 실거래·전세안전·학군·공매/경매 데이터를 유형별로 정밀 검증합니다.
               </p>
             </div>
-            <img
+            <Image
               src="/assets/hero-building-3d.jpg"
               alt="우리 동네 3D 보금자리"
+              width={80}
+              height={80}
               className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl object-cover border border-sky-200 shadow-sm shrink-0"
             />
           </div>
@@ -531,43 +534,6 @@ export default function PersonalWizardHero({
                 {addr.split(' ').slice(-2).join(' ')}
               </button>
             ))}
-          </div>
-
-          {/* 1초 법칙: 3단계 강제 없이 인기 동네·검색·TOP 5 즉시 진입 */}
-          <div className="rounded-2xl border border-sky-100 bg-white/85 p-3 space-y-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-              <span className="shrink-0 text-[11px] font-extrabold text-sky-700">
-                바로 보기:
-              </span>
-              {(POPULAR_BY_ASSET[assetType] || POPULAR_BY_ASSET.apt).map((loc) => (
-                <button
-                  key={loc}
-                  type="button"
-                  onClick={() => onQuickSearch(loc)}
-                  className="shrink-0 rounded-full border border-sky-200 bg-sky-50/70 px-2.5 py-1 text-[11px] font-bold text-sky-800 hover:bg-sky-100 transition"
-                >
-                  {loc}
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={onFocusSearchBar}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-extrabold text-slate-700 hover:border-sky-300 hover:text-sky-700 transition"
-              >
-                <Search className="h-3.5 w-3.5" />
-                동네 직접 검색하기
-              </button>
-              <button
-                type="button"
-                onClick={onOpenRecommend}
-                className="inline-flex items-center gap-1 rounded-xl bg-sky-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-sky-500 transition"
-              >
-                <Award className="h-3.5 w-3.5" />
-                내 예산 유망 동네 TOP 5
-              </button>
-            </div>
           </div>
         </div>
       )}

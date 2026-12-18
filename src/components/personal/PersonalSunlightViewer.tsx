@@ -25,7 +25,9 @@ export default function PersonalSunlightViewer({
   const current = TIME_SLOTS[slotIdx];
   const isLandOrCommercial = propertyType === 'land' || propertyType === 'commercial';
   const modelPath =
-    propertyType === 'officetel' || propertyType === 'commercial'
+    propertyType === 'commercial'
+      ? '/models/commercial.glb'
+      : propertyType === 'officetel'
       ? '/models/officetel.glb'
       : '/models/apartment.glb';
 
@@ -65,6 +67,16 @@ export default function PersonalSunlightViewer({
       </div>
 
       <Mini3DAssetPreview modelPath={modelPath} tone="sky" height={180} sunSlot={slotIdx} />
+
+      <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-sky-100 bg-sky-50/50 px-3 py-1.5 text-[11px] font-bold text-slate-700">
+        <span>방위 기준:</span>
+        <div className="flex flex-wrap gap-1.5">
+          <span className="rounded-md bg-white px-2 py-0.5 text-sky-800 border border-sky-200">남(거실 정면)</span>
+          <span className="rounded-md bg-white px-2 py-0.5 text-amber-800 border border-amber-200">동(아침 해)</span>
+          <span className="rounded-md bg-white px-2 py-0.5 text-orange-800 border border-orange-200">서(오후 해)</span>
+          <span className="rounded-md bg-white px-2 py-0.5 text-slate-600 border border-slate-200">북(후면)</span>
+        </div>
+      </div>
 
       <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-slate-700">
         <strong className="text-amber-800">{current.label} 채광 팁:</strong>{' '}

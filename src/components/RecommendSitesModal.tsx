@@ -147,6 +147,7 @@ function SiteLandHelper({
   const [nonResSalePerPyeong, setNonResSalePerPyeong] = useState(() =>
     propertyType === 'data_center' ? 2200 : propertyType === 'commercial' ? 2800 : 780
   );
+  void setNonResSalePerPyeong;
   const [farPercent, setFarPercent] = useState(200);
   const [donationRatePercent, setDonationRatePercent] = useState(20);
   const [projectYears, setProjectYears] = useState(2.5);

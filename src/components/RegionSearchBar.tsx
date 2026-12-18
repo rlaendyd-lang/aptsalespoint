@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Building2,
@@ -65,6 +66,7 @@ export default function RegionSearchBar({
   personalAssetLabel = '🏢 아파트',
   onOpenModeSelector,
 }: RegionSearchBarProps) {
+  void onOpenReport;
   const isPersonal = userMode === 'personal';
   const isPartner = userMode === 'partner';
   const [query, setQuery] = useState(isSampleData ? '' : currentRegion);
@@ -133,12 +135,14 @@ export default function RegionSearchBar({
         <div className="flex items-center gap-2.5 min-w-0">
           <div
             className={`h-9 w-9 shrink-0 overflow-hidden rounded-xl shadow-sm ${
-              isPersonal ? 'ring-1 ring-sky-200' : isPartner ? 'ring-1 ring-amber-300' : ''
+              isPersonal ? 'ring-1 ring-sky-200' : isPartner ? 'ring-1 ring-indigo-300' : ''
             }`}
           >
-            <img
+            <Image
               src="/assets/brand-logo.jpg"
               alt="랜드 인사이트 로고"
+              width={36}
+              height={36}
               className={`h-full w-full object-cover scale-[1.08] transition ${
                 isPersonal
                   ? 'hue-rotate-[68deg] saturate-[1.35] brightness-[1.02]'

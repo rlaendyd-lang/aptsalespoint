@@ -65,16 +65,51 @@ function formatManwon(manwon: number): string {
   return `${rem.toLocaleString('ko-KR')}만`;
 }
 
-function normalizeAreaKeyword(areaScope: string): string {
-  if (areaScope.includes('서울')) return '서울';
+function normalizeAreaKeywords(areaScope: string): string[] {
+  const keywords: string[] = [];
+  if (areaScope.includes('서울')) keywords.push('서울');
+  if (areaScope.includes('인천')) keywords.push('인천');
   if (areaScope.includes('경기') || areaScope.includes('수도권 남부') || areaScope.includes('수도권 북부')) {
-    return '경기';
+    keywords.push('경기');
   }
-  if (areaScope.includes('인천')) return '인천';
-  if (areaScope.includes('충청') || areaScope.includes('세종') || areaScope.includes('대전')) return '충청';
-  if (areaScope.includes('부산') || areaScope.includes('울산') || areaScope.includes('경남')) return '부산';
-  if (areaScope.includes('대구') || areaScope.includes('경북')) return '대구';
-  return '';
+  if (areaScope.includes('충청') || areaScope.includes('세종') || areaScope.includes('대전')) {
+    keywords.push('충남', '충북', '대전', '세종');
+  }
+  if (areaScope.includes('부산') || areaScope.includes('울산') || areaScope.includes('경남')) {
+    keywords.push('부산', '울산', '경남');
+  }
+  if (areaScope.includes('대구') || areaScope.includes('경북')) {
+    keywords.push('대구', '경북');
+  }
+  return keywords;
+}
+
+/** 청약홈 주택형별 분양가격 API(getAPTLttotPblancMdl)로 대표 공급가(만 원) 실측 조회 */
+async function fetchApplyhomeModelPriceManwon(
+  apiKey: string,
+  houseManageNo?: string
+): Promise<number | null> {
+  if (!houseManageNo) return null;
+  try {
+    const url = `https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancMdl?page=1&perPage=10&cond%5BHOUSE_MANAGE_NO%3A%3AEQ%5D=${encodeURIComponent(
+      houseManageNo
+    )}&serviceKey=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(2500) });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      data?: Array<{ LTTOT_TOP_AMOUNT?: string | number; SUPLY_AR?: string | number }>;
+    };
+    const rows = Array.isArray(json.data) ? json.data : [];
+    const prices = rows
+      .map((r) => Number(String(r.LTTOT_TOP_AMOUNT ?? '').replace(/[^0-9]/g, '')))
+      .filter((n) => Number.isFinite(n) && n >= 5000);
+    if (prices.length === 0) return null;
+    // 중간값에 가까운 대표 분양가(만 원) 반환
+    prices.sort((a, b) => a - b);
+    return prices[Math.floor(prices.length / 2)];
+  } catch {
+    return null;
+  }
 }
 
 async function fetchApplyhomeLiveItems(
@@ -83,7 +118,7 @@ async function fetchApplyhomeLiveItems(
   const apiKey = process.env.DATA_GO_KR_API_KEY;
   if (!apiKey || apiKey === 'your_data_go_kr_api_key_here') return [];
 
-  const areaKeyword = normalizeAreaKeyword(areaScope);
+  const areaKeywords = normalizeAreaKeywords(areaScope);
   const results: Array<Omit<PresaleNoticeItem, 'recommendedTrack' | 'personalStrategy'>> = [];
 
   const endpoints = [
@@ -114,11 +149,8 @@ async function fetchApplyhomeLiveItems(
         for (const row of rows) {
           const addr = row.HSSPLY_ADRES || row.SUBSCRPT_AREA_CODE_NM || '';
           if (
-            areaKeyword &&
-            !addr.includes(areaKeyword) &&
-            !(areaKeyword === '충청' && /충남|충북|대전|세종/.test(addr)) &&
-            !(areaKeyword === '부산' && /부산|울산|경남/.test(addr)) &&
-            !(areaKeyword === '대구' && /대구|경북/.test(addr))
+            areaKeywords.length > 0 &&
+            !areaKeywords.some((kw) => addr.includes(kw))
           ) {
             continue;
           }
@@ -161,7 +193,22 @@ async function fetchApplyhomeLiveItems(
     })
   );
 
-  return results.slice(0, 6);
+  const topResults = results.slice(0, 6);
+  // 청약홈 공고 상위 건에 대해 주택형별 분양가격 API(getAPTLttotPblancMdl) 병렬 실측 연동
+  await Promise.all(
+    topResults.map(async (item) => {
+      if (item.category !== 'upcoming') return;
+      const parts = item.id.split('-');
+      const manageNo = parts.length >= 3 ? parts.slice(2).join('-') : '';
+      const realPrice = await fetchApplyhomeModelPriceManwon(apiKey, manageNo);
+      if (realPrice) {
+        item.estimatedPriceManwon = realPrice;
+        item.priceLabel = `공고 대표 분양가 약 ${formatManwon(realPrice)}원`;
+      }
+    })
+  );
+
+  return topResults;
 }
 
 async function fetchGeminiUpcomingAndAdditional(
@@ -346,6 +393,9 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as {
       areaScope?: string;
       regionHint?: string;
+      housingTrack?: 'private' | 'public';
+      savingsTotalManwon?: number;
+      incomePercentTier?: number;
       generalScore?: number;
       multiChildScore?: number;
       hasMultiChild?: boolean;

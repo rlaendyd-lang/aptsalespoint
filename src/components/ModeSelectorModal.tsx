@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { ArrowRight, Building2, Handshake, Home, X } from 'lucide-react';
 
 export type UserMode = 'personal' | 'pro' | 'partner';
@@ -60,10 +61,11 @@ export default function ModeSelectorModal({
             }`}
           >
             <div className="relative h-36 sm:h-40 w-full overflow-hidden rounded-xl border border-sky-200/80 bg-sky-50">
-              <img
+              <Image
                 src="/assets/mode-personal.jpg"
                 alt="일반 개인용 내집마련 3D 일러스트"
-                className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                fill
+                className="object-cover object-top transition-transform duration-300 group-hover:scale-105"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-sky-950/15 via-transparent to-transparent" />
             </div>
@@ -99,10 +101,11 @@ export default function ModeSelectorModal({
             }`}
           >
             <div className="relative h-36 sm:h-40 w-full overflow-hidden rounded-xl border border-emerald-200/80 bg-emerald-50">
-              <img
+              <Image
                 src="/assets/mode-pro.jpg"
                 alt="기업·개발자용 3D 사업 분석 일러스트"
-                className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                fill
+                className="object-cover object-top transition-transform duration-300 group-hover:scale-105"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-emerald-950/15 via-transparent to-transparent" />
             </div>
@@ -138,10 +141,11 @@ export default function ModeSelectorModal({
             }`}
           >
             <div className="relative h-36 sm:h-40 w-full overflow-hidden rounded-xl border border-indigo-200/80 bg-slate-50">
-              <img
+              <Image
                 src="/assets/mode-partner.jpg"
                 alt="토지작업·공동개발 3D 일러스트"
-                className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
+                fill
+                className="object-cover object-center transition-transform duration-300 group-hover:scale-105"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-indigo-950/15 via-transparent to-transparent" />
             </div>

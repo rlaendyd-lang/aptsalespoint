@@ -19,6 +19,23 @@ export interface PolicyContext {
 
 export type PolicyRegulationTier = 'regulated_core' | 'metro_non_regulated' | 'non_metro';
 
+/**
+ * 연도·지역별 규제 등급 판별 (2023.01.03 대책 이후 강남3구·용산만 규제핵심 유지, 그 외 수도권은 비규제 전환)
+ */
+export function getPolicyTierForYear(region: string, year: number): PolicyRegulationTier {
+  const isMetro = /서울|경기|인천/.test(region);
+  if (!isMetro) return 'non_metro';
+  if (year >= 2023) {
+    return /강남|서초|송파|용산/.test(region) ? 'regulated_core' : 'metro_non_regulated';
+  }
+  if (year >= 2017) {
+    return /서울|과천|성남|분당|하남|광명|수원|용인|화성|동탄|세종/.test(region)
+      ? 'regulated_core'
+      : 'metro_non_regulated';
+  }
+  return 'metro_non_regulated';
+}
+
 export function getPolicyContextForYear(
   year: number,
   isMetro: boolean,

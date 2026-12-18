@@ -170,9 +170,11 @@ export function simulateScores(
       ? -4
       : 0;
   const brandBonus = projectOptions.brandTier === 'major' ? 3 : 0;
+  // 시뮬레이터 가산 보너스 합계가 과도하게 부풀려지지 않도록 최대 +5점 상한 제한
+  const totalOptionsAdjust = Math.min(5, priceCapBonus + scaleBonus + brandBonus);
   const finalTotalScore = Math.min(
     100,
-    Math.max(0, totalScore + priceCapBonus + scaleBonus + brandBonus)
+    Math.max(0, totalScore + totalOptionsAdjust)
   );
   const gradeInfo = getScoreGradeInfo(finalTotalScore);
 

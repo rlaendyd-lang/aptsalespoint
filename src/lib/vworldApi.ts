@@ -541,7 +541,7 @@ async function searchNearbyHighwayICs(
 ): Promise<HighwayIcPoint[]> {
   const bboxSize = 0.09; // 약 반경 10km 내외
   const bbox = `${lng - bboxSize},${lat - bboxSize},${lng + bboxSize},${lat + bboxSize}`;
-  const icKeywords = ['IC', '나들목', 'TG'];
+  const icKeywords = ['IC', '나들목', 'TG', 'JC', '분기점'];
 
   const IC_VALID_REGEX = /(?:[가-힣0-9]IC|나들목|TG|요금소|JC|분기점)(?:\s*\([^)]*\))?$/i;
   const IC_NOISE_REGEX =
@@ -619,12 +619,30 @@ async function searchNearbyHighwayICs(
     })
   );
 
-  // 동일 IC 명칭(또는 150m 이내 중복 좌표) 병합
+  // 동일 IC 명칭 또는 반경 150m 이내 중복 좌표 병합
   const dedup = new Map<string, HighwayIcPoint>();
   for (const item of rawLists.flat()) {
     const normName = item.name.replace(/\s+/g, '').replace(/(요금소|TG)$/i, 'IC');
-    const prev = dedup.get(normName);
-    if (!prev || item.distanceMeters < prev.distanceMeters) {
+    const prevByName = dedup.get(normName);
+    if (prevByName) {
+      if (item.distanceMeters < prevByName.distanceMeters) {
+        dedup.set(normName, item);
+      }
+      continue;
+    }
+    let mergedByCoord = false;
+    for (const [k, existing] of dedup.entries()) {
+      const gapMeters = calcDistanceMeters(existing.lat, existing.lng, item.lat, item.lng);
+      if (gapMeters <= 150) {
+        if (item.distanceMeters < existing.distanceMeters) {
+          dedup.delete(k);
+          dedup.set(normName, item);
+        }
+        mergedByCoord = true;
+        break;
+      }
+    }
+    if (!mergedByCoord) {
       dedup.set(normName, item);
     }
   }
@@ -723,7 +741,11 @@ export async function fetchVWorldLandSnapshot(
     Promise.all(
       extraLotGeos.map((g) =>
         g
-          ? fetchOfficialLandPriceAndPolygon(apiKey, g.lat, g.lng, geo.lat, geo.lng)
+          ? Promise.all([
+              fetchOfficialLandPriceAndPolygon(apiKey, g.lat, g.lng, geo.lat, geo.lng),
+              fetchLandUseZones(apiKey, g.lat, g.lng),
+              fetchRegulatoryZones(apiKey, g.lat, g.lng),
+            ]).then(([land, zones, regs]) => ({ land, zones, regs }))
           : Promise.resolve(null)
       )
     ),
@@ -737,12 +759,25 @@ export async function fetchVWorldLandSnapshot(
     allPolygons.push(primaryLandData.polygonMeters);
   }
   let totalAreaSqm = primaryLandData?.areaSqm || 0;
+  const mergedZones = new Set<string>(landUseZones);
+  const mergedAlerts = new Set<string>(regulatoryAlerts);
+  const priceSamples: number[] = [];
+  if (primaryLandData?.perPyeongManwon) priceSamples.push(primaryLandData.perPyeongManwon);
+
   for (const ex of extraLandDatas) {
-    if (ex?.polygonMeters) {
-      allPolygons.push(ex.polygonMeters);
-      totalAreaSqm += ex.areaSqm || 0;
+    if (!ex) continue;
+    if (ex.land?.polygonMeters) {
+      allPolygons.push(ex.land.polygonMeters);
+      totalAreaSqm += ex.land.areaSqm || 0;
     }
+    if (ex.land?.perPyeongManwon) priceSamples.push(ex.land.perPyeongManwon);
+    for (const z of ex.zones || []) mergedZones.add(z);
+    for (const r of ex.regs || []) mergedAlerts.add(r);
   }
+  const avgOfficialPerPyeong =
+    priceSamples.length > 0
+      ? Math.round(priceSamples.reduce((a, b) => a + b, 0) / priceSamples.length)
+      : null;
 
   return {
     address:
@@ -751,10 +786,10 @@ export async function fetchVWorldLandSnapshot(
         : geo.refinedAddress,
     lat: Number(geo.lat.toFixed(6)),
     lng: Number(geo.lng.toFixed(6)),
-    landUseZones,
-    regulatoryAlerts,
+    landUseZones: Array.from(mergedZones),
+    regulatoryAlerts: Array.from(mergedAlerts),
     officialLandPricePerSqm: primaryLandData?.perSqm ?? null,
-    officialLandPricePerPyeongManwon: primaryLandData?.perPyeongManwon ?? null,
+    officialLandPricePerPyeongManwon: avgOfficialPerPyeong,
     parcelPolygonMeters: primaryLandData?.polygonMeters,
     parcelPolygonsMeters: allPolygons.length > 0 ? allPolygons : undefined,
     parcelAreaSqm: totalAreaSqm > 0 ? totalAreaSqm : null,

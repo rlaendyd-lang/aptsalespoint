@@ -303,6 +303,9 @@ export default function PersonalAssetScorecard({
             desc: '향후 3년간 과도한 공급 폭탄 없이 실거주 가격 방어가 가능한 수급 흐름입니다.',
           }
     );
+    const isRegulatedCore = /서울.*(강남|서초|송파|용산)/.test(data.region || '');
+    const est84Price = off?.aptTradeAvg84 ?? data.priceBenchmark?.defaultTargetPrice84 ?? 0;
+    const isOver15Eok = est84Price > 150000;
     signals.push({
       title:
         transactionType === 'presale'
@@ -310,18 +313,29 @@ export default function PersonalAssetScorecard({
           : transactionType === 'rent'
           ? '전세보증보험 · 대항력'
           : '주담대 DSR · 취득세',
-      tone: 'emerald',
+      tone:
+        transactionType === 'purchase' && (isRegulatedCore || isOver15Eok)
+          ? 'amber'
+          : 'emerald',
       badge:
         transactionType === 'presale'
           ? '가점/특공 확인'
           : transactionType === 'rent'
           ? 'HUG 보증 권장'
+          : isRegulatedCore
+          ? '규제 LTV 50%'
+          : isOver15Eok
+          ? '15억↑ 스트레스 DSR'
           : 'LTV 70~80%',
       desc:
         transactionType === 'presale'
           ? '청약·특공 탭에서 내 가점·다자녀·신생아 특공 자격과 자금 여력을 바로 점검하세요.'
           : transactionType === 'rent'
           ? '전입신고·확정일자와 함께 HUG 전세보증보험 가입으로 보증금을 100% 보호하세요.'
+          : isRegulatedCore
+          ? '강남3구·용산구 규제지역은 주담대 LTV 50% 제한 및 토지거래허가·자금조달계획서 대상 여부를 확인하세요.'
+          : isOver15Eok
+          ? '시세 15억 초과 구간은 스트레스 DSR 상향(3.0%p)이 적용되므로 3장 대출 계산기에서 실제 한도를 먼저 확인하세요.'
           : '3장 대출 계산기에서 내 연봉·현금 기준 월 상환 부담을 바로 확인하세요.',
     });
   }

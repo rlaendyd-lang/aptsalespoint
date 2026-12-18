@@ -16,6 +16,8 @@ export interface MemberAccount {
   verificationType: MemberVerificationType;
   /** 증빙 번호 (중개등록번호 / 사업자번호 / 등기부고유번호) */
   credentialDocNo?: string;
+  /** 데모·체험용 계정 여부 (true 시 실전 딜 등록/열람 차단) */
+  isDemo?: boolean;
   /** 가입 시각 */
   registeredAt: string;
   /** 인증 완료 시각 */
@@ -50,6 +52,34 @@ export function saveMemberAccount(account: MemberAccount): void {
   } catch {
     // 스토리지 접근 오류 무시
   }
+}
+
+/**
+ * 실전 회원 자격 증빙 번호 형식 정규식 검증
+ */
+export function validateCredentialDocNo(
+  type: MemberVerificationType,
+  docNo: string
+): { valid: boolean; message?: string } {
+  const cleaned = docNo.trim();
+  if (type === 'none') return { valid: true };
+  if (!cleaned) {
+    return { valid: false, message: '자격 인증 번호를 입력해 주세요.' };
+  }
+  if (type === 'developer') {
+    if (!/^\d{3}-?\d{2}-?\d{5}$/.test(cleaned)) {
+      return { valid: false, message: '사업자등록번호 10자리(예: 123-45-67890) 형식으로 입력해 주세요.' };
+    }
+  } else if (type === 'agent') {
+    if (!/^[가-힣0-9-]{6,25}$/.test(cleaned) || !/\d{4,}/.test(cleaned)) {
+      return { valid: false, message: '중개사무소 개설등록번호(숫자 포함 6자 이상)를 정확히 입력해 주세요.' };
+    }
+  } else if (type === 'landowner') {
+    if (!/^\d{4}-\d{4}-\d{6}$|^\d{10,14}$/.test(cleaned.replace(/\s+/g, ''))) {
+      return { valid: false, message: '부동산 등기부 고유번호 14자리(예: 1101-2026-012345) 형식으로 입력해 주세요.' };
+    }
+  }
+  return { valid: true };
 }
 
 /**

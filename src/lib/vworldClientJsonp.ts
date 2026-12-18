@@ -343,7 +343,7 @@ export async function fetchParcelAtPointJsonp(
     size: '5',
   });
 
-  const [parcelJson, zoningJson] = await Promise.all([
+  const [parcelJson, zoningJson, ...regJsons] = await Promise.all([
     fetchJsonp<{
       response?: {
         result?: {
@@ -374,6 +374,28 @@ export async function fetchParcelAtPointJsonp(
         };
       };
     }>(`https://api.vworld.kr/req/data?${zoningParams.toString()}`, 4000),
+    ...(['LT_C_UD801', 'LT_C_UM710', 'LT_C_UO301'] as const).map((layer) => {
+      const regParams = new URLSearchParams({
+        service: 'data',
+        request: 'GetFeature',
+        data: layer,
+        crs: 'EPSG:4326',
+        key: apiKey,
+        domain,
+        format: 'json',
+        geomFilter: pointFilter,
+        size: '2',
+      });
+      return fetchJsonp<{
+        response?: {
+          result?: {
+            featureCollection?: {
+              features?: Array<{ properties?: { uname?: string; mnum?: string } }>;
+            };
+          };
+        };
+      }>(`https://api.vworld.kr/req/data?${regParams.toString()}`, 3500).catch(() => null);
+    }),
   ]);
 
   const feat = parcelJson?.response?.result?.featureCollection?.features?.[0];
@@ -409,9 +431,12 @@ export async function fetchParcelAtPointJsonp(
     : null;
 
   const zoningFeatures = zoningJson?.response?.result?.featureCollection?.features || [];
+  const regFeatures = regJsons.flatMap(
+    (rj) => rj?.response?.result?.featureCollection?.features || []
+  );
   const landUseZones = Array.from(
     new Set(
-      zoningFeatures
+      [...zoningFeatures, ...regFeatures]
         .map((zf) => zf.properties?.uname || zf.properties?.mnum || '')
         .map((s) => s.trim())
         .filter(Boolean)

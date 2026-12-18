@@ -36,18 +36,26 @@ export default function PersonalBudgetLoanCard({
   onChangeIncome,
   onChangeCash,
 }: PersonalBudgetLoanCardProps) {
-  const [isSpecialBenefit, setIsSpecialBenefit] = useState(true);
+  const [isSpecialBenefit, setIsSpecialBenefit] = useState(false);
   const [interestRate, setInterestRate] = useState(3.8);
-  const [rateTypeUi, setRateTypeUi] = useState<'variable' | 'mixed' | 'fixed'>('variable');
+  const [rateTypeUi, setRateTypeUi] = useState<'variable' | 'mixed' | 'periodic' | 'fixed'>('variable');
   const [deductRoomDeposit, setDeductRoomDeposit] = useState(false); // 방 공제(소액임차보증금) 차감 여부
+  const [existingMonthlyDebtManwon, setExistingMonthlyDebtManwon] = useState(0); // 기존 보유 대출 월 원리금 상환액
+  const [showExistingDebtInput, setShowExistingDebtInput] = useState(false);
   const [showDsrDetail, setShowDsrDetail] = useState(false);
 
   const nearbyMedian84 =
-    data.officialData?.aptTradeAvg84 ||
-    data.priceBenchmark?.nearbyNewAvg84 ||
-    data.priceBenchmark?.nearbyOldAvg84 ||
-    data.priceBenchmark?.defaultTargetPrice84 ||
-    50000;
+    transactionType === 'presale'
+      ? data.priceBenchmark?.defaultTargetPrice84 ||
+        data.officialData?.aptTradeAvg84 ||
+        data.priceBenchmark?.nearbyNewAvg84 ||
+        data.priceBenchmark?.nearbyOldAvg84 ||
+        50000
+      : data.officialData?.aptTradeAvg84 ||
+        data.priceBenchmark?.nearbyNewAvg84 ||
+        data.priceBenchmark?.nearbyOldAvg84 ||
+        data.priceBenchmark?.defaultTargetPrice84 ||
+        50000;
   // 은행 주담대 실무상 실거래가 대비 보수적 담보인정 추정가 (93%, KB시세·한국부동산원 하위/일반평균 근사치)
   const bankAppraisedPrice = Math.round(nearbyMedian84 * 0.93);
   const realJeonseRatio = data.officialData?.jeonseRatioPercent;
@@ -69,7 +77,12 @@ export default function PersonalBudgetLoanCard({
   const calc = useMemo(() => {
     // 9억 초과 고가 주택은 생애최초·신혼 특례 LTV 80% 및 금리 우대 자동 제외
     const specialEligible = isSpecialBenefit && nearbyMedian84 <= 90000;
-    const effectiveRate = Math.max(2.2, interestRate - (specialEligible ? 0.5 : 0));
+    // 순수고정 선택 시 estimateLoanRate와 동일하게 명목금리 +0.3%p, 주기형 +0.15%p 반영
+    const fixedRatePremium = rateTypeUi === 'fixed' ? 0.3 : rateTypeUi === 'periodic' ? 0.15 : 0;
+    const effectiveRate = Math.max(
+      2.2,
+      interestRate + fixedRatePremium - (specialEligible ? 0.5 : 0)
+    );
     const dsrProfile = calculateStressDsrProfile({
       region: data.region,
       rateType: rateTypeUi,
@@ -79,7 +92,8 @@ export default function PersonalBudgetLoanCard({
 
     const months = 360; // 30년 만기
     const maxAnnualPayment = annualIncomeManwon * 0.4;
-    const maxMonthlyPayment = maxAnnualPayment / 12;
+    // 기존 보유 대출 월 원리금 상환액을 DSR 40% 월 가용 한도에서 선차감
+    const maxMonthlyPayment = Math.max(0, maxAnnualPayment / 12 - existingMonthlyDebtManwon);
 
     // 한도 산출(DSR 심사금리) vs 실제 월 상환액(명목 적용금리) 분리 계산
     const dsrMonthlyRate = dsrProfile.dsrScreeningRatePercent / 100 / 12;
@@ -89,10 +103,25 @@ export default function PersonalBudgetLoanCard({
 
     const dsrLoanLimit = Math.round(maxMonthlyPayment * dsrFactor);
     const ltvRate = specialEligible ? 0.8 : isRegulatedSpeculationZone ? 0.5 : 0.7;
-    const grossLtvLimit = Math.round(bankAppraisedPrice * ltvRate);
+    const grossLtvLimitRaw = Math.round(bankAppraisedPrice * ltvRate);
+    // 생애최초 LTV 80% 및 정책특례 대출 한도 상한(최대 6억 원) 반영
+    const grossLtvLimit = specialEligible
+      ? Math.min(60000, grossLtvLimitRaw)
+      : grossLtvLimitRaw;
     const appliedRoomDeduction = deductRoomDeposit ? roomDeductionManwon : 0;
     const ltvLimit = Math.max(0, grossLtvLimit - appliedRoomDeduction);
     const maxLoan = Math.min(dsrLoanLimit, ltvLimit);
+    // 시세 9억 이하 일반 모드일 때 특례(80%, 6억 상한) 적용 시 추가 한도 비교 계산
+    const specialBonusLoanDiff =
+      !isSpecialBenefit && nearbyMedian84 <= 90000
+        ? Math.max(
+            0,
+            Math.min(
+              dsrLoanLimit,
+              Math.max(0, Math.min(60000, Math.round(bankAppraisedPrice * 0.8)) - appliedRoomDeduction)
+            ) - maxLoan
+          )
+        : 0;
     const totalPower = cashManwon + maxLoan;
 
     // 실제 목표 매수 시 필요 대출액 기준 월 상환액 (명목금리 기준)
@@ -123,7 +152,13 @@ export default function PersonalBudgetLoanCard({
       detail: string;
     };
     if (transactionType === 'rent') {
-      const jeonseGap = cashManwon + Math.min(30000, Math.round(annualIncomeManwon * 4)) - jeonseEstimate;
+      // 전세대출은 연소득 4배(최대 3억)와 임차보증금 80% LTV 중 작은 값으로 상한 제한
+      const jeonseLoanCap = Math.min(
+        30000,
+        Math.round(annualIncomeManwon * 4),
+        Math.round(jeonseEstimate * 0.8)
+      );
+      const jeonseGap = cashManwon + jeonseLoanCap - jeonseEstimate;
       const monthlyRentEquivalent = Math.round(
         (Math.max(0, jeonseEstimate - cashManwon) * (effectiveRate / 100)) / 12
       );
@@ -195,6 +230,7 @@ export default function PersonalBudgetLoanCard({
     return {
       effectiveRate,
       specialEligible,
+      specialBonusLoanDiff,
       ltvRate,
       appliedRoomDeduction,
       dsrProfile,
@@ -214,6 +250,7 @@ export default function PersonalBudgetLoanCard({
     nearbyMedian84,
     bankAppraisedPrice,
     deductRoomDeposit,
+    existingMonthlyDebtManwon,
     roomDeductionManwon,
     isRegulatedSpeculationZone,
     assetType,
@@ -251,6 +288,7 @@ export default function PersonalBudgetLoanCard({
               [
                 { id: 'variable', label: '변동' },
                 { id: 'mixed', label: '혼합' },
+                { id: 'periodic', label: '주기' },
                 { id: 'fixed', label: '고정' },
               ] as const
             ).map((opt) => (
@@ -295,8 +333,52 @@ export default function PersonalBudgetLoanCard({
               ? `✓ 방 공제 -${formatMoney(roomDeductionManwon)}`
               : '방 공제 미차감 (보증보험)'}
           </button>
+          <button
+            type="button"
+            onClick={() => setShowExistingDebtInput((prev) => !prev)}
+            className={`rounded-full border px-3 py-1 text-[11px] font-extrabold transition ${
+              existingMonthlyDebtManwon > 0
+                ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
+                : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-sky-300'
+            }`}
+          >
+            {existingMonthlyDebtManwon > 0
+              ? `기존대출 월 ${existingMonthlyDebtManwon}만 차감`
+              : '+ 기존 보유 대출 입력'}
+          </button>
         </div>
       </div>
+
+      {showExistingDebtInput && (
+        <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-bold text-slate-700">
+            기존 보유 대출 월 원리금 상환액 (DSR 40% 선차감)
+          </span>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={0}
+              max={1000}
+              step={5}
+              value={existingMonthlyDebtManwon}
+              onChange={(e) =>
+                setExistingMonthlyDebtManwon(Math.max(0, Number(e.target.value) || 0))
+              }
+              className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-right text-xs font-extrabold text-slate-900 tabular-nums"
+            />
+            <span className="font-bold text-slate-600">만 원/월</span>
+          </div>
+        </div>
+      )}
+
+      {calc.specialBonusLoanDiff > 0 && (
+        <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] font-bold text-sky-800 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            💡 시세 9억 이하 주택입니다. 생애최초·특례(80% · 최대 6억) 적용 시 대출 한도가 약{' '}
+            <strong className="text-sky-700">+{formatMoney(calc.specialBonusLoanDiff)}원</strong> 늘어납니다.
+          </span>
+        </div>
+      )}
 
       {/* 국토부 실거래 vs 은행 담보인정 예상가 병행 비교표 (초보자 직관 설명) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-2xl border border-sky-100 bg-sky-50/40 p-3">
@@ -323,8 +405,52 @@ export default function PersonalBudgetLoanCard({
           <span className="text-sm font-black text-sky-700 tabular-nums">
             약 {formatMoney(bankAppraisedPrice)}원
           </span>
+          <button
+            type="button"
+            onClick={() => setShowExistingDebtInput((prev) => !prev)}
+            className={`rounded-full border px-3 py-1 text-[11px] font-extrabold transition ${
+              existingMonthlyDebtManwon > 0
+                ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
+                : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-sky-300'
+            }`}
+          >
+            {existingMonthlyDebtManwon > 0
+              ? `기존대출 월 ${existingMonthlyDebtManwon}만 차감`
+              : '+ 기존 보유 대출 입력'}
+          </button>
         </div>
       </div>
+
+      {showExistingDebtInput && (
+        <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-bold text-slate-700">
+            기존 보유 대출 월 원리금 상환액 (DSR 40% 선차감)
+          </span>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={0}
+              max={1000}
+              step={5}
+              value={existingMonthlyDebtManwon}
+              onChange={(e) =>
+                setExistingMonthlyDebtManwon(Math.max(0, Number(e.target.value) || 0))
+              }
+              className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-right text-xs font-extrabold text-slate-900 tabular-nums"
+            />
+            <span className="font-bold text-slate-600">만 원/월</span>
+          </div>
+        </div>
+      )}
+
+      {calc.specialBonusLoanDiff > 0 && (
+        <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] font-bold text-sky-800 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            💡 시세 9억 이하 주택입니다. 생애최초·특례(80% · 최대 6억) 적용 시 대출 한도가 약{' '}
+            <strong className="text-sky-700">+{formatMoney(calc.specialBonusLoanDiff)}원</strong> 늘어납니다.
+          </span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
         <div className="space-y-1">
@@ -379,8 +505,52 @@ export default function PersonalBudgetLoanCard({
             onChange={(e) => setInterestRate(Number(e.target.value))}
             className="w-full range-sky"
           />
+          <button
+            type="button"
+            onClick={() => setShowExistingDebtInput((prev) => !prev)}
+            className={`rounded-full border px-3 py-1 text-[11px] font-extrabold transition ${
+              existingMonthlyDebtManwon > 0
+                ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
+                : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-sky-300'
+            }`}
+          >
+            {existingMonthlyDebtManwon > 0
+              ? `기존대출 월 ${existingMonthlyDebtManwon}만 차감`
+              : '+ 기존 보유 대출 입력'}
+          </button>
         </div>
       </div>
+
+      {showExistingDebtInput && (
+        <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-bold text-slate-700">
+            기존 보유 대출 월 원리금 상환액 (DSR 40% 선차감)
+          </span>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={0}
+              max={1000}
+              step={5}
+              value={existingMonthlyDebtManwon}
+              onChange={(e) =>
+                setExistingMonthlyDebtManwon(Math.max(0, Number(e.target.value) || 0))
+              }
+              className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-right text-xs font-extrabold text-slate-900 tabular-nums"
+            />
+            <span className="font-bold text-slate-600">만 원/월</span>
+          </div>
+        </div>
+      )}
+
+      {calc.specialBonusLoanDiff > 0 && (
+        <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] font-bold text-sky-800 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            💡 시세 9억 이하 주택입니다. 생애최초·특례(80% · 최대 6억) 적용 시 대출 한도가 약{' '}
+            <strong className="text-sky-700">+{formatMoney(calc.specialBonusLoanDiff)}원</strong> 늘어납니다.
+          </span>
+        </div>
+      )}
 
       <div className="grid grid-cols-3 gap-2.5 text-center">
         <div className="rounded-2xl border border-sky-100 bg-sky-50/60 p-3">
@@ -403,8 +573,52 @@ export default function PersonalBudgetLoanCard({
           <span className="text-sm sm:text-base font-black text-indigo-700 tabular-nums">
             월 {calc.expectedMonthly.toLocaleString('ko-KR')}만
           </span>
+          <button
+            type="button"
+            onClick={() => setShowExistingDebtInput((prev) => !prev)}
+            className={`rounded-full border px-3 py-1 text-[11px] font-extrabold transition ${
+              existingMonthlyDebtManwon > 0
+                ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
+                : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-sky-300'
+            }`}
+          >
+            {existingMonthlyDebtManwon > 0
+              ? `기존대출 월 ${existingMonthlyDebtManwon}만 차감`
+              : '+ 기존 보유 대출 입력'}
+          </button>
         </div>
       </div>
+
+      {showExistingDebtInput && (
+        <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-bold text-slate-700">
+            기존 보유 대출 월 원리금 상환액 (DSR 40% 선차감)
+          </span>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={0}
+              max={1000}
+              step={5}
+              value={existingMonthlyDebtManwon}
+              onChange={(e) =>
+                setExistingMonthlyDebtManwon(Math.max(0, Number(e.target.value) || 0))
+              }
+              className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-right text-xs font-extrabold text-slate-900 tabular-nums"
+            />
+            <span className="font-bold text-slate-600">만 원/월</span>
+          </div>
+        </div>
+      )}
+
+      {calc.specialBonusLoanDiff > 0 && (
+        <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] font-bold text-sky-800 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            💡 시세 9억 이하 주택입니다. 생애최초·특례(80% · 최대 6억) 적용 시 대출 한도가 약{' '}
+            <strong className="text-sky-700">+{formatMoney(calc.specialBonusLoanDiff)}원</strong> 늘어납니다.
+          </span>
+        </div>
+      )}
 
       <div className={`rounded-2xl border p-3.5 space-y-1 ${verdictStyle}`}>
         <p className="text-xs sm:text-sm font-extrabold flex items-center gap-1.5">

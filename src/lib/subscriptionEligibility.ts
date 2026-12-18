@@ -34,7 +34,7 @@ export interface UserSubscriptionProfile {
   /** 해당 시·도 거주기간 (년, 0~10+) */
   residenceYears: number;
   /** 전년도 도시근로자 가구당 월평균 소득 대비 구간 (%) */
-  incomePercentTier: 100 | 120 | 140 | 160 | 200;
+  incomePercentTier: 100 | 120 | 130 | 140 | 150 | 160 | 200;
 }
 
 export const DEFAULT_SUBSCRIPTION_PROFILE: UserSubscriptionProfile = {
@@ -233,7 +233,7 @@ export function evaluateUserSubscription(
 
     // 3. 공공 신혼부부 특공 (소득 130% 이하 + 자산기준)
     if (p.marriageYears <= 7) {
-      const incomeOk = p.incomePercentTier <= 120;
+      const incomeOk = p.incomePercentTier <= 130;
       const eligible = incomeOk && meetsPublicAssetLimit;
       eligibilities.push({
         id: 'newlywed',
@@ -264,7 +264,7 @@ export function evaluateUserSubscription(
 
     // 4. 공공 생애최초 특공 (소득 130% 이하 + 자산기준 + 5년 소득세 납부)
     if (p.isFirstTimeBuyer) {
-      const incomeOk = p.incomePercentTier <= 120;
+      const incomeOk = p.incomePercentTier <= 130;
       const eligible = incomeOk && meetsPublicAssetLimit;
       eligibilities.push({
         id: 'first_life',
@@ -323,18 +323,20 @@ export function evaluateUserSubscription(
           : savingsTotalManwon >= 1500
           ? 'eligible'
           : 'conditional',
-      statusLabel: !meetsPublicAssetLimit
-        ? '자산기준 초과 불가'
-        : savingsTotalManwon >= 1800
-        ? '서울·핵심지 유력'
-        : savingsTotalManwon >= 1200
-        ? '경기·신도시 권역'
-        : '추첨제 병행 권장',
-      scoreText: `${savingsTotalManwon.toLocaleString('ko-KR')}만 원`,
-      targetHint: '84점 가점제가 아닌 청약저축 납입총액 순(월 25만 한도)',
-      detail: `공공분양 일반공급은 가점이 아니라 통장 납입인정총액(${savingsTotalManwon.toLocaleString(
-        'ko-KR'
-      )}만 원) 순서로 뽑습니다. 서울·과천 등 핵심지는 1,800만~2,500만 원 이상이 안정권입니다.`,
+        statusLabel: !meetsPublicAssetLimit
+          ? '자산기준 초과 불가'
+          : savingsTotalManwon >= 2400
+          ? '서울·핵심지 안정권 (월25만↑ 기준)'
+          : savingsTotalManwon >= 1800
+          ? '서울·수도권 경합권'
+          : savingsTotalManwon >= 1200
+          ? '경기·신도시 권역'
+          : '추첨제 병행 권장',
+        scoreText: `${savingsTotalManwon.toLocaleString('ko-KR')}만 원`,
+        targetHint: '84점 가점제가 아닌 청약저축 납입총액 순(월 25만 상향 반영)',
+        detail: `공공분양 일반공급은 가점이 아니라 통장 납입인정총액(${savingsTotalManwon.toLocaleString(
+          'ko-KR'
+        )}만 원) 순서로 뽑습니다. 월 25만 원 상향 이후 서울·핵심지는 2,000~2,400만 원 이상이 안정권입니다.`,
     });
   } else {
     // ================= [일반분양 · 민영주택 기준] =================

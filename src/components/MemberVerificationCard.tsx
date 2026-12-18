@@ -18,6 +18,7 @@ import {
   getMemberBadgeInfo,
   loadMemberAccount,
   saveMemberAccount,
+  validateCredentialDocNo,
 } from '@/lib/partnerAuth';
 
 interface MemberVerificationCardProps {
@@ -72,12 +73,17 @@ export default function MemberVerificationCard({
     e.preventDefault();
     if (!account) return;
     setErrorMsg(null);
-    if (docNoInput.trim().length < 5) {
-      setErrorMsg('자격·소유권 증빙 번호(등록번호/사업자번호/등기부 고유번호)를 5자 이상 입력해 주세요.');
+    const check = validateCredentialDocNo(selectedType, docNoInput);
+    if (!check.valid) {
+      setErrorMsg(
+        check.message ||
+          '자격·소유권 증빙 번호(등록번호/사업자번호/등기부 고유번호)를 정확히 입력해 주세요.'
+      );
       return;
     }
     const updated: MemberAccount = {
       ...account,
+      isDemo: false,
       verificationType: selectedType,
       credentialDocNo: docNoInput.trim(),
       verifiedAt: new Date().toISOString(),
@@ -111,6 +117,7 @@ export default function MemberVerificationCard({
       contact: demoContact,
       verificationType: demoType,
       credentialDocNo: demoDocNo,
+      isDemo: true,
       registeredAt: new Date().toISOString(),
       verifiedAt: new Date().toISOString(),
     };
@@ -124,10 +131,10 @@ export default function MemberVerificationCard({
   const badgeInfo = account ? getMemberBadgeInfo(account.verificationType) : null;
 
   return (
-    <div className="rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50/60 via-white to-slate-50 p-4 sm:p-5 shadow-sm space-y-4">
+    <div className="rounded-3xl border border-indigo-200 bg-gradient-to-br from-indigo-50/60 via-white to-slate-50 p-4 sm:p-5 shadow-sm space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <BadgeCheck className="h-5 w-5 text-amber-600 shrink-0" />
+          <BadgeCheck className="h-5 w-5 text-indigo-600 shrink-0" />
           <div>
             <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
               공동개발 · 안전거래 회원 가입 및 자격 인증
@@ -163,8 +170,8 @@ export default function MemberVerificationCard({
       {!account ? (
         <div className="space-y-3">
           {/* 상용화 전 1클릭 체험용 예시 가입 */}
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3 space-y-2">
-            <div className="text-[11px] font-extrabold text-amber-900">
+          <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-2">
+            <div className="text-[11px] font-extrabold text-indigo-900">
               ⚡ 체험용 예시 정보로 1초 만에 가입·인증 과정 보기
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -217,7 +224,7 @@ export default function MemberVerificationCard({
           </div>
           <button
             type="submit"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-amber-600 transition shadow-sm"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-indigo-700 transition shadow-sm"
           >
             <UserPlus className="h-4 w-4" />
             <span>직접 입력해서 가입하기</span>
@@ -244,7 +251,7 @@ export default function MemberVerificationCard({
                 <button
                   type="button"
                   onClick={onGoToPartnerMode}
-                  className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-3 py-2 text-xs font-extrabold text-white hover:bg-amber-600 transition"
+                  className="inline-flex items-center gap-1 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-indigo-700 transition"
                 >
                   <Handshake className="h-3.5 w-3.5" />
                   <span>공동개발 바로가기 →</span>

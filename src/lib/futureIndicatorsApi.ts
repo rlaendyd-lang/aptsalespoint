@@ -219,7 +219,8 @@ async function fetchFactoryRegistrySample(
     .trim();
   if (!cleanKw || cleanKw.length < 2) return null;
   try {
-    const url = `https://apis.data.go.kr/B550624/fctryRegistInfo/getFctryPrdctnService_v2?serviceKey=${encodedKey}&pageNo=1&numOfRows=20&cmpnyNm=${encodeURIComponent(
+    // cmpnyNm(회사명)에 지역명을 넣던 오용을 제거하고, 소재지(locplc) 파라미터 조회 + 응답 주소 검증
+    const url = `https://apis.data.go.kr/B550624/fctryRegistInfo/getFctryPrdctnService_v2?serviceKey=${encodedKey}&pageNo=1&numOfRows=20&locplc=${encodeURIComponent(
       cleanKw
     )}`;
     const res = await fetch(url, {
@@ -231,16 +232,21 @@ async function fetchFactoryRegistrySample(
     if (!/<resultCode>\s*(00|000)\s*<\/resultCode>/.test(xml)) return null;
 
     const itemMatches = Array.from(xml.matchAll(/<item>([\s\S]*?)<\/item>/g));
-    if (itemMatches.length === 0) return null;
+    // 응답 주소 태그(rnAdres/lnmAdres/locplc)에 실제 지역 토큰이 포함된 항목만 집계
+    const regionalItems = itemMatches.filter((m) => {
+      const addrText = m[1].match(/<(?:rnAdres|lnmAdres|locplc)>([^<]+)<\/(?:rnAdres|lnmAdres|locplc)>/)?.[1] || '';
+      return !addrText || addrText.includes(cleanKw);
+    });
+    if (regionalItems.length === 0) return null;
 
     let totalEmployees = 0;
-    for (const m of itemMatches) {
+    for (const m of regionalItems) {
       const empMatch = m[1].match(/<allEmplyCo>\s*(\d+)\s*<\/allEmplyCo>/);
       if (empMatch) totalEmployees += Number(empMatch[1]) || 0;
     }
 
     return {
-      count: itemMatches.length,
+      count: regionalItems.length,
       totalEmployees,
     };
   } catch {
@@ -383,9 +389,9 @@ async function fetchKosisUnsoldHousing(regionName?: string): Promise<{
 }
 
 /**
- * 한국부동산원 R-ONE 오픈API 연동 (REB_RONE_API_KEY 등록 시 수급동향 지표 조회)
+ * 한국부동산원 R-ONE 오픈API 연동 (REB_RONE_API_KEY 등록 시 입력 권역과 일치하는 수급동향 지표만 조회)
  */
-async function fetchRebRoneSupplyDemand(): Promise<{
+async function fetchRebRoneSupplyDemand(regionName?: string): Promise<{
   index: number | null;
   note: string;
 } | null> {
@@ -394,7 +400,7 @@ async function fetchRebRoneSupplyDemand(): Promise<{
   try {
     const url = `https://www.reb.or.kr/r-one/openapi/SttsApiTblData.do?KEY=${encodeURIComponent(
       rebKey
-    )}&Type=json&pIndex=1&pSize=5&STATBL_ID=A_2024_00178&DTACYCLE_CD=MM`;
+    )}&Type=json&pIndex=1&pSize=20&STATBL_ID=A_2024_00178&DTACYCLE_CD=MM`;
     const res = await fetch(url, { signal: AbortSignal.timeout(2500), cache: 'no-store' });
     if (!res.ok) return null;
     const json = (await res.json()) as {
@@ -407,7 +413,21 @@ async function fetchRebRoneSupplyDemand(): Promise<{
     if (code !== 'INFO-000') return null;
 
     const rows = json.SttsApiTblData?.[1]?.row || [];
-    const latestRow = rows[rows.length - 1];
+    const regionTokens = (regionName || '')
+      .replace(/(특별시|광역시|특별자치시|특별자치도|도|시|군|구)$/g, '')
+      .split(/\s+/)
+      .filter((t) => t.length >= 2);
+    // 권역 매칭 실패 시 전국 단일값 오염을 막기 위해 null 반환
+    const matchedRows =
+      regionTokens.length > 0
+        ? rows.filter((r) => {
+            const cls = (r.CLS_NM || '').trim();
+            return cls && regionTokens.some((tok) => cls.includes(tok));
+          })
+        : [];
+    if (matchedRows.length === 0) return null;
+
+    const latestRow = matchedRows[matchedRows.length - 1];
     const parsedVal = Number(latestRow?.DTA_VAL);
     const index = Number.isFinite(parsedVal) && parsedVal > 0 ? Number(parsedVal.toFixed(1)) : null;
 
@@ -415,8 +435,8 @@ async function fetchRebRoneSupplyDemand(): Promise<{
       index,
       note:
         index !== null
-          ? `한국부동산원 R-ONE 매매수급지수 (${index})`
-          : '한국부동산원 R-ONE 매매수급지수 API 실측 연동 완료',
+          ? `한국부동산원 R-ONE 매매수급지수 (${latestRow?.CLS_NM} · ${index})`
+          : `한국부동산원 R-ONE 매매수급지수 (${latestRow?.CLS_NM}) 연동`,
     };
   } catch {
     return null;
@@ -435,7 +455,8 @@ export async function fetchFutureLeadingIndicators(
   const serviceKey = process.env.DATA_GO_KR_API_KEY;
   const hasDataGoKr = Boolean(serviceKey && serviceKey !== 'your_data_go_kr_key_here');
   const hasKosis = Boolean(process.env.KOSIS_API_KEY);
-  if ((!hasDataGoKr || (!lawdCd && !admmCd)) && !hasKosis) {
+  const hasRebRone = Boolean(process.env.REB_RONE_API_KEY?.trim());
+  if ((!hasDataGoKr || (!lawdCd && !admmCd)) && !hasKosis && !hasRebRone) {
     return null;
   }
 
@@ -458,7 +479,7 @@ export async function fetchFutureLeadingIndicators(
       ? fetchFactoryRegistrySample(encodedKey, sigunguToken)
       : Promise.resolve(null),
     fetchKosisUnsoldHousing(regionName),
-    fetchRebRoneSupplyDemand(),
+    fetchRebRoneSupplyDemand(regionName),
   ]);
   const permit = settled[0].status === 'fulfilled' ? settled[0].value : null;
   const popFlow = settled[1].status === 'fulfilled' ? settled[1].value : null;

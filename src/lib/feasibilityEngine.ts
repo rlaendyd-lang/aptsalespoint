@@ -25,6 +25,8 @@ export interface FeasibilityInput {
   saleRatePercent?: number;
   /** 공사비 상승률 스트레스 가정 (%) - 기본 0% */
   buildCostEscalationPercent?: number;
+  /** 투입 자기자본 (만 원) - 2027 비주거 PF 20% 규제 차등 금리 판별용 */
+  equityManwon?: number;
 }
 
 export interface FeasibilityStressScenario {
@@ -142,10 +144,19 @@ export function calculateProjectFeasibility(
     const months = input.loanMonths ?? input.loanProgram.defaultMonths;
     const loanPhase =
       input.loanProgram.loanPhase ?? (months >= 60 ? 'long_term_hold' : 'development_pf');
-    // 비주거 개발 PF는 자기자본 규제 엄격 적용(+0.8%p 보수 가산)
-    const nonResRiskSpread = loanPhase === 'development_pf' && isNonResidential && ltv > 0.65 ? 0.8 : 0;
+    // 2027 비주거 PF 자기자본 20% 미달 시 차등 금리 가산 (비주거 <20% +1.5%p / 주거 <20% +0.8%p)
+    const equityRatio =
+      typeof input.equityManwon === 'number' && directCostManwon > 0
+        ? input.equityManwon / directCostManwon
+        : 1 - ltv;
+    const isUnderEquity20 = loanPhase === 'development_pf' && equityRatio < 0.2;
+    const pfEquitySpread = !isUnderEquity20
+      ? 0
+      : isNonResidential
+      ? 1.5
+      : 0.8;
     const annualRate =
-      ((input.annualRatePercent ?? (3.0 + input.loanProgram.baseSpreadPercent)) + nonResRiskSpread) /
+      ((input.annualRatePercent ?? (3.0 + input.loanProgram.baseSpreadPercent)) + pfEquitySpread) /
       100;
     // 개발 PF는 전체 기간을 개발원가에 반영, 장기 보유 담보대출은 착공·안정화 기간 상한(최대 2년)만 개발비에 계상
     const effectiveYears =
@@ -179,17 +190,28 @@ export function calculateProjectFeasibility(
       ? Number(Math.min(200, Math.max(0, (totalCostManwon / fullRevenueManwon) * 100)).toFixed(1))
       : 100;
 
-  // 공사비 상승(+10%) · 분양가 하락(-5%) 민감도 스트레스 테스트 산출
+  // 공사비 상승(+10%) · 분양가 하락(-5%) · PF 금리(+1.5%p) 민감도 스트레스 테스트 산출
   const buildStressScenario = (
     label: string,
     costUpside: number,
-    priceDownside: number
+    priceDownside: number,
+    extraRatePct = 0
   ): FeasibilityStressScenario => {
     const sRev = fullRevenueManwon * (1 - priceDownside);
     const sBuild = constructionCostManwon * (1 + costUpside);
     const sDirect = landCostManwon + sBuild;
     const sIndirectRatio = directCostManwon > 0 ? indirectAndFinanceManwon / directCostManwon : 0.2;
-    const sTotalCost = sDirect * (1 + sIndirectRatio);
+    const sExtraInterest =
+      extraRatePct > 0 && input.loanProgram
+        ? Math.round(
+            directCostManwon *
+              ((input.ltvPercent ?? input.loanProgram.defaultLtvPercent) / 100) *
+              input.loanProgram.avgUtilizationRatio *
+              (extraRatePct / 100) *
+              ((input.loanMonths ?? input.loanProgram.defaultMonths) / 12)
+          )
+        : 0;
+    const sTotalCost = sDirect * (1 + sIndirectRatio) + sExtraInterest;
     const sProfit = sRev - sTotalCost;
     const sMargin = sRev > 0 ? Number(((sProfit / sRev) * 100).toFixed(1)) : 0;
     const sBep =
@@ -205,10 +227,11 @@ export function calculateProjectFeasibility(
   const stressScenarios: FeasibilityStressScenario[] = [
     buildStressScenario('공사비 +10% 상승', 0.1, 0),
     buildStressScenario('분양가 -5% 하락', 0, 0.05),
+    buildStressScenario('PF 금리 +1.5%p 상승', 0, 0, 1.5),
     buildStressScenario('복합 위기 (원가+10%·분양가-5%)', 0.1, 0.05),
   ];
 
-  const worstStressLoss = stressScenarios[2].netProfitEok < 0;
+  const worstStressLoss = stressScenarios[stressScenarios.length - 1].netProfitEok < 0;
 
   const isNonResidentialVerdict =
     pType === 'commercial' ||
@@ -221,10 +244,19 @@ export function calculateProjectFeasibility(
   const minMarginForPass = isNonResidentialVerdict ? 11 : 8;
   const maxBepForPass = isNonResidentialVerdict ? 84 : 90;
 
+  // 비주거 PF 자기자본 20% 미만 시 '우수' 판정 제한('적정' 상한)
+  const capByPfEquity =
+    input.loanProgram?.loanPhase === 'development_pf' &&
+    isNonResidentialVerdict &&
+    ((typeof input.equityManwon === 'number' && directCostManwon > 0
+      ? input.equityManwon / directCostManwon
+      : 1 - (input.ltvPercent ?? input.loanProgram.defaultLtvPercent) / 100) < 0.2);
+
   let verdict: FeasibilityResult['verdict'] = '적정';
   if (profitMarginPercent < minMarginForPass || bepSaleRatePercent > maxBepForPass) {
     verdict = '부족';
   } else if (
+    !capByPfEquity &&
     profitMarginPercent >= minMarginForGood &&
     bepSaleRatePercent <= maxBepForGood &&
     !worstStressLoss

@@ -465,13 +465,33 @@ async function fetchSingleMonthTradeAvg(
     }
 
     const standardTrades = trades.filter((t) => t.area >= 25 && t.area <= 200);
-    const targetList = standardTrades.length > 0 ? standardTrades : trades;
+    const basePool = standardTrades.length > 0 ? standardTrades : trades;
+
+    // 읍·면·동(targetEmd) 매칭 건수가 5건 이상이면 동 단위 평균 우선 산출, 미만이면 시군구 전체로 폴백
+    let targetList = basePool;
+    let scopeNote: string | null = null;
+    if (targetEmd) {
+      const emdPrefix = targetEmd.replace(/(읍|면|동|가)$/, '');
+      const emdMatched = basePool.filter(
+        (t) =>
+          t.umdNm &&
+          (t.umdNm.includes(targetEmd) ||
+            (emdPrefix.length >= 2 && t.umdNm.includes(emdPrefix)))
+      );
+      if (emdMatched.length >= 5) {
+        targetList = emdMatched;
+        scopeNote = `${targetEmd} 동 단위 실거래 (${emdMatched.length}건)`;
+      } else {
+        scopeNote = `시군구 전체 평균 (${targetEmd} ${emdMatched.length}건 · 표본 부족 폴백)`;
+      }
+    }
+
     const avg84 = Math.round(
       targetList.reduce((acc, t) => acc + (t.dealAmount / t.area) * 84, 0) / targetList.length
     );
 
     const curYear = new Date().getFullYear();
-    const withYear = trades.filter((t) => t.buildYear !== null);
+    const withYear = targetList.filter((t) => t.buildYear !== null);
     const aging20PlusRatioPercent =
       withYear.length > 0
         ? Math.round(
@@ -481,7 +501,13 @@ async function fetchSingleMonthTradeAvg(
           )
         : null;
 
-    return { avg84, count: totalCount, aging20PlusRatioPercent, landPerPyeong: null };
+    return {
+      avg84,
+      count: totalCount,
+      aging20PlusRatioPercent,
+      landPerPyeong: null,
+      landFilterNote: scopeNote,
+    };
   } catch {
     return null;
   }

@@ -1,5 +1,5 @@
 import { findHistoricalRegionStats } from '@/lib/historicalLookup';
-import { getPolicyContextForYear } from '@/lib/policyTimeline';
+import { getPolicyContextForYear, getPolicyTierForYear } from '@/lib/policyTimeline';
 import { getScoreGradeInfo } from '@/lib/scoring';
 import { HalfYearTrajectoryPoint, RegionAnalysisResult, ScoreGrade } from '@/types/analysis';
 
@@ -142,6 +142,7 @@ export function buildFiveYearTimelineAndForecast(
     : isMetro
     ? 'metro_non_regulated'
     : 'non_metro';
+  void policyTier;
 
   const futureMetas: FutureStepMeta[] = [];
   for (let offset = 6; offset <= 120; offset += 6) {
@@ -284,10 +285,19 @@ export function buildFiveYearTimelineAndForecast(
         : -Math.min(5, Math.round(stepsBack * 0.16));
       let sentDelta = Math.min(6, Math.round(stepsBack * 0.22));
 
-      // 1) 해당 연도 실제 대한민국 부동산 정책(규제/완화/대출) 반영
-      const policyCtx = getPolicyContextForYear(pointYear, isMetro, policyTier);
-      policyDelta -= Math.round(policyCtx.policyScoreDelta * 0.6);
-      sentDelta -= Math.round(policyCtx.macroSentimentDelta * 0.5);
+      const realTradeYear = tradeByYear.get(pointYear);
+      const realYearStat = histByYear.get(pointYear);
+      const hasRealDataForYear = Boolean(
+        realTradeYear || (realYearStat && realYearStat.complexes > 0)
+      );
+
+      // 1) 해당 연도 실제 대한민국 부동산 정책(규제/완화/대출) 반영 — 실측 연도는 정책 가중 0.3x 감쇠
+      const yearPolicyTier = getPolicyTierForYear(data.region, pointYear);
+      const policyCtx = getPolicyContextForYear(pointYear, isMetro, yearPolicyTier);
+      const policyWeight = hasRealDataForYear ? 0.3 : 0.6;
+      const macroWeight = hasRealDataForYear ? 0.3 : 0.5;
+      policyDelta -= Math.round(policyCtx.policyScoreDelta * policyWeight);
+      sentDelta -= Math.round(policyCtx.macroSentimentDelta * macroWeight);
 
       // 2) 해당 연도 지역별 실제 고시·공고·보도자료·커뮤니티 변곡점 반영
       const matchedEvent = events10Y.find((ev) => ev.year === pointYear);
@@ -300,7 +310,6 @@ export function buildFiveYearTimelineAndForecast(
         }
       }
 
-      const realTradeYear = tradeByYear.get(pointYear);
       if (realTradeYear && latestTradeAvg84 > 0) {
         // 해당 연도 실제 국토부 실거래가와 현재 시세 간 격차를 가격·수급 점수 궤적에 직접 반영
         const tradeDiffPct =
@@ -308,7 +317,6 @@ export function buildFiveYearTimelineAndForecast(
         priceDelta = Math.max(-5, Math.min(6, Math.round(tradeDiffPct * 0.18)));
       }
 
-      const realYearStat = histByYear.get(pointYear);
       if (realYearStat && realYearStat.complexes > 0) {
         // 해당 연도 실제 1순위 마감률에 따른 과거 점수 실데이터 보정
         const realBoost =

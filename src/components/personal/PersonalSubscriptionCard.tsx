@@ -275,29 +275,52 @@ export default function PersonalSubscriptionCard({
             >
               <option value={100}>100% 이하 (우선공급·공공 모두 유리)</option>
               <option value={120}>120% 이하 (다자녀·신혼·생애최초 대부분 충족)</option>
-              <option value={140}>140% 이하 (신혼 일반·생애최초 가능)</option>
-              <option value={160}>160% 이하 (생애최초 일반·추첨 가능)</option>
+              <option value={130}>130% 이하 (공공 신혼·생애최초 마지노선)</option>
+              <option value={140}>140% 이하 (민영 신혼·생애최초 일반 가능)</option>
+              <option value={150}>150% 이하 (민영 특공 추첨/일반 경계)</option>
+              <option value={160}>160% 이하 (생애최초 민영 일반·추첨 가능)</option>
               <option value={200}>160% 초과 (민영 특공 추첨제 30% 중심)</option>
             </select>
           </label>
 
           {result.housingTrack === 'public' && (
-            <label className="space-y-1 text-xs font-bold text-indigo-800">
-              <span className="block">청약저축 납입인정총액 (공공 일반용)</span>
-              <select
-                value={profile.savingsTotalManwon ?? 1200}
+            <div className="space-y-1.5 text-xs font-bold text-indigo-800 sm:col-span-2 rounded-xl border border-indigo-200 bg-indigo-50/40 p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span>청약저축 납입인정총액 (월 25만 원 상향 기준)</span>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={0}
+                    max={6000}
+                    step={50}
+                    value={profile.savingsTotalManwon ?? 1200}
+                    onChange={(e) =>
+                      updateField(
+                        'savingsTotalManwon',
+                        Math.max(0, Math.min(6000, Number(e.target.value) || 0))
+                      )
+                    }
+                    className="w-20 rounded-lg border border-indigo-200 bg-white px-2 py-1 text-right text-xs font-extrabold text-indigo-900 tabular-nums"
+                  />
+                  <span className="text-[11px]">만 원</span>
+                </div>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={4000}
+                step={100}
+                value={Math.min(4000, profile.savingsTotalManwon ?? 1200)}
                 onChange={(e) => updateField('savingsTotalManwon', Number(e.target.value))}
-                className="w-full rounded-xl border border-indigo-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
-              >
-                <option value={300}>300만 원 이하 (초기 납입)</option>
-                <option value={600}>600만 원 이상 (예: 월 10만×5년)</option>
-                <option value={1000}>1,000만 원 이상 (예: 월 10만×8년)</option>
-                <option value={1200}>1,200만 원 이상 (예: 월 10만×10년 · 수도권)</option>
-                <option value={1500}>1,500만 원 이상 (예: 월 25만×5년)</option>
-                <option value={1800}>1,800만 원 이상 (서울·핵심지)</option>
-                <option value={2400}>2,400만 원 이상 (최상위권)</option>
-              </select>
-            </label>
+                className="w-full accent-indigo-600"
+              />
+              <div className="flex justify-between text-[10px] text-indigo-700/80">
+                <span>0만</span>
+                <span>1,500만(월25만×5년)</span>
+                <span>2,400만(서울권)</span>
+                <span>4,000만+</span>
+              </div>
+            </div>
           )}
         </div>
 

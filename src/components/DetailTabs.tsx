@@ -807,8 +807,29 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
                         </span>
                         <span className="text-sky-700 font-extrabold">
                           최저 {item.minBidManwon.toLocaleString('ko-KR')}만
+                          {typeof item.effectiveCostRatePercent === 'number'
+                            ? ` (실질부담 ${item.effectiveCostRatePercent}%)`
+                            : ''}
                         </span>
                       </div>
+                      {((item.assumedRightsAmountManwon ?? 0) > 0 ||
+                        (item.specialRightsFlags && item.specialRightsFlags.length > 0)) && (
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {(item.assumedRightsAmountManwon ?? 0) > 0 && (
+                            <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
+                              인수권리 약 {(item.assumedRightsAmountManwon ?? 0).toLocaleString('ko-KR')}만
+                            </span>
+                          )}
+                          {(item.specialRightsFlags || []).map((flag, fIdx) => (
+                            <span
+                              key={fIdx}
+                              className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800"
+                            >
+                              ⚠️ {flag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                       {item.note && (
                         <p className="text-[10px] text-amber-700 font-medium">※ {item.note}</p>
                       )}
@@ -817,7 +838,7 @@ export default function DetailTabs({ data, userMode = 'pro' }: DetailTabsProps) 
                 </div>
               )}
               <p className="text-[10px] text-slate-500">
-                * 실시간 웹 검색 기반 요약 정보이므로 입찰 전 대법원 법원경매정보(courtauction.go.kr)에서 최신 기일과 권리관계를 반드시 확인하세요.
+                * 개정 세법에 따라 임차인 확정일자가 당해세 법정기일보다 빠른 경우 배당 순위가 달라질 수 있습니다. 입찰 전 대법원 법원경매정보(courtauction.go.kr)에서 최신 기일과 권리관계를 반드시 확인하세요.
               </p>
             </AccordionCard>
           )}

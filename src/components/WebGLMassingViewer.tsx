@@ -96,7 +96,8 @@ function analyzeSolarInterference(
   buildings: MassingSimulationResult['buildings'],
   season: SeasonType,
   hour: number,
-  latDeg = 37.5
+  latDeg = 37.5,
+  propertyType: PropertyType = 'apt_large'
 ) {
   if (buildings.length === 0) {
     return {
@@ -106,17 +107,30 @@ function analyzeSolarInterference(
       northSetbackMeters: 0,
       daylightHoursEstimate: 0,
       status: 'good' as const,
+      setbackNotice: '',
     };
   }
 
   const sun = computeSunPosition(season, hour, latDeg);
   const maxFloors = Math.max(...buildings.map((b) => b.floors));
   const maxHeightMeters = Number((maxFloors * 2.9).toFixed(1));
-  // 정북방향 일조 사선제한 법정 필요 이격거리 (9m 이하 1.5m, 초과 시 높이의 1/2)
-  const northSetbackMeters =
-    maxHeightMeters <= 9
-      ? 1.5
-      : Number((maxHeightMeters * 0.5).toFixed(1));
+  // 2026년 11월 시행 정북방향 일조 사선제한 개정 (주거지역 한정: 10m 이하 1.5m, 10m 초과~17m 이하 5.0m 고정, 17m 초과 H/2)
+  const isResidential = !['commercial', 'factory_warehouse', 'data_center'].includes(
+    propertyType
+  );
+  const northSetbackMeters = !isResidential
+    ? 0
+    : maxHeightMeters <= 10
+    ? 1.5
+    : maxHeightMeters <= 17
+    ? 5.0
+    : Number((maxHeightMeters * 0.5).toFixed(1));
+  const setbackNotice = !isResidential
+    ? '비주거지역은 정북일조 사선제한 미적용 (인접 대지 경계 이격만 준수)'
+    : maxHeightMeters > 10 && maxHeightMeters <= 17
+    ? '2026.11 개정 기준(10~17m 이하 5m · 지자체 조례 완화 여부 확인)'
+    : '2026.11 개정 정북일조 기준(10m↓ 1.5m / 17m↑ H/2)';
+  void setbackNotice;
 
   // 그림자 투영 방향 (태양 반대 방향, Three.js 좌표 기준)
   const sx = (-sun.dirX / Math.max(0.15, sun.dirY));
@@ -318,8 +332,8 @@ export default function WebGLMassingViewer({
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
   const solarMetrics = useMemo(
-    () => analyzeSolarInterference(sim.buildings, season, sunHour, lat),
-    [sim.buildings, season, sunHour, lat]
+    () => analyzeSolarInterference(sim.buildings, season, sunHour, lat, propertyType),
+    [sim.buildings, season, sunHour, lat, propertyType]
   );
   const currentSun = useMemo(
     () => computeSunPosition(season, sunHour, lat),
@@ -488,7 +502,7 @@ export default function WebGLMassingViewer({
       const orbitR = Math.max(span * 1.25, maxBuildH * 2.2);
       const arcPts: Array<InstanceType<typeof THREE.Vector3>> = [];
       for (let h = 6.5; h <= 18; h += 0.5) {
-        const p = computeSunPosition(season, h);
+        const p = computeSunPosition(season, h, lat);
         arcPts.push(
           new THREE.Vector3(cx + p.dirX * orbitR, p.dirY * orbitR, cz + p.dirZ * orbitR)
         );
@@ -942,7 +956,10 @@ export default function WebGLMassingViewer({
 
         <p className="text-[11px] text-slate-500 leading-relaxed">
           · 건물 최고 높이 약 {solarMetrics.maxHeightMeters}m 기준으로 북쪽 이웃집 햇빛을 가리지 않으려면 땅 경계에서 최소{' '}
-          <strong className="text-slate-700">{solarMetrics.northSetbackMeters}m</strong> 띄워 지어야 합니다 · {SEASON_META[season].desc}
+          <strong className={isDark ? 'text-slate-100' : 'text-slate-700'}>
+            {solarMetrics.northSetbackMeters}m
+          </strong>{' '}
+          띄워 지어야 합니다 · {solarMetrics.setbackNotice || SEASON_META[season].desc}
         </p>
       </div>
     </div>
